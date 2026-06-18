@@ -434,7 +434,7 @@ class _EditableAvatarState extends State<_EditableAvatar>
                 : null,
             child: widget.photoUrl == null
                 ? Text(
-                    (widget.displayName ?? 'U')[0].toUpperCase(),
+                    _getInitials(widget.displayName),
                     style: const TextStyle(
                       fontSize: 40,
                       fontWeight: FontWeight.w900,

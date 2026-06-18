@@ -6,6 +6,7 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
 import 'signup_page.dart';
+import 'forgot_password_page.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -143,7 +144,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {},
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
+                              );
+                            },
                             child: const Text(
                               "Forgot Password?",
                               style: TextStyle(
@@ -162,7 +170,17 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: 60,
                           child: BlocConsumer<AuthBloc, AuthState>(
                             listener: (context, state) {
-                              if (state.status == AuthStatus.error) {
+                              if (state.status == AuthStatus.unverified) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => VerifyEmailScreen(
+                                      email: state.email ?? _emailController.text.trim(),
+                                      password: _passwordController.text,
+                                    ),
+                                  ),
+                                );
+                              } else if (state.status == AuthStatus.error) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
@@ -251,7 +269,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: 60,
                           child: OutlinedButton(
                             onPressed: () {
-                              context.read<AuthBloc>().add(AuthGoogleSignInRequested());
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Google Sign-In coming soon!')),
+                              );
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(

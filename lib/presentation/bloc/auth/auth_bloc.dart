@@ -19,10 +19,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthUserChanged>(_onUserChanged);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthSignupRequested>(_onSignupRequested);
-    on<AuthGoogleSignInRequested>(_onGoogleSignInRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
+    on<AuthForgotPasswordRequested>(_onForgotPasswordRequested);
     on<AuthFinancialProfileUpdated>(_onFinancialProfileUpdated);
+    on<AuthResendVerificationRequested>(_onResendVerificationRequested);
 
+    // Listen to the user stream from the repository
     _userSubscription = _authRepository.user.listen(
       (user) => add(AuthUserChanged(user)),
     );
@@ -32,6 +34,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthUserChanged event,
     Emitter<AuthState> emit,
   ) async {
+    // If the state is already a specific success state (like signupSuccess), 
+    // we don't want the stream's 'unauthenticated' emission to instantly override it 
+    // before the UI has a chance to navigate.
+    if (state.status == AuthStatus.signupSuccess || state.status == AuthStatus.passwordResetSuccess) {
+      if (event.user.isEmpty) return; // Ignore the signOut emission that happens during these flows
+    }
+
     emit(
       event.user.isNotEmpty
           ? AuthState.authenticated(event.user)
@@ -55,11 +64,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         email: event.email,
         password: event.password,
       );
-      // Persist email on success
+      // Persist email on success for convenience
       await _settingsService.setLastEmail(event.email);
-      // Success is handled by stream listener
+      // Success state will be emitted by the user stream
     } catch (e) {
-      emit(AuthState.error(e.toString()));
+      if (e.toString().contains('unverified_email')) {
+        emit(AuthState.unverified(event.email));
+      } else {
+        // The exception thrown by the repository is already user-friendly
+        emit(AuthState.error(e.toString().replaceAll('Exception: ', '')));
+      }
     }
   }
 
@@ -76,21 +90,24 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       );
       // Persist email on success
       await _settingsService.setLastEmail(event.email);
-      // Success is handled by stream listener
+      
+      // Emit success so the UI can navigate to the Verification screen
+      emit(AuthState.signupSuccess(event.email));
     } catch (e) {
-      emit(AuthState.error(e.toString()));
+      emit(AuthState.error(e.toString().replaceAll('Exception: ', '')));
     }
   }
 
-  Future<void> _onGoogleSignInRequested(
-    AuthGoogleSignInRequested event,
+  Future<void> _onForgotPasswordRequested(
+    AuthForgotPasswordRequested event,
     Emitter<AuthState> emit,
   ) async {
     emit(const AuthState.loading());
     try {
-      await _authRepository.signInWithGoogle();
+      await _authRepository.sendPasswordResetEmail(event.email);
+      emit(AuthState.passwordResetSuccess(event.email));
     } catch (e) {
-      emit(AuthState.error(e.toString()));
+      emit(AuthState.error(e.toString().replaceAll('Exception: ', '')));
     }
   }
 
@@ -110,14 +127,26 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         monthlyIncome: event.monthlyIncome,
         currency: event.currency,
       );
-      // The user stream will trigger and update the state automatically?
-      // Actually AuthRepositoryImpl.user stream listens to firebase_auth.authStateChanges(), which might NOT trigger on Firestore update.
-      // However, we are not listening to Firestore user document in AuthRepositoryImpl.user getter.
-      // We need to fix AuthRepositoryImpl to listen to Firestore changes if we want real-time updates of custom fields.
-      // OR we can manually emit an updated user state here if we want immediate UI feedback without stream.
-      // But let's check AuthRepositoryImpl.user again.
     } catch (e) {
-      emit(AuthState.error(e.toString()));
+      emit(AuthState.error(e.toString().replaceAll('Exception: ', '')));
+    }
+  }
+
+  Future<void> _onResendVerificationRequested(
+    AuthResendVerificationRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthState.loading());
+    try {
+      await _authRepository.resendVerificationEmail(
+        email: event.email,
+        password: event.password,
+      );
+      // Stay in unverified state but maybe show success?
+      // Re-emit unverified so UI knows it's done loading
+      emit(AuthState.unverified(event.email));
+    } catch (e) {
+      emit(AuthState.error(e.toString().replaceAll('Exception: ', '')));
     }
   }
 }

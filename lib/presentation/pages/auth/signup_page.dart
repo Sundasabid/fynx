@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
-import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
+import '../../bloc/auth/auth_bloc.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -161,13 +161,19 @@ class _SignupScreenState extends State<SignupScreen> {
                                     content: Text(
                                       state.errorMessage ?? 'Signup Failed',
                                     ),
+                                    backgroundColor: Colors.red.shade700,
                                   ),
                                 );
                               } else if (state.status ==
-                                  AuthStatus.authenticated) {
-                                Navigator.of(
-                                  context,
-                                ).popUntil((route) => route.isFirst);
+                                  AuthStatus.signupSuccess) {
+                                Navigator.of(context).pushReplacement(
+                                  MaterialPageRoute(
+                                    builder: (_) => VerifyEmailScreen(
+                                      email: state.email ?? _emailController.text.trim(),
+                                      password: _passwordController.text,
+                                    ),
+                                  ),
+                                );
                               }
                             },
                             builder: (context, state) {
@@ -180,11 +186,34 @@ class _SignupScreenState extends State<SignupScreen> {
                               }
                               return ElevatedButton(
                                 onPressed: () {
+                                  final name = _nameController.text.trim();
+                                  final email = _emailController.text.trim();
+                                  final password = _passwordController.text;
+                                  final confirm = _confirmPasswordController.text;
+
+                                  if (name.isEmpty || email.isEmpty || password.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Please fill in all fields.')),
+                                    );
+                                    return;
+                                  }
+                                  if (password != confirm) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Passwords do not match.')),
+                                    );
+                                    return;
+                                  }
+                                  if (password.length < 6) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Password must be at least 6 characters.')),
+                                    );
+                                    return;
+                                  }
                                   context.read<AuthBloc>().add(
                                     AuthSignupRequested(
-                                      email: _emailController.text,
-                                      password: _passwordController.text,
-                                      fullName: _nameController.text,
+                                      email: email,
+                                      password: password,
+                                      fullName: name,
                                     ),
                                   );
                                 },
@@ -241,7 +270,9 @@ class _SignupScreenState extends State<SignupScreen> {
                           height: 60,
                           child: OutlinedButton(
                             onPressed: () {
-                              context.read<AuthBloc>().add(AuthGoogleSignInRequested());
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Google Sign-In coming soon!')),
+                              );
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
@@ -397,4 +428,144 @@ class _PolyBackgroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class VerifyEmailScreen extends StatelessWidget {
+  final String email;
+  final String password;
+  const VerifyEmailScreen({super.key, required this.email, required this.password});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.darkBg,
+      body: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _PolyBackgroundPainter())),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1C252E),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: AppColors.neon.withValues(alpha: 0.3)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.neon.withValues(alpha: 0.2),
+                          blurRadius: 40,
+                          spreadRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.mark_email_unread_outlined,
+                      color: AppColors.neon,
+                      size: 48,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  const Text(
+                    "Verify Your Email",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    "We've sent a verification link to:\n$email\n\nPlease check your inbox and click the link to activate your account.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.6),
+                      fontSize: 14,
+                      height: 1.7,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        // Just trigger a login, which will re-evaluate emailVerified
+                        context.read<AuthBloc>().add(
+                          AuthLoginRequested(email, password),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.neon,
+                        elevation: 12,
+                        shadowColor: AppColors.neon.withValues(alpha: 0.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Text(
+                        "I've Verified",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        context.read<AuthBloc>().add(
+                          AuthResendVerificationRequested(email, password),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Verification email resent!')),
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: AppColors.neon.withValues(alpha: 0.5),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Text(
+                        "Resend Email",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.neon,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    },
+                    child: Text(
+                      "Go to Login",
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

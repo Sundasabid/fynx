@@ -13,9 +13,13 @@ class ContactHelper {
   static List<Contact> filterContacts(List<Contact> contacts, String query) {
     if (query.isEmpty) return contacts;
     return contacts
-        .where((contact) =>
-            (contact.displayName ?? '').toLowerCase().contains(query.toLowerCase()) ||
-            contact.phones.any((phone) => phone.number.contains(query)))
+        .where(
+          (contact) =>
+              (contact.displayName ?? '').toLowerCase().contains(
+                query.toLowerCase(),
+              ) ||
+              contact.phones.any((phone) => phone.number.contains(query)),
+        )
         .toList();
   }
 }
