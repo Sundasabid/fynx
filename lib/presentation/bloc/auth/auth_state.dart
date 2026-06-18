@@ -1,17 +1,28 @@
 import 'package:equatable/equatable.dart';
 import '../../../domain/entities/user.dart';
 
-enum AuthStatus { unknown, authenticated, unauthenticated, loading, error }
+enum AuthStatus { 
+  unknown, 
+  authenticated, 
+  unauthenticated, 
+  loading, 
+  error,
+  signupSuccess,
+  passwordResetSuccess,
+  unverified
+}
 
 class AuthState extends Equatable {
   final AuthStatus status;
   final UserEntity user;
   final String? errorMessage;
+  final String? email; // Useful for passing email back to UI for success screens
 
   const AuthState._({
     this.status = AuthStatus.unknown,
     this.user = UserEntity.empty,
     this.errorMessage,
+    this.email,
   });
 
   const AuthState.unknown() : this._();
@@ -27,6 +38,15 @@ class AuthState extends Equatable {
   const AuthState.error(String message)
     : this._(status: AuthStatus.error, errorMessage: message);
 
+  const AuthState.signupSuccess(String email)
+    : this._(status: AuthStatus.signupSuccess, email: email);
+    
+  const AuthState.passwordResetSuccess(String email)
+    : this._(status: AuthStatus.passwordResetSuccess, email: email);
+
+  const AuthState.unverified(String email)
+    : this._(status: AuthStatus.unverified, email: email);
+
   @override
-  List<Object?> get props => [status, user, errorMessage];
+  List<Object?> get props => [status, user, errorMessage, email];
 }

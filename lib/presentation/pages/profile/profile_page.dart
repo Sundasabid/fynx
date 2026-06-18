@@ -53,13 +53,7 @@ class ProfilePage extends StatelessWidget {
                               : null,
                           child: user.photoUrl == null
                               ? Text(
-                                  (user.displayName ?? 'U')
-                                      .trim()
-                                      .split(' ')
-                                      .map((e) => e[0])
-                                      .take(2)
-                                      .join()
-                                      .toUpperCase(),
+                                  _getInitials(user.displayName),
                                   style: const TextStyle(
                                     fontSize: 32,
                                     fontWeight: FontWeight.bold,
@@ -203,5 +197,12 @@ class ProfilePage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _getInitials(String? name) {
+    if (name == null || name.trim().isEmpty) return 'U';
+    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) return 'U';
+    return parts.take(2).map((e) => e[0].toUpperCase()).join();
   }
 }

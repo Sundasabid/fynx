@@ -41,9 +41,25 @@ class AuthSignupRequested extends AuthEvent {
   List<Object?> get props => [email, password, fullName];
 }
 
-class AuthGoogleSignInRequested extends AuthEvent {}
+class AuthResendVerificationRequested extends AuthEvent {
+  final String email;
+  final String password;
+
+  const AuthResendVerificationRequested(this.email, this.password);
+
+  @override
+  List<Object?> get props => [email, password];
+}
 
 class AuthLogoutRequested extends AuthEvent {}
+
+class AuthForgotPasswordRequested extends AuthEvent {
+  final String email;
+  const AuthForgotPasswordRequested(this.email);
+
+  @override
+  List<Object?> get props => [email];
+}
 
 class AuthFinancialProfileUpdated extends AuthEvent {
   final double? monthlyIncome;
