@@ -1,15 +1,17 @@
 // lib/app_shell.dart
-import 'package:app/presentation/pages/Dashboard/dashboard.dart';
-import 'package:app/presentation/pages/add_expense.dart';
-import 'package:app/presentation/pages/profile/profile_page.dart';
-import 'package:app/presentation/pages/insights/insights_page.dart';
-import 'package:app/presentation/pages/copilot/copilot_page.dart';
+import 'package:penny/presentation/pages/Dashboard/dashboard.dart';
+import 'package:penny/presentation/pages/add_expense.dart';
+import 'package:penny/presentation/pages/profile/profile_page.dart';
+import 'package:penny/presentation/pages/sms/sms_history_page.dart';
+import 'package:penny/presentation/pages/copilot/copilot_page.dart';
 import 'package:flutter/material.dart';
 
-import 'core/widgets/bottom navigation/app_bottom_nav.dart';
+import 'core/widgets/bottom_navigation/app_bottom_nav.dart';
 import 'core/widgets/buttons/expandable_fab.dart';
+import 'core/widgets/feedback/app_toast.dart';
 import 'presentation/pages/receipts/scan_receipt_page.dart';
 import 'presentation/pages/receipts/receipts_gallery_page.dart';
+import 'presentation/pages/voice/voice_transaction_screen.dart';
 import 'core/utils/receipt_process_helper.dart';
 import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_state.dart';
@@ -32,21 +34,10 @@ class _AppShellState extends State<AppShell> {
       body: BlocListener<TransactionBloc, TransactionState>(
         listener: (context, state) {
           if (state.addSuccess) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('✅ Transaction Logged!'),
-                backgroundColor: Colors.green,
-                duration: Duration(seconds: 2),
-              ),
-            );
+            AppToast.success(context, 'Transaction Logged!');
           }
           if (state.errorMessage != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('❌ Error: ${state.errorMessage}'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            AppToast.error(context, 'Error: ${state.errorMessage}');
           }
         },
         child: SafeArea(
@@ -56,7 +47,7 @@ class _AppShellState extends State<AppShell> {
               DashboardPage(), // 0 → Home
               ReceiptsGalleryPage(), // 1 → Receipts
               CopilotPage(), // 2 → Co-Pilot
-              InsightsPage(), // 3 → Insights
+              SmsHistoryPage(), // 3 → Messages (forwarded SMS transactions)
               ProfilePage(), // 4 → Profile
             ],
           ),
@@ -76,6 +67,11 @@ class _AppShellState extends State<AppShell> {
                 if (result != null && context.mounted) {
                   ReceiptProcessHelper.processScanResult(context, result);
                 }
+              },
+              onVoiceEntry: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const VoiceTransactionScreen()),
+                );
               },
             )
           : null,

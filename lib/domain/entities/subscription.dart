@@ -69,8 +69,8 @@ class SubscriptionEntity extends Equatable {
       id: id,
       name: map['name'] ?? 'Unknown',
       amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
-      nextDueDate: map['nextDueDate'] != null 
-          ? DateTime.parse(map['nextDueDate']) 
+      nextDueDate: map['nextDueDate'] != null
+          ? (DateTime.tryParse(map['nextDueDate'].toString()) ?? DateTime.now())
           : DateTime.now(),
       cycle: parseCycle(map['cycle'] ?? 'monthly'),
       category: map['category'] ?? 'Others',

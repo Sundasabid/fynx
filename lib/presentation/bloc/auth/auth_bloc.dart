@@ -127,6 +127,19 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         monthlyIncome: event.monthlyIncome,
         currency: event.currency,
       );
+      // The `user` stream only re-emits on Firebase Auth state changes, not
+      // on this Firestore write, so every screen reading state.user.currency
+      // would otherwise keep showing the old value until the next
+      // sign-in. Patch the bloc's own state immediately so the change shows
+      // up app-wide right away.
+      emit(
+        AuthState.authenticated(
+          state.user.copyWith(
+            monthlyIncome: event.monthlyIncome,
+            currency: event.currency,
+          ),
+        ),
+      );
     } catch (e) {
       emit(AuthState.error(e.toString().replaceAll('Exception: ', '')));
     }

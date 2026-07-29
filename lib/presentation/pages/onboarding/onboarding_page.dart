@@ -24,7 +24,7 @@ class _OnboardingPageState extends State<OnboardingPage>
       image: 'assets/images/onboarding_sms.png',
       title: 'Automatic Expense Tracking',
       description:
-          'Penny securely scans your bank alerts to organize your spending without lifting a finger.',
+          'Fynx securely scans your bank alerts to organize your spending without lifting a finger.',
       highlightText: 'No passwords required. Your data stays on your device.',
       buttonText: 'Securely Sync SMS',
       footerText: '100% Secure & Private',
@@ -41,7 +41,7 @@ class _OnboardingPageState extends State<OnboardingPage>
       description:
           'Your intelligent assistant for budgeting, saving, and answering every "where did my money go?" question.',
       highlightText:
-          'Speak or chat with Penny. Personalized insights on the go.',
+          'Speak or chat with Fynx. Personalized insights on the go.',
       buttonText: 'Meet Your Co-Pilot',
       footerText: 'Safe. Smart. Private.',
       benefits: [
@@ -299,20 +299,23 @@ class _OnboardingContentView extends StatelessWidget {
                     _buildFloatingChip(
                       top: 40,
                       left: 0,
-                      text: "💡 Overspending alert",
+                      text: "Overspending alert",
+                      icon: Icons.lightbulb_rounded,
                       delay: 0,
                     ),
                     _buildFloatingChip(
                       top: 100,
                       right: -10,
-                      text: "🎯 Goal: 5k PKR saved!",
+                      text: "Goal: 5k PKR saved!",
+                      icon: Icons.track_changes_rounded,
                       color: AppColors.neon,
                       delay: 1,
                     ),
                     _buildFloatingChip(
                       bottom: 40,
                       left: -10,
-                      text: "💰 \"Total fuel cost?\"",
+                      text: "\"Total fuel cost?\"",
+                      icon: Icons.attach_money_rounded,
                       delay: 2,
                     ),
                   ],
@@ -333,6 +336,7 @@ class _OnboardingContentView extends StatelessWidget {
     double? left,
     double? right,
     required String text,
+    IconData? icon,
     Color? color,
     required double delay,
   }) {
@@ -368,15 +372,30 @@ class _OnboardingContentView extends StatelessWidget {
                     color: (color ?? AppColors.neon).withValues(alpha: 0.1),
                   ),
                 ),
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: color != null
-                        ? Colors.white
-                        : const Color(0xFF101828),
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(
+                        icon,
+                        size: 13,
+                        color: color != null
+                            ? Colors.white
+                            : const Color(0xFF101828),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      text,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: color != null
+                            ? Colors.white
+                            : const Color(0xFF101828),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

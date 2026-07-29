@@ -1,8 +1,57 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
   AppTheme._();
+
+  /// Poppins for headings/titles/emphasis, Inter for everything else —
+  /// applied across all 15 Material text roles so nothing silently falls
+  /// back to the platform's default system font.
+  static TextTheme _textTheme({
+    required Color textColor,
+    required Color mutedColor,
+  }) {
+    final base = GoogleFonts.interTextTheme();
+
+    TextStyle heading(TextStyle? style, {FontWeight weight = FontWeight.bold}) {
+      return GoogleFonts.poppins(
+        color: textColor,
+        fontWeight: weight,
+        fontSize: style?.fontSize,
+        letterSpacing: style?.letterSpacing,
+        height: style?.height,
+      );
+    }
+
+    TextStyle body(TextStyle? style, {Color? color, FontWeight? weight}) {
+      return GoogleFonts.inter(
+        color: color ?? textColor,
+        fontWeight: weight ?? style?.fontWeight,
+        fontSize: style?.fontSize,
+        letterSpacing: style?.letterSpacing,
+        height: style?.height,
+      );
+    }
+
+    return base.copyWith(
+      displayLarge: heading(base.displayLarge),
+      displayMedium: heading(base.displayMedium),
+      displaySmall: heading(base.displaySmall),
+      headlineLarge: heading(base.headlineLarge, weight: FontWeight.w900),
+      headlineMedium: heading(base.headlineMedium),
+      headlineSmall: heading(base.headlineSmall, weight: FontWeight.w700),
+      titleLarge: heading(base.titleLarge, weight: FontWeight.w600),
+      titleMedium: heading(base.titleMedium, weight: FontWeight.w600),
+      titleSmall: heading(base.titleSmall, weight: FontWeight.w600),
+      bodyLarge: body(base.bodyLarge),
+      bodyMedium: body(base.bodyMedium),
+      bodySmall: body(base.bodySmall, color: mutedColor),
+      labelLarge: body(base.labelLarge, weight: FontWeight.w600),
+      labelMedium: body(base.labelMedium, color: mutedColor),
+      labelSmall: body(base.labelSmall, color: mutedColor),
+    );
+  }
 
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
@@ -15,39 +64,18 @@ class AppTheme {
       error: AppColors.danger,
     ),
     dividerColor: AppColors.lightBorder,
-    textTheme: const TextTheme(
-      displayLarge: TextStyle(
-        color: AppColors.textOnLight,
-        fontWeight: FontWeight.bold,
-      ),
-      displayMedium: TextStyle(
-        color: AppColors.textOnLight,
-        fontWeight: FontWeight.bold,
-      ),
-      displaySmall: TextStyle(
-        color: AppColors.textOnLight,
-        fontWeight: FontWeight.bold,
-      ),
-      headlineMedium: TextStyle(
-        color: AppColors.textOnLight,
-        fontWeight: FontWeight.bold,
-      ),
-      titleLarge: TextStyle(
-        color: AppColors.textOnLight,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: TextStyle(color: AppColors.textOnLight),
-      bodyMedium: TextStyle(color: AppColors.textOnLight),
-      bodySmall: TextStyle(color: AppColors.textOnLightMuted),
+    textTheme: _textTheme(
+      textColor: AppColors.textOnLight,
+      mutedColor: AppColors.textOnLightMuted,
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.lightBg,
       elevation: 0,
-      iconTheme: IconThemeData(color: AppColors.textOnLight),
-      titleTextStyle: TextStyle(
+      iconTheme: const IconThemeData(color: AppColors.textOnLight),
+      titleTextStyle: GoogleFonts.poppins(
         color: AppColors.textOnLight,
         fontSize: 20,
-        fontWeight: FontWeight.bold,
+        fontWeight: FontWeight.w700,
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -56,6 +84,7 @@ class AppTheme {
         foregroundColor: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w700),
       ),
     ),
   );
@@ -73,44 +102,18 @@ class AppTheme {
       outline: AppColors.darkBorder,
     ),
     dividerColor: AppColors.darkBorder,
-    textTheme: const TextTheme(
-      displayLarge: TextStyle(
-        color: AppColors.textOnDark,
-        fontWeight: FontWeight.bold,
-      ),
-      displayMedium: TextStyle(
-        color: AppColors.textOnDark,
-        fontWeight: FontWeight.bold,
-      ),
-      displaySmall: TextStyle(
-        color: AppColors.textOnDark,
-        fontWeight: FontWeight.bold,
-      ),
-      headlineLarge: TextStyle(
-        color: AppColors.textOnDark,
-        fontWeight: FontWeight.w900,
-        fontSize: 32,
-      ),
-      headlineMedium: TextStyle(
-        color: AppColors.textOnDark,
-        fontWeight: FontWeight.bold,
-      ),
-      titleLarge: TextStyle(
-        color: AppColors.textOnDark,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: TextStyle(color: AppColors.textOnDark),
-      bodyMedium: TextStyle(color: AppColors.textOnDark),
-      bodySmall: TextStyle(color: AppColors.textOnDarkMuted),
+    textTheme: _textTheme(
+      textColor: AppColors.textOnDark,
+      mutedColor: AppColors.textOnDarkMuted,
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.darkBg,
       elevation: 0,
-      iconTheme: IconThemeData(color: AppColors.textOnDark),
-      titleTextStyle: TextStyle(
+      iconTheme: const IconThemeData(color: AppColors.textOnDark),
+      titleTextStyle: GoogleFonts.poppins(
         color: AppColors.textOnDark,
         fontSize: 20,
-        fontWeight: FontWeight.bold,
+        fontWeight: FontWeight.w700,
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
@@ -121,13 +124,13 @@ class AppTheme {
         shadowColor: AppColors.neon.withValues(alpha: 0.4),
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w700),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.darkSurface,
-      hintStyle: const TextStyle(color: AppColors.textOnDarkMuted),
+      hintStyle: GoogleFonts.inter(color: AppColors.textOnDarkMuted),
       prefixIconColor: AppColors.textOnDarkMuted,
       suffixIconColor: AppColors.textOnDarkMuted,
       contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),

@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// Where the transaction came from.
-enum TransactionSource { manual, receipt, sms }
+enum TransactionSource { manual, receipt, sms, voice }
 
 /// Core business object used by Bloc & UseCases
 class TransactionEntity extends Equatable {
@@ -31,6 +31,15 @@ class TransactionEntity extends Equatable {
   /// Link to a receipt (only for receipt-sourced transactions)
   final String? receiptId;
 
+  /// Link to a forwarded SMS record (only for sms-sourced transactions)
+  final String? smsRecordId;
+
+  /// Link to the Supabase voice-note record (only for voice-sourced
+  /// transactions) — the audio/extraction lives in Supabase, this Firestore
+  /// entity is the one the rest of the app (Dashboard, History, Budgets)
+  /// actually reads.
+  final String? voiceRecordId;
+
   const TransactionEntity({
     required this.id,
     required this.merchant,
@@ -41,6 +50,8 @@ class TransactionEntity extends Equatable {
     required this.isIncome,
     required this.source,
     this.receiptId,
+    this.smsRecordId,
+    this.voiceRecordId,
   });
 
   // ---------------------------------------------------------------------------
@@ -145,6 +156,7 @@ class TransactionEntity extends Equatable {
     required double amount,
     required DateTime dateTime,
     required String paymentMethod,
+    String? smsRecordId,
   }) {
     return TransactionEntity(
       id: id,
@@ -156,6 +168,7 @@ class TransactionEntity extends Equatable {
       isIncome: false,
       source: TransactionSource.sms,
       receiptId: null,
+      smsRecordId: smsRecordId,
     );
   }
 
@@ -167,6 +180,7 @@ class TransactionEntity extends Equatable {
     required double amount,
     required DateTime dateTime,
     required String paymentMethod,
+    String? smsRecordId,
   }) {
     return TransactionEntity(
       id: id,
@@ -178,6 +192,7 @@ class TransactionEntity extends Equatable {
       isIncome: true,
       source: TransactionSource.sms,
       receiptId: null,
+      smsRecordId: smsRecordId,
     );
   }
 
@@ -195,6 +210,8 @@ class TransactionEntity extends Equatable {
     TransactionSource? source,
     bool? isIncome,
     String? receiptId,
+    String? smsRecordId,
+    String? voiceRecordId,
   }) {
     return TransactionEntity(
       id: id ?? this.id,
@@ -206,6 +223,8 @@ class TransactionEntity extends Equatable {
       isIncome: isIncome ?? this.isIncome,
       source: source ?? this.source,
       receiptId: receiptId ?? this.receiptId,
+      smsRecordId: smsRecordId ?? this.smsRecordId,
+      voiceRecordId: voiceRecordId ?? this.voiceRecordId,
     );
   }
 
@@ -220,5 +239,7 @@ class TransactionEntity extends Equatable {
     isIncome,
     source,
     receiptId,
+    smsRecordId,
+    voiceRecordId,
   ];
 }

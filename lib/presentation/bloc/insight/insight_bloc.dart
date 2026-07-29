@@ -169,7 +169,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
           emit(
             (state as InsightLoaded).copyWith(
               aiCoachNote:
-                  "Penny is analyzing your habits—keep up the great work!",
+                  "Fynx is analyzing your habits—keep up the great work!",
               dailyTip:
                   "Every small step towards saving is a win for your future.",
               isAiLoading: false,
@@ -210,7 +210,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
 
     final totalToday = todayTxs.fold(0.0, (sum, t) => sum + t.amount);
     if (totalToday > 5000) {
-      return "$greeting! A busy spending day. Penny is here to help you stay on track.";
+      return "$greeting! A busy spending day. Fynx is here to help you stay on track.";
     }
 
     return "$greeting! You've logged ${todayTxs.length} expenses today. Let's see how your week is looking.";

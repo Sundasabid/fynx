@@ -1,7 +1,7 @@
 // lib/src/app/theme/app_colors.dart
 import 'package:flutter/material.dart';
 
-/// PENNY color system.
+/// FYNX color system.
 /// - Neon green accent remains consistent across light/dark.
 /// - Dark uses deep charcoal with subtle teal tint.
 /// - Light uses clean off-white surfaces with the same neon accent.

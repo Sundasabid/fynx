@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:app/presentation/bloc/auth/auth_bloc.dart';
-import 'package:app/presentation/bloc/auth/auth_state.dart';
-import 'package:app/domain/repositories/auth_repository.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
+import 'package:penny/presentation/bloc/auth/auth_state.dart';
+import 'package:penny/domain/repositories/auth_repository.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -82,22 +83,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
       // If not, we can trigger a re-fetch or just pop with success
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            backgroundColor: AppColors.neon,
-          ),
-        );
+        AppToast.success(context, 'Profile updated successfully!');
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update profile: $e'),
-            backgroundColor: AppColors.danger,
-          ),
-        );
+        AppToast.error(context, 'Failed to update profile: $e');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -170,25 +161,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         );
                         if (mounted) {
                           Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Verification link sent to new email! (Check Spam folder)',
-                              ),
-                              backgroundColor: AppColors.neon,
-                            ),
+                          AppToast.success(
+                            context,
+                            'Verification link sent to new email! (Check spam folder)',
                           );
                         }
                       } catch (e) {
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                e.toString().replaceAll('Exception: ', ''),
-                              ),
-                              backgroundColor: AppColors.danger,
-                            ),
-                          );
+                          AppToast.error(context, e.toString().replaceAll('Exception: ', ''));
                         }
                       } finally {
                         setDialogState(() => dLoading = false);
@@ -382,6 +362,13 @@ class _EditableAvatarState extends State<_EditableAvatar>
   void dispose() {
     _glowController.dispose();
     super.dispose();
+  }
+
+  String _getInitials(String? name) {
+    if (name == null || name.trim().isEmpty) return 'U';
+    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) return 'U';
+    return parts.take(2).map((e) => e[0].toUpperCase()).join();
   }
 
   @override

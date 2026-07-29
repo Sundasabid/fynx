@@ -40,7 +40,7 @@ class SubscriptionCard extends StatelessWidget {
               style: TextStyle(color: Colors.grey, fontSize: 13),
             ),
             const Text(
-              'Keep logging and Penny will find patterns.',
+              'Keep logging and Fynx will find patterns.',
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
           ],

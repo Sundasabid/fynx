@@ -77,14 +77,23 @@ class ChatRepositoryImpl implements ChatRepository {
         .orderBy('timestamp', descending: false)
         .get();
 
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return ChatMessage(
-        text: data['text'] ?? '',
-        role: data['role'] == 'user' ? MessageRole.user : MessageRole.model,
-        timestamp: (data['timestamp'] as Timestamp).toDate(),
-      );
-    }).toList();
+    final results = <ChatMessage>[];
+    for (final doc in snapshot.docs) {
+      try {
+        final data = doc.data();
+        results.add(ChatMessage(
+          text: data['text'] ?? '',
+          role: data['role'] == 'user' ? MessageRole.user : MessageRole.model,
+          // FieldValue.serverTimestamp() reads back as null from local cache
+          // until the write round-trips to the server — treat that as "now"
+          // rather than crashing the whole message list.
+          timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        ));
+      } catch (e) {
+        debugPrint("Skipping malformed chat message doc ${doc.id}: $e");
+      }
+    }
+    return results;
   }
 
   @override
@@ -179,11 +188,11 @@ class ChatRepositoryImpl implements ChatRepository {
     ];
 
     Object? lastError;
-    debugPrint("🤖 Penny AI: Starting resilient request flow...");
+    debugPrint("Fynx AI: Starting resilient request flow...");
 
     for (var modelName in modelsToTry) {
       try {
-        debugPrint("🤖 Penny AI: Trying model $modelName...");
+        debugPrint("Fynx AI: Trying model $modelName...");
         final botTools = Tool(
           functionDeclarations: [
             FunctionDeclaration(
@@ -245,7 +254,7 @@ class ChatRepositoryImpl implements ChatRepository {
 
         final context = _buildTransactionContext(transactions);
         final systemPrompt =
-            "You are Penny, a friendly and professional personal finance assistant. "
+            "You are Fynx, a friendly and professional personal finance assistant. "
             "Your goal is to help users manage their money, track expenses, and save better. "
             "Keep your answers extremely concise and completely to the point. Do not add any extra, irrelevant, or clustered information. "
             "Avoid using excessive markdown. "
@@ -280,7 +289,7 @@ class ChatRepositoryImpl implements ChatRepository {
             if (isTemporary && attempt < maxAttempts - 1) {
               final waitMs = (attempt + 1) * 500; // 500ms, 1s
               debugPrint(
-                "⚠️ Penny AI: Server busy (Attempt ${attempt + 1}), retrying in ${waitMs}ms...",
+                "Fynx AI: Server busy (Attempt ${attempt + 1}), retrying in ${waitMs}ms...",
               );
               await Future.delayed(Duration(milliseconds: waitMs));
               continue;
@@ -313,7 +322,7 @@ class ChatRepositoryImpl implements ChatRepository {
             final amount = (args['amount'] as num).toDouble();
             final category = args['category'] as String;
             final isIncome = args['isIncome'] as bool;
-            final merchant = args['merchant'] as String? ?? 'Added by Penny AI';
+            final merchant = args['merchant'] as String? ?? 'Added by Fynx AI';
             
             final newTx = isIncome 
                 ? TransactionEntity.manualIncome(
@@ -375,7 +384,7 @@ class ChatRepositoryImpl implements ChatRepository {
         );
       } catch (e) {
         lastError = e;
-        debugPrint("❌ Penny AI: Model $modelName final failure: $e");
+        debugPrint("Fynx AI: Model $modelName final failure: $e");
 
         // If it's a temporary error, wait briefly before trying a DIFFERENT model
         if (e.toString().contains("503") || e.toString().contains("429")) {
@@ -385,7 +394,7 @@ class ChatRepositoryImpl implements ChatRepository {
     }
 
     // If all models across all retries fail
-    String userFriendlyMessage = "Penny AI Assistant is currently unavailable.";
+    String userFriendlyMessage = "Fynx AI Assistant is currently unavailable.";
     final errorStr = lastError.toString();
 
     if (errorStr.contains("503") || errorStr.contains("overloaded")) {
@@ -396,9 +405,8 @@ class ChatRepositoryImpl implements ChatRepository {
           "You have reached your Gemini API quota limit. Please check your usage on the Google AI Studio dashboard or try again later.";
     }
 
-    throw Exception(
-      "$userFriendlyMessage\n\n(Details: ${lastError?.toString()})",
-    );
+    debugPrint("Fynx AI: All models exhausted, final error: $lastError");
+    throw Exception(userFriendlyMessage);
   }
 
   @override
@@ -413,7 +421,7 @@ class ChatRepositoryImpl implements ChatRepository {
       );
 
       final prompt = 
-          "You are Penny, a friendly financial coach. I will provide you with a summary of a user's spending habits for this month. "
+          "You are Fynx, a friendly financial coach. I will provide you with a summary of a user's spending habits for this month. "
           "Your job is to provide ONE SINGLE, SHORT, and supportive piece of advice or a 'coach's note' (max 25 words). "
           "Make it sound encouraging and personal. "
           "Summary data: $insightSummary";
@@ -421,7 +429,7 @@ class ChatRepositoryImpl implements ChatRepository {
       final response = await model.generateContent([Content.text(prompt)]);
       return response.text ?? "Keep tracking your expenses to stay on top of your goals!";
     } catch (e) {
-      debugPrint("❌ Penny AI: Failed to get coach note: $e");
+      debugPrint("Fynx AI: Failed to get coach note: $e");
       return "You're making progress! Keep up the good work.";
     }
   }
@@ -436,14 +444,14 @@ class ChatRepositoryImpl implements ChatRepository {
 
       final prompt = [
         Content.text(
-          "You are Penny, a financial coach. Provide one unique, inspiring daily tip OR a financial quote (under 20 words) focused strictly on MANAGING or LOWERING expenses. It should feel like a 'Daily Wisdom'. Make it punchy and actionable."
+          "You are Fynx, a financial coach. Provide one unique, inspiring daily tip OR a financial quote (under 20 words) focused strictly on MANAGING or LOWERING expenses. It should feel like a 'Daily Wisdom'. Make it punchy and actionable."
         )
       ];
 
       final response = await model.generateContent(prompt);
       return response.text?.trim() ?? "Small savings today lead to big freedom tomorrow.";
     } catch (e) {
-      debugPrint("❌ Penny AI: Failed to get daily tip: $e");
+      debugPrint("Fynx AI: Failed to get daily tip: $e");
       return "Every small saving counts towards your big goals.";
     }
   }
@@ -524,7 +532,7 @@ $recentTx
 
     final daysUntil = targetDate.difference(DateTime.now()).inDays;
     final prompt = 
-        "You are Penny, a financial coach. The user wants to buy '$purchaseName' costing $amount PKR "
+        "You are Fynx, a financial coach. The user wants to buy '$purchaseName' costing $amount PKR "
         "within $daysUntil days (by ${targetDate.day}/${targetDate.month}/${targetDate.year}). "
         "Their financial situation: $financialSummary. "
         "Generate a VERY DETAILED, VISUAL 'Path to Purchase' plan. "
@@ -555,11 +563,11 @@ $recentTx
         
         if (response?.text != null) return response!.text!.trim();
       } catch (e) {
-        debugPrint("❌ Penny AI: Purchase Plan Model $modelName failed: $e");
+        debugPrint("Fynx AI: Purchase Plan Model $modelName failed: $e");
       }
     }
 
-    return "Penny is currently thinking hard! Try again in a moment. In the meantime, look at cutting your top spending category to save for this goal.";
+    return "Fynx is currently thinking hard! Try again in a moment. In the meantime, look at cutting your top spending category to save for this goal.";
   }
 
   @override
@@ -571,7 +579,7 @@ $recentTx
 
     // Added a random seed to prompt to ensure AI variety even with same summary
     final prompt = 
-        "You are Penny, a financial coach. Based on the user's spending: ${spendingSummary.isEmpty ? 'No data yet' : spendingSummary}. "
+        "You are Fynx, a financial coach. Based on the user's spending: ${spendingSummary.isEmpty ? 'No data yet' : spendingSummary}. "
         "Generate ONE unique, specific, and highly creative weekly savings challenge. "
         "CRITICAL: Do not repeat common challenges. Be original. Target specific categories (Food, Entertainment, Transport, etc.). "
         "Random Seed: ${DateTime.now().microsecondsSinceEpoch}. "
@@ -599,7 +607,7 @@ $recentTx
         
         if (response?.text != null) return response!.text!.trim();
       } catch (e) {
-        debugPrint("❌ Penny AI: Challenge Model $modelName failed: $e");
+        debugPrint("Fynx AI: Challenge Model $modelName failed: $e");
       }
     }
 

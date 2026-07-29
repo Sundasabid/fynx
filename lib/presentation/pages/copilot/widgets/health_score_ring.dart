@@ -4,7 +4,15 @@ import '../../../../config/themes/app_colors.dart';
 
 class HealthScoreRing extends StatefulWidget {
   final int score;
-  const HealthScoreRing({super.key, required this.score});
+  final String title;
+  final IconData icon;
+
+  const HealthScoreRing({
+    super.key,
+    required this.score,
+    this.title = 'FINANCIAL HEALTH',
+    this.icon = Icons.favorite_rounded,
+  });
 
   @override
   State<HealthScoreRing> createState() => _HealthScoreRingState();
@@ -91,10 +99,10 @@ class _HealthScoreRingState extends State<HealthScoreRing>
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.favorite_rounded, color: scoreColor, size: 18),
+              Icon(widget.icon, color: scoreColor, size: 18),
               const SizedBox(width: 8),
               Text(
-                'FINANCIAL HEALTH',
+                widget.title,
                 style: TextStyle(
                   color: scoreColor,
                   fontSize: 11,

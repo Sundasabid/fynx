@@ -101,7 +101,7 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
       if (!mounted) return;
       setState(() {
         _stage = ScanStage.error;
-        _error = "Penny couldn't read the receipt: $e";
+        _error = "Fynx couldn't read the receipt: $e";
       });
     }
   }
@@ -233,7 +233,7 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
           ),
           const SizedBox(height: 32),
           const Text(
-            "PENNY IS READING...",
+            "FYNX IS READING...",
             style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 18,

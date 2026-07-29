@@ -19,6 +19,7 @@ import '../copilot/onyx_insights_page.dart';
 import '../../../core/utils/currency_helper.dart';
 import '../quick_actions/quick_actions_page.dart';
 import '../vault/vaults_overview_page.dart';
+import '../sms/sms_history_page.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_state.dart';
 
@@ -505,6 +506,19 @@ class DashboardPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         _QuickAction(
+                          icon: Icons.sms_rounded,
+                          label: 'Add via SMS',
+                          color: Colors.purple,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const SmsHistoryPage(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        _QuickAction(
                           icon: Icons.grid_view_rounded,
                           label: 'See All',
 
@@ -531,7 +545,7 @@ class DashboardPage extends StatelessWidget {
               ),
             ),
 
-            // 🤖 PREMIUM CHAT BUTTON
+            // PREMIUM CHAT BUTTON
             Positioned(
               right: 18,
               bottom: 110, // Above bottom nav
@@ -716,7 +730,7 @@ class _CatchyChatButtonState extends State<_CatchyChatButton>
                 Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 20),
                 SizedBox(width: 8),
                 Text(
-                  "Penny AI",
+                  "Fynx AI",
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w900,

@@ -47,7 +47,7 @@ class QuickActionsPage extends StatelessWidget {
       },
       {
         'icon': Icons.auto_awesome_rounded,
-        'label': 'Penny AI',
+        'label': 'Fynx AI',
         'color': Colors.purpleAccent,
         'desc': 'AI Coach',
         'page': const ChatPage(),

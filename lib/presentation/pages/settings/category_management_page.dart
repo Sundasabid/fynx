@@ -5,6 +5,7 @@ import '../../bloc/category/category_event.dart';
 import '../../bloc/category/category_state.dart';
 import '../../../domain/entities/category.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/utils/category_icons.dart';
 
 class CategoryManagementPage extends StatelessWidget {
   final CategoryType type;
@@ -111,12 +112,7 @@ class CategoryManagementPage extends StatelessWidget {
             separatorBuilder: (ctx, index) => const SizedBox(height: 12),
             itemBuilder: (ctx, index) {
               final cat = categories[index];
-              final iconCode =
-                  int.tryParse(
-                    cat.iconCodePoint.replaceFirst('0x', ''),
-                    radix: 16,
-                  ) ??
-                  0xe586;
+              final icon = CategoryIcons.fromCode(cat.iconCodePoint);
               final color =
                   int.tryParse(
                     cat.colorHex.replaceFirst('0x', ''),
@@ -142,7 +138,7 @@ class CategoryManagementPage extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      IconData(iconCode, fontFamily: 'MaterialIcons'),
+                      icon,
                       color: Color(color),
                     ),
                   ),

@@ -7,10 +7,12 @@ class AddTransactionFab extends StatefulWidget {
     super.key,
     required this.onManualEntry,
     required this.onScanReceipt,
+    required this.onVoiceEntry,
   });
 
   final VoidCallback onManualEntry;
   final VoidCallback onScanReceipt;
+  final VoidCallback onVoiceEntry;
 
   @override
   State<AddTransactionFab> createState() => _AddTransactionFabState();
@@ -59,11 +61,25 @@ class _AddTransactionFabState extends State<AddTransactionFab>
     // RESOLVE BUTTONS NOT WORKING: Increase hit-test area to encompass expansion
     return SizedBox(
       width: 250,
-      height: 200,
+      height: 260,
       child: Stack(
         alignment: Alignment.bottomCenter,
         clipBehavior: Clip.none,
         children: [
+          // VOICE ENTRY BUTTON (VERTICAL)
+          _ExpandingButton(
+            directionInDegrees: 270,
+            maxDistance: 188,
+            progress: _expandAnimation,
+            child: _ActionCircle(
+              icon: Icons.mic_rounded,
+              label: 'Voice entry',
+              onTap: () {
+                _toggle();
+                widget.onVoiceEntry();
+              },
+            ),
+          ),
           // SCAN RECEIPT BUTTON (VERTICAL)
           _ExpandingButton(
             directionInDegrees: 270,

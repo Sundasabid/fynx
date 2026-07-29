@@ -10,6 +10,7 @@ import '../../bloc/category/category_state.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../../domain/entities/budget.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 
 class BudgetPlannerPage extends StatefulWidget {
   const BudgetPlannerPage({super.key});
@@ -640,9 +641,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
                   context.read<BudgetBloc>().add(SaveBudgetRequested(budget));
                   Navigator.pop(context);
                 } else if (category == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Please select a category')),
-                  );
+                  AppToast.warning(context, 'Please select a category.');
                 }
               },
               child: const Text(

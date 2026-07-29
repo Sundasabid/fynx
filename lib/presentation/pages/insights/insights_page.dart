@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../domain/entities/insight.dart';
 import '../../bloc/insight/insight_bloc.dart';
 import '../../bloc/insight/insight_event.dart';
@@ -204,9 +205,7 @@ class _InsightsPageState extends State<InsightsPage> {
   void _handleInsightAction(BuildContext context, InsightEntity insight) {
     switch (insight.actionType) {
       case InsightActionType.setBudget:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Navigating to Budget settings...')),
-        );
+        AppToast.info(context, 'Navigating to Budget settings...');
         break;
       case InsightActionType.viewHistory:
         Navigator.pop(context); // Go back to Dashboard/Main
@@ -274,7 +273,7 @@ class _InsightsPageState extends State<InsightsPage> {
             ),
           const SizedBox(height: 12),
           const Text(
-            "— Penny AI",
+            "— Fynx AI",
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
@@ -409,7 +408,7 @@ class _InsightsPageState extends State<InsightsPage> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Add some expenses manually or scan receipts\nand Penny will start building your profile.',
+              'Add some expenses manually or scan receipts\nand Fynx will start building your profile.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),

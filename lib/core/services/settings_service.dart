@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class SettingsService {
@@ -6,14 +7,30 @@ class SettingsService {
   static const String _themeModeKey = 'theme_mode';
   static const String _lastEmailKey = 'last_email';
   static const String _currencyKey = 'currency';
-  static const String _smsSyncEnabledKey = 'sms_sync_enabled';
   static const String _hasSeenOnboardingKey = 'has_seen_onboarding';
 
   late Box _box;
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   Future<void> init() async {
     await Hive.initFlutter();
     _box = await Hive.openBox(_settingsBoxName);
+    await _migrateLastEmailToSecureStorage();
+  }
+
+  /// One-off migration: the last-used login email used to be stored in
+  /// plaintext in the Hive box. Move any existing value into secure
+  /// (OS-keystore-backed) storage so existing installs don't lose their
+  /// "remember me" prefill, then remove the old plaintext copy. Safe to call
+  /// on every app start — it's a no-op once the Hive key is gone.
+  Future<void> _migrateLastEmailToSecureStorage() async {
+    if (!_box.containsKey(_lastEmailKey)) return;
+
+    final legacyEmail = _box.get(_lastEmailKey) as String?;
+    if (legacyEmail != null && legacyEmail.isNotEmpty) {
+      await _secureStorage.write(key: _lastEmailKey, value: legacyEmail);
+    }
+    await _box.delete(_lastEmailKey);
   }
 
   // Theme Mode
@@ -26,13 +43,14 @@ class SettingsService {
     await _box.put(_themeModeKey, mode.index);
   }
 
-  // Last Login Email
-  String? getLastEmail() {
-    return _box.get(_lastEmailKey);
+  // Last Login Email — kept in secure (OS-keystore-backed) storage, not Hive,
+  // since it's PII and Hive boxes are plain unencrypted files on disk.
+  Future<String?> getLastEmail() {
+    return _secureStorage.read(key: _lastEmailKey);
   }
 
   Future<void> setLastEmail(String email) async {
-    await _box.put(_lastEmailKey, email);
+    await _secureStorage.write(key: _lastEmailKey, value: email);
   }
 
   // Currency
@@ -42,15 +60,6 @@ class SettingsService {
 
   Future<void> setCurrency(String currency) async {
     await _box.put(_currencyKey, currency);
-  }
-
-  // SMS Sync
-  bool isSmsSyncEnabled() {
-    return _box.get(_smsSyncEnabledKey, defaultValue: false);
-  }
-
-  Future<void> setSmsSyncEnabled(bool enabled) async {
-    await _box.put(_smsSyncEnabledKey, enabled);
   }
 
   // Onboarding

@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
-/// PENNY typography system.
+/// FYNX typography system.
 /// Matches the fintech look from your screenshots:
 /// - Bold headings
 /// - Clean readable body
@@ -125,7 +125,7 @@ class AppTextStyles {
     );
   }
 
-  /// Accent style used for brand headings (“PENNY”).
+  /// Accent style used for brand headings (“FYNX”).
   static TextStyle brand({
     required bool isDark,
     double size = 26,

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/utils/currency_helper.dart';
+import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../../domain/entities/subscription.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/category/category_bloc.dart';
@@ -40,16 +41,7 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
     final amount = double.tryParse(amountText) ?? 0.0;
 
     if (name.isEmpty || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Please enter valid details!',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.warning(context, 'Please enter valid details!');
       return;
     }
 

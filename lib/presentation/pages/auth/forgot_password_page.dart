@@ -4,6 +4,8 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -25,9 +27,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   void _sendResetEmail() {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your email address.')),
-      );
+      AppToast.warning(context, 'Please enter your email address.');
+      return;
+    }
+    if (!Validators.isValidEmail(email)) {
+      AppToast.warning(context, 'Please enter a valid email address.');
       return;
     }
 
@@ -39,12 +43,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
         if (state.status == AuthStatus.error) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.errorMessage ?? 'An error occurred'),
-              backgroundColor: Colors.red.shade700,
-            ),
-          );
+          AppToast.error(context, state.errorMessage ?? 'An error occurred');
         } else if (state.status == AuthStatus.passwordResetSuccess) {
           setState(() {
             _emailSent = true;

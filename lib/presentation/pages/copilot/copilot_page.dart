@@ -10,6 +10,7 @@ import 'widgets/purchase_planner_card.dart';
 import 'widgets/add_purchase_sheet.dart';
 import 'widgets/subscription_card.dart';
 import 'widgets/forecast_chart.dart';
+import '../credit_score/widgets/credit_score_preview_card.dart';
 
 class CopilotPage extends StatefulWidget {
   const CopilotPage({super.key});
@@ -82,6 +83,8 @@ class _CopilotPageState extends State<CopilotPage> {
 
                   // 1. HEALTH SCORE
                   HealthScoreRing(score: state.healthScore),
+                  const SizedBox(height: 16),
+                  const CreditScorePreviewCard(),
                   const SizedBox(height: 28),
 
                   // 2. WEEKLY CHALLENGE
@@ -174,7 +177,7 @@ class _CopilotPageState extends State<CopilotPage> {
                           ),
                           const SizedBox(height: 6),
                           const Text(
-                            'Tap "+ Plan" and Penny will tell you\nexactly how to afford it.',
+                            'Tap "+ Plan" and Fynx will tell you\nexactly how to afford it.',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 12, color: Colors.grey),
                           ),

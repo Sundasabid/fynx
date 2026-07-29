@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -6,20 +7,18 @@ import '../../presentation/bloc/receipt/receipt_event.dart';
 import '../../presentation/bloc/transaction_bloc.dart';
 import '../../presentation/bloc/transaction_event.dart';
 import '../../domain/entities/transaction.dart';
+import '../widgets/feedback/app_toast.dart';
 
 class ReceiptProcessHelper {
   static void processScanResult(BuildContext context, Map<String, dynamic> result) {
     if (result.isEmpty) return;
 
     // Show immediate feedback to user
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('🔄 Processing your receipt...'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    AppToast.loading(context, 'Processing your receipt...');
 
-    debugPrint("📥 ReceiptProcessHelper: Starting log flow for ${result['merchantName']}");
+    if (kDebugMode) {
+      debugPrint("ReceiptProcessHelper: Starting log flow for ${result['merchantName']}");
+    }
 
     final receiptId = DateTime.now().millisecondsSinceEpoch.toString();
     final imagePath = result['imagePath'] as String;
@@ -38,7 +37,9 @@ class ReceiptProcessHelper {
     
     final dateTime = (result['dateTime'] as DateTime?) ?? DateTime.now();
 
-    // 1. Add to Receipt Bloc (Gallery)
+    // 1. Add to Receipt Bloc (Gallery). SaveReceiptRequested's handler
+    // already reloads and re-emits the receipt list itself on success —
+    // dispatching a separate GetReceiptsRequested here would just race it.
     context.read<ReceiptBloc>().add(
       SaveReceiptRequested(
         receiptId: receiptId,
@@ -50,11 +51,15 @@ class ReceiptProcessHelper {
       ),
     );
 
-    // 2. Add to Transaction Bloc (History / Dashboard)
-    // We use context.read but ensure we're adding to the stream
-    final txBloc = context.read<TransactionBloc>();
-    
-    txBloc.add(
+    // 2. Add to Transaction Bloc (History / Dashboard). AddTransactionRequested's
+    // handler already reloads and re-emits the transaction list itself on
+    // success (see TransactionBloc._onAddTransaction) — firing a second,
+    // independent LoadTransactionsRequested here ran concurrently with that
+    // internal reload. Whichever of the two finished last would "win" and
+    // overwrite the bloc's state, so depending on network timing the stale
+    // read could clobber the correct one and the Dashboard's Total Spend
+    // would silently miss the new transaction. Don't dispatch a second reload.
+    context.read<TransactionBloc>().add(
       AddTransactionRequested(
         TransactionEntity(
           id: 'tx_$receiptId',
@@ -70,12 +75,8 @@ class ReceiptProcessHelper {
       ),
     );
 
-    // 3. Force a reload of the transaction history to ensure history/dashboard sync
-    txBloc.add(const LoadTransactionsRequested());
-
-    // 4. Refresh the receipt list
-    context.read<ReceiptBloc>().add(GetReceiptsRequested());
-    
-    debugPrint("✅ ReceiptProcessHelper: Successfully processed scan for $merchantName ($amount)");
+    if (kDebugMode) {
+      debugPrint("ReceiptProcessHelper: Successfully processed scan for $merchantName ($amount)");
+    }
   }
 }

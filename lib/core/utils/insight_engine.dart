@@ -17,7 +17,7 @@ class InsightEngine {
     insights.add(
       InsightEntity(
         id: 'system_ready',
-        title: 'Penny is Analysis Ready',
+        title: 'Fynx is Analysis Ready',
         description:
             'I\'ve analyzed your ${transactions.length} historical transactions to find patterns for you.',
         type: InsightType.tip,
@@ -239,13 +239,19 @@ class InsightEngine {
 
     final currentCatTotals = getTopSpendingCategories(
       transactions: transactions
-          .where((t) => t.dateTime.month == targetMonth.month && !t.isIncome)
+          .where((t) =>
+              t.dateTime.month == targetMonth.month &&
+              t.dateTime.year == targetMonth.year &&
+              !t.isIncome)
           .toList(),
       limit: 10,
     );
     final prevCatTotals = getTopSpendingCategories(
       transactions: transactions
-          .where((t) => t.dateTime.month == prevMonth.month && !t.isIncome)
+          .where((t) =>
+              t.dateTime.month == prevMonth.month &&
+              t.dateTime.year == prevMonth.year &&
+              !t.isIncome)
           .toList(),
       limit: 10,
     );
@@ -296,7 +302,7 @@ class InsightEngine {
           id: 'global_savings_rate',
           title: 'Lifetime Savings Rate',
           description:
-              'You\'ve saved ${savingsRate.toStringAsFixed(1)}% of all income tracked in Penny.',
+              'You\'ve saved ${savingsRate.toStringAsFixed(1)}% of all income tracked in Fynx.',
           type: InsightType.tip,
           impact: InsightImpact.positive,
           priority: InsightPriority.low,
@@ -392,7 +398,7 @@ class InsightEngine {
         milestones.add(
           InsightEntity(
             id: 'milestone_${target.toInt()}',
-            title: 'Savings Milestone Reached! 🏆',
+            title: 'Savings Milestone Reached!',
             description:
                 'Congratulations! You\'ve officially saved over ${target.toInt()} PKR. You\'re building a solid financial future.',
             type: InsightType.tip,

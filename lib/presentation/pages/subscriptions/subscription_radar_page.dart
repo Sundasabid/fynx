@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/utils/currency_helper.dart';
+import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../../domain/entities/subscription.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/subscription/subscription_bloc.dart';
@@ -246,13 +247,7 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
                     context.read<SubscriptionBloc>().add(
                       MarkSubscriptionPaidRequested(sub),
                     );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Marked paid! Expense logged & date updated. 🚀',
-                        ),
-                      ),
-                    );
+                    AppToast.success(context, 'Marked paid! Expense logged & date updated.');
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(

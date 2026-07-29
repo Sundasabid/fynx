@@ -17,7 +17,9 @@ class FirestoreTransactionRepository implements TransactionRepository {
       throw Exception("User not logged in");
     }
 
-    debugPrint("🔥 Firestore Writing Transaction: ${transaction.id} | Merchant: ${transaction.merchant}");
+    if (kDebugMode) {
+      debugPrint("Firestore Writing Transaction: ${transaction.id} | Merchant: ${transaction.merchant}");
+    }
 
     await _firestore
         .collection('users')
@@ -34,6 +36,8 @@ class FirestoreTransactionRepository implements TransactionRepository {
           'paymentMethod': transaction.paymentMethod,
           'source': transaction.source.toString(),
           'receiptId': transaction.receiptId,
+          'smsRecordId': transaction.smsRecordId,
+          'voiceRecordId': transaction.voiceRecordId,
         });
   }
 
@@ -51,20 +55,28 @@ class FirestoreTransactionRepository implements TransactionRepository {
         .orderBy('date', descending: true)
         .get();
 
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return TransactionEntity(
-        id: data['id'],
-        merchant: data['merchant'] ?? 'Unknown',
-        amount: (data['amount'] as num).toDouble(),
-        dateTime: (data['date'] as Timestamp).toDate(),
-        isIncome: data['isIncome'] ?? false,
-        category: data['category'] ?? 'General',
-        paymentMethod: data['paymentMethod'] ?? 'Cash',
-        source: _parseSource(data['source']),
-        receiptId: data['receiptId'],
-      );
-    }).toList();
+    final results = <TransactionEntity>[];
+    for (final doc in snapshot.docs) {
+      try {
+        final data = doc.data();
+        results.add(TransactionEntity(
+          id: data['id'] ?? doc.id,
+          merchant: data['merchant'] ?? 'Unknown',
+          amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+          dateTime: (data['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
+          isIncome: data['isIncome'] ?? false,
+          category: data['category'] ?? 'General',
+          paymentMethod: data['paymentMethod'] ?? 'Cash',
+          source: _parseSource(data['source']),
+          receiptId: data['receiptId'],
+          smsRecordId: data['smsRecordId'],
+          voiceRecordId: data['voiceRecordId'],
+        ));
+      } catch (e) {
+        debugPrint("Skipping malformed transaction doc ${doc.id}: $e");
+      }
+    }
+    return results;
   }
 
   @override
@@ -87,6 +99,8 @@ class FirestoreTransactionRepository implements TransactionRepository {
       return TransactionSource.receipt;
     } else if (source == 'TransactionSource.sms') {
       return TransactionSource.sms;
+    } else if (source == 'TransactionSource.voice') {
+      return TransactionSource.voice;
     }
     return TransactionSource.manual;
   }

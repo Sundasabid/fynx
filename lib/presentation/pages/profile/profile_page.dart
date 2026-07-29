@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:app/presentation/bloc/auth/auth_bloc.dart';
-import 'package:app/presentation/bloc/auth/auth_state.dart';
-import 'package:app/presentation/bloc/auth/auth_event.dart';
-import 'package:app/presentation/pages/profile/widgets/profile_menu_tile.dart';
-import 'package:app/presentation/pages/settings/settings_page.dart';
-import 'package:app/core/widgets/coming_soon_page.dart';
-import 'package:app/presentation/pages/settings/terms_privacy_page.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
+import 'package:penny/presentation/bloc/auth/auth_state.dart';
+import 'package:penny/presentation/bloc/auth/auth_event.dart';
+import 'package:penny/presentation/pages/profile/widgets/profile_menu_tile.dart';
+import 'package:penny/presentation/pages/settings/settings_page.dart';
+import 'package:penny/core/widgets/coming_soon_page.dart';
+import 'package:penny/presentation/pages/settings/terms_privacy_page.dart';
+import 'package:penny/main.dart';
+import 'package:penny/presentation/pages/auth/login_page.dart';
 import '../../../config/themes/app_colors.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -188,6 +190,13 @@ class ProfilePage extends StatelessWidget {
             onPressed: () {
               Navigator.pop(dialogContext);
               context.read<AuthBloc>().add(AuthLogoutRequested());
+              // Clear the navigation stack so no previously-authenticated
+              // screen is reachable via back navigation after logout —
+              // mirrors settings_page.dart's logout handler.
+              navigatorKey.currentState?.pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
             },
             child: const Text(
               'Log Out',

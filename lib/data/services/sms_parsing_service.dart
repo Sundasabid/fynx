@@ -28,7 +28,7 @@ class SmsParsingService {
     final categoriesString = availableCategories.join(', ');
 
     final prompt = '''
-      Analyze this SMS for "Penny", a personal finance app in Pakistan.
+      Analyze this SMS for "Fynx", a personal finance app in Pakistan.
       This SMS is likely a transaction alert from a bank or mobile wallet.
 
       --- SMS BODY ---
@@ -56,39 +56,60 @@ class SmsParsingService {
       }
     ''';
 
-    final model = GenerativeModel(model: 'gemini-1.5-flash', apiKey: apiKey);
-    
-    debugPrint("🤖 SmsParsingService: Sending message to Gemini...");
-    final String responseText;
-    try {
-      final content = [Content.text(prompt)];
-      final response = await model.generateContent(content);
-      final text = response.text;
-      if (text == null || text.isEmpty) {
-        throw SmsParsingException('Gemini returned an empty response');
+    // Resilient model strategy — same fallback chain used for chat/receipts,
+    // so a single model being unavailable/retired doesn't hard-fail SMS parsing.
+    final modelsToTry = [
+      'gemini-1.5-flash',
+      'gemini-2.0-flash',
+      'gemini-flash-latest',
+    ];
+
+    Object? lastError;
+    Map<String, dynamic>? data;
+
+    for (final modelName in modelsToTry) {
+      try {
+        debugPrint("SmsParsingService: Trying model $modelName...");
+        final model = GenerativeModel(model: modelName, apiKey: apiKey);
+        final content = [Content.text(prompt)];
+        final response = await model.generateContent(content);
+        final text = response.text;
+
+        if (text == null || text.isEmpty) {
+          lastError = 'Gemini returned an empty response';
+          continue;
+        }
+
+        debugPrint("SmsParsingService: Received response from $modelName: $text");
+
+        try {
+          final cleanedResponse = _cleanJson(text);
+          data = jsonDecode(cleanedResponse) as Map<String, dynamic>;
+          break; // success — stop trying further models
+        } catch (jsonErr) {
+          debugPrint("SmsParsingService: JSON parse failed for $modelName: $jsonErr. Raw: $text");
+          lastError = jsonErr;
+          continue;
+        }
+      } catch (e) {
+        lastError = e;
+        debugPrint("SmsParsingService: Model $modelName failed: $e");
+        final errorStr = e.toString().toLowerCase();
+        if (errorStr.contains("429") || errorStr.contains("503") || errorStr.contains("quota") || errorStr.contains("overloaded")) {
+          await Future.delayed(const Duration(milliseconds: 500));
+        }
+        continue;
       }
-      responseText = text;
-    } catch (e) {
-      if (e is SmsParsingException) rethrow;
-      debugPrint("❌ SmsParsingService: Gemini call failed: $e");
-      throw SmsParsingException('Gemini call failed', e);
     }
 
-    debugPrint("🤖 SmsParsingService: Received response: $responseText");
-
-    final Map<String, dynamic> data;
-    try {
-      final cleanedResponse = _cleanJson(responseText);
-      data = jsonDecode(cleanedResponse) as Map<String, dynamic>;
-    } catch (e) {
-      debugPrint("❌ SmsParsingService: JSON parse failed for response: $responseText");
-      throw SmsParsingException('Malformed JSON from AI', e);
+    if (data == null) {
+      throw SmsParsingException('Gemini call failed for all models', lastError);
     }
 
     if (data['isTransaction'] == true) {
       return data;
     }
-    debugPrint("ℹ️ SmsParsingService: SMS was determined NOT to be a transaction.");
+    debugPrint("SmsParsingService: SMS was determined NOT to be a transaction.");
     return null;
   }
 

@@ -8,6 +8,7 @@ import '../../config/themes/app_colors.dart';
 import '../../core/widgets/history_filter_bar.dart';
 import '../../core/widgets/search_bar_widget.dart';
 import '../../core/widgets/transaction_item.dart';
+import '../../core/widgets/feedback/app_toast.dart';
 import '../bloc/transaction_bloc.dart';
 import '../bloc/transaction_event.dart';
 import '../bloc/transaction_state.dart';
@@ -26,7 +27,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   DateTimeRange? _range;
   String? _category;
 
-  // ✅ Receipt filter (null = All)
+  // Receipt filter (null = All)
   TransactionSource? _source;
 
   @override
@@ -61,7 +62,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
 
       final matchCategory = _category == null || tx.category == _category;
 
-      // ✅ NEW: source filter for Receipt
+      // NEW: source filter for Receipt
       final matchSource = _source == null || tx.source == _source;
 
       return matchSearch && matchRange && matchCategory && matchSource;
@@ -107,11 +108,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Export (coming soon).'),
-                          ),
-                        );
+                        AppToast.info(context, 'Export (coming soon).');
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -141,14 +138,14 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                 SearchBarWidget(controller: _searchCtrl),
                 const SizedBox(height: 14),
 
-                // ✅ IMPORTANT:
+                // IMPORTANT:
                 // This requires your history_filter_bar.dart to have:
                 // selectedSource + onSelectSource parameters.
                 HistoryFilterBar(
                   selectedRange: _range,
                   selectedCategory: _category,
 
-                  // ✅ NEW parameters
+                  // NEW parameters
                   selectedSource: _source,
                   onSelectSource: (src) => setState(() => _source = src),
 
@@ -206,7 +203,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     setState(() {
                       _range = null;
                       _category = null;
-                      _source = null; // ✅ clear receipt filter too
+                      _source = null; // clear receipt filter too
                       _searchCtrl.clear();
                     });
                   },

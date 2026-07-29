@@ -74,12 +74,12 @@ class _PrivacyPolicyView extends StatelessWidget {
           _buildSection(
             context,
             '1. Data Collection',
-            'Penny collects financial data (transactions, bills, budgets) to help you manage your finances. We also collect device information to ensure app stability.',
+            'Fynx collects financial data (transactions, bills, budgets) to help you manage your finances. We also collect device information to ensure app stability.',
           ),
           _buildSection(
             context,
             '2. SMS Permissions',
-            'When enabled, Penny reads financial SMS alerts from your bank to automate transaction logging. We do NOT read personal messages, and processing happens locally before being securely synced.',
+            'When enabled, Fynx reads financial SMS alerts from your bank to automate transaction logging. We do NOT read personal messages, and processing happens locally before being securely synced.',
           ),
           _buildSection(
             context,
@@ -89,7 +89,7 @@ class _PrivacyPolicyView extends StatelessWidget {
           _buildSection(
             context,
             '4. Data Storage',
-            'Your data is securely stored in Google Firebase Cloud. We use industry-standard encryption to protect your data during transit and at rest.',
+            'Your data is stored in Google Firebase Cloud, which encrypts data in transit and at rest at the infrastructure level. Your last-used login email is additionally kept in your device\'s secure hardware-backed storage.',
           ),
           _buildSection(
             context,
@@ -117,18 +117,18 @@ class _TermsOfUseView extends StatelessWidget {
             context,
             icon: Icons.gavel_rounded,
             title: 'Terms of Service',
-            subtitle: 'Please read carefully before using Penny',
+            subtitle: 'Please read carefully before using Fynx',
           ),
           const SizedBox(height: 32),
           _buildSection(
             context,
             '1. Acceptance',
-            'By using Penny, you agree to these terms. If you do not agree, please do not use the app.',
+            'By using Fynx, you agree to these terms. If you do not agree, please do not use the app.',
           ),
           _buildSection(
             context,
             '2. Financial Disclaimer',
-            'Penny is a financial tracking tool and NOT a financial advisor. All insights and suggestions provided by the app or our AI Co-Pilot are for informational purposes only. You are solely responsible for your financial decisions.',
+            'Fynx is a financial tracking tool and NOT a financial advisor. All insights and suggestions provided by the app or our AI Co-Pilot are for informational purposes only. You are solely responsible for your financial decisions.',
           ),
           _buildSection(
             context,
@@ -143,7 +143,7 @@ class _TermsOfUseView extends StatelessWidget {
           _buildSection(
             context,
             '5. Limitation of Liability',
-            'We provide Penny "as-is" without any warranties. We are not liable for any financial losses or data inaccuracies resulting from your use of the app.',
+            'We provide Fynx "as-is" without any warranties. We are not liable for any financial losses or data inaccuracies resulting from your use of the app.',
           ),
           const SizedBox(height: 40),
         ],

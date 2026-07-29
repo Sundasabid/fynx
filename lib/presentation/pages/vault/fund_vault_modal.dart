@@ -197,18 +197,30 @@ class _FundVaultModalState extends State<FundVaultModal> {
             ),
 
             const SizedBox(height: 16),
-            Text(
-              remaining > 0
-                  ? 'Remaining needed: ${widget.symbol}${remaining.toStringAsFixed(0)}'
-                  : 'VAULT FULLY FUNDED 🎉',
-              style: TextStyle(
-                color: remaining > 0
-                    ? (isDark ? Colors.grey : const Color(0xFF667085))
-                    : color,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            remaining > 0
+                ? Text(
+                    'Remaining needed: ${widget.symbol}${remaining.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      color: isDark ? Colors.grey : const Color(0xFF667085),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.celebration_rounded, color: color, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        'VAULT FULLY FUNDED',
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
 
             const SizedBox(height: 48),
 
