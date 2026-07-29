@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
 import '../../bloc/auth/auth_bloc.dart';
@@ -68,7 +70,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     padding: const EdgeInsets.all(12),
                     child: Image.asset(
-                      'assets/images/logo.png',
+                      'assets/images/logo_icon.png',
                       width: 60,
                       height: 60,
                       fit: BoxFit.contain,
@@ -84,7 +86,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
                   // Title
                   Text(
-                    "PENNY",
+                    "FYNX",
                     style: textTheme.headlineLarge?.copyWith(
                       color: AppColors.neon,
                       letterSpacing: 4,
@@ -156,14 +158,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           child: BlocConsumer<AuthBloc, AuthState>(
                             listener: (context, state) {
                               if (state.status == AuthStatus.error) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      state.errorMessage ?? 'Signup Failed',
-                                    ),
-                                    backgroundColor: Colors.red.shade700,
-                                  ),
-                                );
+                                AppToast.error(context, state.errorMessage ?? 'Signup Failed');
                               } else if (state.status ==
                                   AuthStatus.signupSuccess) {
                                 Navigator.of(context).pushReplacement(
@@ -192,21 +187,20 @@ class _SignupScreenState extends State<SignupScreen> {
                                   final confirm = _confirmPasswordController.text;
 
                                   if (name.isEmpty || email.isEmpty || password.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Please fill in all fields.')),
-                                    );
+                                    AppToast.warning(context, 'Please fill in all fields.');
+                                    return;
+                                  }
+                                  if (!Validators.isValidEmail(email)) {
+                                    AppToast.warning(context, 'Please enter a valid email address.');
                                     return;
                                   }
                                   if (password != confirm) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Passwords do not match.')),
-                                    );
+                                    AppToast.warning(context, 'Passwords do not match.');
                                     return;
                                   }
-                                  if (password.length < 6) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Password must be at least 6 characters.')),
-                                    );
+                                  final passwordError = Validators.passwordStrengthError(password);
+                                  if (passwordError != null) {
+                                    AppToast.warning(context, passwordError);
                                     return;
                                   }
                                   context.read<AuthBloc>().add(
@@ -270,9 +264,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           height: 60,
                           child: OutlinedButton(
                             onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Google Sign-In coming soon!')),
-                              );
+                              AppToast.info(context, 'Google Sign-In coming soon!');
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(
@@ -526,9 +518,7 @@ class VerifyEmailScreen extends StatelessWidget {
                         context.read<AuthBloc>().add(
                           AuthResendVerificationRequested(email, password),
                         );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Verification email resent!')),
-                        );
+                        AppToast.success(context, 'Verification email resent!');
                       },
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(

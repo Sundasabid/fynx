@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/dashboard_aggregations.dart';
+import '../../../core/utils/category_icons.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../bloc/category/category_bloc.dart';
@@ -531,9 +532,7 @@ class _BalancePageState extends State<BalancePage> {
         final color = cat != null
             ? Color(int.parse(cat.colorHex.replaceFirst('0x', ''), radix: 16))
             : Colors.grey;
-        final iconCode = cat != null
-            ? int.parse(cat.iconCodePoint.replaceFirst('0x', ''), radix: 16)
-            : 0xe586;
+        final icon = CategoryIcons.fromCode(cat?.iconCodePoint);
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -554,7 +553,7 @@ class _BalancePageState extends State<BalancePage> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  IconData(iconCode, fontFamily: 'MaterialIcons'),
+                  icon,
                   color: color,
                   size: 20,
                 ),

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/services/settings_service.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
@@ -24,10 +26,10 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     // Pre-fill last used email
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final settings = context.read<SettingsService>();
-      final lastEmail = settings.getLastEmail();
-      if (lastEmail != null && lastEmail.isNotEmpty) {
+      final lastEmail = await settings.getLastEmail();
+      if (lastEmail != null && lastEmail.isNotEmpty && mounted) {
         _emailController.text = lastEmail;
       }
     });
@@ -77,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     padding: const EdgeInsets.all(12),
                     child: Image.asset(
-                      'assets/images/logo.png',
+                      'assets/images/logo_icon.png',
                       width: 60,
                       height: 60,
                       fit: BoxFit.contain,
@@ -93,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   // Title
                   Text(
-                    "PENNY",
+                    "FYNX",
                     style: textTheme.headlineLarge?.copyWith(
                       color: AppColors.neon,
                       letterSpacing: 4,
@@ -181,13 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 );
                               } else if (state.status == AuthStatus.error) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      state.errorMessage ?? 'Error',
-                                    ),
-                                  ),
-                                );
+                                AppToast.error(context, state.errorMessage ?? 'Error');
                               }
                             },
                             builder: (context, state) {
@@ -203,13 +199,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                   final email = _emailController.text.trim();
                                   final password = _passwordController.text;
                                   if (email.isEmpty || password.isEmpty) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Please enter both email and password.',
-                                        ),
-                                      ),
-                                    );
+                                    AppToast.warning(context, 'Please enter both email and password.');
+                                    return;
+                                  }
+                                  if (!Validators.isValidEmail(email)) {
+                                    AppToast.warning(context, 'Please enter a valid email address.');
                                     return;
                                   }
                                   context.read<AuthBloc>().add(
@@ -269,9 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: 60,
                           child: OutlinedButton(
                             onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Google Sign-In coming soon!')),
-                              );
+                              AppToast.info(context, 'Google Sign-In coming soon!');
                             },
                             style: OutlinedButton.styleFrom(
                               side: BorderSide(

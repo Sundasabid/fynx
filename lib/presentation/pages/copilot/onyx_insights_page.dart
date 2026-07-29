@@ -308,7 +308,7 @@ class OnyxInsightsPage extends StatelessWidget {
           const SizedBox(height: 12),
           _buildRewardItem(
             "Premium Tee",
-            "Limited Edition Penny Merch",
+            "Limited Edition Fynx Merch",
             Icons.monetization_on,
             "1,500 Onyx",
           ),

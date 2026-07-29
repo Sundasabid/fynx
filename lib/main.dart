@@ -24,6 +24,7 @@ import 'presentation/bloc/auth/auth_bloc.dart';
 import 'presentation/bloc/auth/auth_state.dart';
 import 'presentation/pages/auth/login_page.dart';
 import 'presentation/pages/onboarding/onboarding_page.dart';
+import 'presentation/pages/splash/app_splash_screen.dart';
 import 'data/repositories/firestore_copilot_repository.dart';
 import 'domain/repositories/copilot_repository.dart';
 import 'app_shell.dart';
@@ -70,6 +71,11 @@ import 'domain/repositories/vault_repository.dart';
 import 'presentation/bloc/vault/vault_bloc.dart';
 import 'presentation/bloc/vault/vault_event.dart';
 
+// Credit Score
+import 'data/repositories/firestore_credit_score_repository.dart';
+import 'domain/repositories/credit_score_repository.dart';
+import 'presentation/bloc/credit_score/credit_score_bloc.dart';
+
 // Subscriptions
 import 'data/repositories/firestore_subscription_repository.dart';
 import 'domain/repositories/subscription_repository.dart';
@@ -77,13 +83,21 @@ import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
-import 'data/services/sms_parsing_service.dart';
-import 'data/services/sms_sync_service.dart';
-import 'core/utils/sms_background_handler.dart';
-import 'package:telephony/telephony.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
+import 'data/services/voice_extraction_service.dart';
 
-// 🔍 Global Navigator Key for 'Clean Escape' Logout
+// Forwarded SMS (manual)
+import 'data/repositories/forwarded_sms_repository_impl.dart';
+import 'domain/repositories/forwarded_sms_repository.dart';
+import 'domain/usecases/forwarded_sms/get_forwarded_sms.dart';
+import 'domain/usecases/forwarded_sms/save_forwarded_sms.dart';
+import 'domain/usecases/forwarded_sms/delete_forwarded_sms.dart';
+import 'presentation/bloc/forwarded_sms/forwarded_sms_bloc.dart';
+import 'presentation/pages/sms/add_sms_transaction_page.dart';
+
+// Global Navigator Key for 'Clean Escape' Logout
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
@@ -96,12 +110,12 @@ void main() async {
 
   await NotificationService().init();
 
-  // 🔍 Debug: Print current platform status
-  debugPrint("Penny App Starting...");
+  // Debug: Print current platform status
+  debugPrint("Fynx App Starting...");
   debugPrint("kIsWeb: $kIsWeb");
 
   try {
-    // 🔍 Check if Firebase is already initialized (Hot Restart handling)
+    // Check if Firebase is already initialized (Hot Restart handling)
     if (Firebase.apps.isNotEmpty) {
       debugPrint("Firebase already initialized. Using existing app.");
     } else {
@@ -116,49 +130,98 @@ void main() async {
       debugPrint("Firebase Initialized!");
     }
 
-    // 🧪 VERIFY: Try to access auth instance immediately
+    // VERIFY: Try to access auth instance immediately
     final auth = FirebaseAuth.instance;
     debugPrint("Auth Verified: App Name = ${auth.app.name}");
+
+    // Make the web session-persistence policy explicit rather than relying
+    // on the SDK default. LOCAL keeps a signed-in session across browser
+    // restarts (same UX as the default); revisit to SESSION (or a
+    // user-facing "remember me" toggle) if this build targets shared/public
+    // computers. Native mobile persistence is handled by the OS
+    // keychain/keystore and needs no equivalent call.
+    if (kIsWeb) {
+      await auth.setPersistence(Persistence.LOCAL);
+    }
   } catch (e) {
     debugPrint("Firebase Initialization Error: $e");
     runApp(InitializationErrorApp(error: e.toString()));
     return;
   }
 
+  await _initSupabaseIfConfigured();
+
   final authRepository = AuthRepositoryImpl();
 
-  // Registration of SMS Sync Service
-  final smsParser = SmsParsingService(
-    apiKey: dotenv.env['GEMINI_API_KEY'] ?? '',
-  );
-  final txRepo = FirestoreTransactionRepository();
-  final budgetRepo = FirestoreBudgetRepository();
-  final addTx = AddTransactionUseCase(txRepo, budgetRepo);
-
-  final smsSyncService = SmsSyncService(
-    parser: smsParser,
-    addTransaction: addTx,
+  runApp(
+    FynxTestApp(
+      authRepository: authRepository,
+      settingsService: settingsService,
+    ),
   );
 
-  // Initialize Background SMS Listener if enabled
-  if (settingsService.isSmsSyncEnabled()) {
-    debugPrint("📱 Penny SMS: Starting background listener...");
-    Telephony.instance.listenIncomingSms(
-      onNewMessage: (SmsMessage message) {
-        // We can reuse the background handler logic for foreground too
-        backgrounMessageHandler(message);
-      },
-      onBackgroundMessage: backgrounMessageHandler,
+  _initShareIntentListener();
+}
+
+/// Voice-transaction feature backend. Only initializes if SUPABASE_URL/
+/// SUPABASE_ANON_KEY are set in .env, so the rest of the app keeps working
+/// unchanged for anyone who hasn't set up a Supabase project yet — the Voice
+/// entry screen just shows a "not configured" message in that case (see
+/// VoiceExtractionService.isConfigured).
+Future<void> _initSupabaseIfConfigured() async {
+  final url = dotenv.env['SUPABASE_URL'] ?? '';
+  final anonKey = dotenv.env['SUPABASE_ANON_KEY'] ?? '';
+  if (url.isEmpty || anonKey.isEmpty) {
+    debugPrint("Supabase not configured — Voice entry will be unavailable.");
+    return;
+  }
+  try {
+    await Supabase.initialize(url: url, publishableKey: anonKey);
+    VoiceExtractionService.isConfigured = true;
+    debugPrint("Supabase Initialized!");
+  } catch (e) {
+    debugPrint("Supabase Initialization Error (voice feature will be unavailable): $e");
+  }
+}
+
+/// Listens for text shared from other apps (e.g. "Share" on a bank SMS in
+/// the Messages app) and routes it to the manual "Add via SMS" screen.
+/// This never touches SMS inbox/permissions directly — the user explicitly
+/// shares one message at a time via the OS share sheet.
+void _initShareIntentListener() {
+  void handleShared(List<SharedMediaFile> files) {
+    // Require an authenticated user before routing a shared message into the
+    // app — otherwise this screen (and the paid AI parsing call it triggers)
+    // is reachable straight from the OS share sheet without ever logging in.
+    if (FirebaseAuth.instance.currentUser == null) return;
+
+    String? sharedText;
+    for (final file in files) {
+      if (file.type == SharedMediaType.text || file.type == SharedMediaType.url) {
+        sharedText = file.path;
+        break;
+      }
+    }
+    if (sharedText == null || sharedText.isEmpty) return;
+
+    navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => AddSmsTransactionPage(prefillText: sharedText),
+      ),
     );
   }
 
-  runApp(
-    PennyTestApp(
-      authRepository: authRepository,
-      settingsService: settingsService,
-      smsSyncService: smsSyncService,
-    ),
+  // While the app is already running.
+  ReceiveSharingIntent.instance.getMediaStream().listen(
+    handleShared,
+    onError: (err) => debugPrint("Share intent stream error: $err"),
   );
+
+  // App was launched (cold start) via a share action.
+  ReceiveSharingIntent.instance.getInitialMedia().then((files) {
+    handleShared(files);
+    ReceiveSharingIntent.instance.reset();
+  });
 }
 
 class InitializationErrorApp extends StatelessWidget {
@@ -209,16 +272,14 @@ class InMemoryTransactionRepository implements TransactionRepository {
   }
 }
 
-class PennyTestApp extends StatelessWidget {
+class FynxTestApp extends StatelessWidget {
   final AuthRepository authRepository;
   final SettingsService settingsService;
-  final SmsSyncService smsSyncService;
 
-  const PennyTestApp({
+  const FynxTestApp({
     super.key,
     required this.authRepository,
     required this.settingsService,
-    required this.smsSyncService,
   });
 
   @override
@@ -233,6 +294,7 @@ class PennyTestApp extends StatelessWidget {
     final debtRepo = DebtRepositoryImpl();
     final subscriptionRepo = FirestoreSubscriptionRepository();
     final vaultRepo = FirestoreVaultRepository();
+    final creditScoreRepo = FirestoreCreditScoreRepository();
 
     // Transaction usecases
     final addTx = AddTransactionUseCase(txRepo, budgetRepo);
@@ -250,6 +312,18 @@ class PennyTestApp extends StatelessWidget {
 
     // Category Repository
     final categoryRepo = FirestoreCategoryRepository();
+
+    // Forwarded SMS (manual) repository + usecases
+    final forwardedSmsRepo = ForwardedSmsRepositoryImpl(
+      apiKey: dotenv.env['GEMINI_API_KEY'] ?? '',
+    );
+    final getForwardedSms = GetForwardedSms(forwardedSmsRepo);
+    final saveForwardedSms = SaveForwardedSms(forwardedSmsRepo);
+    final deleteForwardedSms = DeleteForwardedSmsUseCase(
+      forwardedSmsRepository: forwardedSmsRepo,
+      transactionRepository: txRepo,
+      budgetRepository: budgetRepo,
+    );
 
     return MultiRepositoryProvider(
       providers: [
@@ -273,7 +347,10 @@ class PennyTestApp extends StatelessWidget {
           value: subscriptionRepo,
         ),
         RepositoryProvider<VaultRepository>.value(value: vaultRepo),
-        RepositoryProvider<SmsSyncService>.value(value: smsSyncService),
+        RepositoryProvider<CreditScoreRepository>.value(value: creditScoreRepo),
+        RepositoryProvider<ForwardedSmsRepository>.value(
+          value: forwardedSmsRepo,
+        ),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -305,6 +382,13 @@ class PennyTestApp extends StatelessWidget {
               saveReceipt: saveReceipt,
               deleteReceipt: deleteReceipt,
             )..add(GetReceiptsRequested()),
+          ),
+          BlocProvider<ForwardedSmsBloc>(
+            create: (_) => ForwardedSmsBloc(
+              getForwardedSms: getForwardedSms,
+              saveForwardedSms: saveForwardedSms,
+              deleteForwardedSms: deleteForwardedSms,
+            ),
           ),
           BlocProvider<AuthBloc>(
             create: (context) => AuthBloc(
@@ -347,6 +431,15 @@ class PennyTestApp extends StatelessWidget {
                 VaultBloc(repository: context.read<VaultRepository>())
                   ..add(LoadVaultsRequested()),
           ),
+          BlocProvider<CreditScoreBloc>(
+            create: (context) => CreditScoreBloc(
+              transactionBloc: context.read<TransactionBloc>(),
+              vaultBloc: context.read<VaultBloc>(),
+              debtBloc: context.read<DebtBloc>(),
+              budgetBloc: context.read<BudgetBloc>(),
+              repository: context.read<CreditScoreRepository>(),
+            ),
+          ),
         ],
         child: const AppView(),
       ),
@@ -354,8 +447,27 @@ class PennyTestApp extends StatelessWidget {
   }
 }
 
-class AppView extends StatelessWidget {
+class AppView extends StatefulWidget {
   const AppView({super.key});
+
+  @override
+  State<AppView> createState() => _AppViewState();
+}
+
+class _AppViewState extends State<AppView> {
+  // Keeps the splash sequence (bg1 -> bg2) visible for a guaranteed minimum
+  // time on cold start, even if auth resolves almost instantly (e.g. a
+  // cached session) — otherwise a fast resolution could swap it away
+  // before bg1 has had a chance to actually register on screen.
+  bool _minSplashTimeElapsed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 4200), () {
+      if (mounted) setState(() => _minSplashTimeElapsed = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -364,29 +476,21 @@ class AppView extends StatelessWidget {
         return MaterialApp(
           navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
-          title: 'PENNY',
+          title: 'FYNX',
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeState.themeMode,
           home: BlocBuilder<AuthBloc, AuthState>(
             buildWhen: (previous, current) => previous.status != current.status,
             builder: (context, state) {
+              if (!_minSplashTimeElapsed) {
+                return const AppSplashScreen();
+              }
               if (state.status == AuthStatus.authenticated) {
                 return InitTransactionsWrapper(child: const AppShell());
               }
               if (state.status == AuthStatus.unknown) {
-                return const Scaffold(
-                  body: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text("Loading Penny..."),
-                      ],
-                    ),
-                  ),
-                );
+                return const AppSplashScreen();
               }
               // unauthenticated / loading / error all keep LoginScreen
               // mounted so the user can see the error snackbar and retry.

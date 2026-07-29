@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import '../../domain/entities/planned_purchase.dart';
 import '../../domain/entities/penny_challenge.dart';
 import '../../domain/repositories/copilot_repository.dart';
@@ -19,18 +20,24 @@ class FirestoreCopilotRepository implements CopilotRepository {
         .orderBy('createdAt', descending: true)
         .get();
 
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return PlannedPurchase(
-        id: doc.id,
-        name: data['name'] ?? '',
-        amount: (data['amount'] as num).toDouble(),
-        targetDate: (data['targetDate'] as Timestamp).toDate(),
-        createdAt: (data['createdAt'] as Timestamp).toDate(),
-        aiAdvice: data['aiAdvice'],
-        isAiLoading: false,
-      );
-    }).toList();
+    final results = <PlannedPurchase>[];
+    for (final doc in snapshot.docs) {
+      try {
+        final data = doc.data();
+        results.add(PlannedPurchase(
+          id: doc.id,
+          name: data['name'] ?? '',
+          amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+          targetDate: (data['targetDate'] as Timestamp?)?.toDate() ?? DateTime.now(),
+          createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+          aiAdvice: data['aiAdvice'],
+          isAiLoading: false,
+        ));
+      } catch (e) {
+        debugPrint("Skipping malformed planned purchase doc ${doc.id}: $e");
+      }
+    }
+    return results;
   }
 
   @override
@@ -68,19 +75,25 @@ class FirestoreCopilotRepository implements CopilotRepository {
         .orderBy('weekStart', descending: true)
         .get();
 
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return PennyChallenge(
-        id: doc.id,
-        title: data['title'] ?? '',
-        description: data['description'] ?? '',
-        weekStart: (data['weekStart'] as Timestamp).toDate(),
-        isAccepted: data['isAccepted'] ?? false,
-        isCompleted: data['isCompleted'] ?? false,
-        completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
-        savingsAmount: (data['savingsAmount'] as num?)?.toDouble(),
-      );
-    }).toList();
+    final results = <PennyChallenge>[];
+    for (final doc in snapshot.docs) {
+      try {
+        final data = doc.data();
+        results.add(PennyChallenge(
+          id: doc.id,
+          title: data['title'] ?? '',
+          description: data['description'] ?? '',
+          weekStart: (data['weekStart'] as Timestamp?)?.toDate() ?? DateTime.now(),
+          isAccepted: data['isAccepted'] ?? false,
+          isCompleted: data['isCompleted'] ?? false,
+          completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
+          savingsAmount: (data['savingsAmount'] as num?)?.toDouble(),
+        ));
+      } catch (e) {
+        debugPrint("Skipping malformed challenge doc ${doc.id}: $e");
+      }
+    }
+    return results;
   }
 
   @override

@@ -1,0 +1,79 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
+
+import '../models/voice/extracted_transaction.dart';
+
+class VoiceExtractionException implements Exception {
+  final String message;
+  VoiceExtractionException(this.message);
+  @override
+  String toString() => message;
+}
+
+class VoiceExtractionService {
+  /// Set by main.dart once Supabase.initialize() has actually succeeded.
+  /// Lets the UI show a clear "not set up yet" message instead of a crash
+  /// when SUPABASE_URL/SUPABASE_ANON_KEY haven't been configured.
+  static bool isConfigured = false;
+
+  Future<ExtractedTransaction> extractFromAudio({
+    required List<int> audioBytes,
+    required String mimeType,
+  }) async {
+    if (!isConfigured) {
+      throw VoiceExtractionException(
+        "Voice entry isn't set up yet. Add SUPABASE_URL/SUPABASE_ANON_KEY to "
+        ".env and deploy the extract-transaction Edge Function.",
+      );
+    }
+
+    try {
+      final base64Audio = base64Encode(audioBytes);
+      final response = await Supabase.instance.client.functions.invoke(
+        'extract-transaction',
+        body: {'audio': base64Audio, 'mimeType': mimeType},
+      );
+
+      if (response.status != 200) {
+        throw VoiceExtractionException(
+          'Extraction failed (status ${response.status}). Please try again or add the transaction manually.',
+        );
+      }
+
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        throw VoiceExtractionException('Unexpected response from the server.');
+      }
+      if (data['error'] != null) {
+        throw VoiceExtractionException(data['error'].toString());
+      }
+
+      return ExtractedTransaction.fromJson(data);
+    } on VoiceExtractionException {
+      rethrow;
+    } on FunctionException catch (e) {
+      // The supabase_flutter functions client throws this directly for any
+      // non-2xx response instead of returning it — a 404 here almost always
+      // means the Edge Function itself was never successfully deployed
+      // under this exact name; a 500/502 usually means it deployed but
+      // errored (e.g. GEMINI_API_KEY secret not set, or every model in the
+      // fallback chain failed). Surface e.details directly in the message
+      // (not just debugPrint) since a release APK has no attached console
+      // to read debug logs from — this is the only way to see the real
+      // cause without a USB-debug session.
+      debugPrint('VoiceExtractionService: FunctionException ${e.status}: ${e.details} (${e.reasonPhrase})');
+      final details = e.details;
+      final detailText = details is Map ? (details['error']?.toString() ?? details.toString()) : details.toString();
+      throw VoiceExtractionException(
+        'Extraction server error (HTTP ${e.status}): $detailText',
+      );
+    } catch (e) {
+      debugPrint('VoiceExtractionService: unexpected error: $e');
+      throw VoiceExtractionException(
+        "Couldn't reach the extraction server. Please try again or add the transaction manually.",
+      );
+    }
+  }
+}

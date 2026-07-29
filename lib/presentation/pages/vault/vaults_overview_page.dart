@@ -4,7 +4,6 @@ import '../../../../domain/entities/vault.dart';
 import '../../../../core/utils/currency_helper.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/vault/vault_bloc.dart';
-import '../../bloc/vault/vault_event.dart';
 import '../../bloc/vault/vault_state.dart';
 import 'create_vault_page.dart';
 import 'fund_vault_modal.dart';
@@ -162,17 +161,19 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
 
     return GestureDetector(
       onTap: () {
+        // Don't dispatch another LoadVaultsRequested once the sheet closes:
+        // UpdateVaultRequested's handler already calls
+        // add(LoadVaultsRequested()) itself after the write succeeds (see
+        // VaultBloc._onUpdateVaultRequested). The modal pops as soon as it
+        // fires that event, before the write resolves, so reloading here too
+        // is redundant — it just doubles the loading flicker/network calls.
         showModalBottomSheet(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
           barrierColor: Colors.black.withValues(alpha: 0.7),
           builder: (_) => FundVaultModal(vault: vault, symbol: symbol),
-        ).then((_) {
-          if (context.mounted) {
-            context.read<VaultBloc>().add(LoadVaultsRequested());
-          }
-        });
+        );
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),

@@ -43,7 +43,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/.kotlin/
 .env
 android/app/google-services.json
-.env
-android/app/google-services.json
+
+# Release signing — never commit the keystore or its credentials.
+android/app/keystore.properties
+android/key.properties
+*.jks
+*.keystore

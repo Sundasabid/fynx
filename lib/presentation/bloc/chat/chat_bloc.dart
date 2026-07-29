@@ -1,5 +1,8 @@
 // lib/presentation/bloc/chat/chat_bloc.dart
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../config/constants/app_constants.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../../domain/entities/chat_session.dart';
 import '../../../domain/repositories/chat_repository.dart';
@@ -33,8 +36,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     try {
-      final sessions = await chatRepository.getSessions();
+      final sessions = await chatRepository.getSessions().timeout(AppConstants.networkTimeout);
       emit(state.copyWith(sessions: sessions));
+    } on TimeoutException {
+      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
     } catch (e) {
       emit(state.copyWith(errorMessage: "Failed to load chat history: ${e.toString()}"));
     }
@@ -52,8 +57,14 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       ),
     );
     try {
-      final messages = await chatRepository.getMessages(event.sessionId);
+      final messages = await chatRepository
+          .getMessages(event.sessionId)
+          .timeout(AppConstants.networkTimeout);
       emit(state.copyWith(messages: messages, isLoading: false));
+    } on TimeoutException {
+      emit(
+        state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage),
+      );
     } catch (e) {
       emit(
         state.copyWith(
@@ -73,7 +84,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       final title =
           event.title ??
           "New Chat ${DateTime.now().hour}:${DateTime.now().minute}";
-      final session = await chatRepository.createSession(title);
+      final session = await chatRepository
+          .createSession(title)
+          .timeout(AppConstants.networkTimeout);
       final updatedSessions = List<ChatSession>.from(state.sessions)
         ..insert(0, session);
       emit(
@@ -84,6 +97,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           isLoading: false,
         ),
       );
+    } on TimeoutException {
+      emit(state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage));
     } catch (e) {
       emit(
         state.copyWith(
@@ -99,7 +114,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     try {
-      await chatRepository.deleteSession(event.sessionId);
+      await chatRepository.deleteSession(event.sessionId).timeout(AppConstants.networkTimeout);
       final updatedSessions = state.sessions
           .where((s) => s.id != event.sessionId)
           .toList();
@@ -114,6 +129,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
               : state.messages,
         ),
       );
+    } on TimeoutException {
+      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
     } catch (e) {
       emit(state.copyWith(errorMessage: "Failed to delete session."));
     }
@@ -124,7 +141,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     try {
-      await chatRepository.updateSessionTitle(event.sessionId, event.title);
+      await chatRepository
+          .updateSessionTitle(event.sessionId, event.title)
+          .timeout(AppConstants.networkTimeout);
       final updatedSessions = state.sessions.map((s) {
         if (s.id == event.sessionId) {
           return s.copyWith(title: event.title);
@@ -132,6 +151,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         return s;
       }).toList();
       emit(state.copyWith(sessions: updatedSessions));
+    } on TimeoutException {
+      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
     } catch (e) {
       emit(state.copyWith(errorMessage: "Failed to update chat title."));
     }
@@ -142,7 +163,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     try {
-      await chatRepository.updateSessionPinStatus(event.sessionId, event.isPinned);
+      await chatRepository
+          .updateSessionPinStatus(event.sessionId, event.isPinned)
+          .timeout(AppConstants.networkTimeout);
       // Instead of manual sorting here, we re-load sessions to ensure correct Firestore order
       // OR we can manually sort if we want immediate UI update. 
       // Manual sort:
@@ -161,6 +184,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       });
 
       emit(state.copyWith(sessions: updatedSessions));
+    } on TimeoutException {
+      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
     } catch (e) {
       emit(state.copyWith(errorMessage: "Failed to update pin status."));
     }
@@ -177,7 +202,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     try {
       if (sessionId == null) {
         final title = _generateTitle(event.message);
-        final newSession = await chatRepository.createSession(title);
+        final newSession = await chatRepository
+            .createSession(title)
+            .timeout(AppConstants.networkTimeout);
         sessionId = newSession.id;
         final updatedSessions = List<ChatSession>.from(state.sessions)
           ..insert(0, newSession);
@@ -192,7 +219,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         final session = state.sessions.firstWhere((s) => s.id == sessionId);
         if (session.title.startsWith("New Chat") && state.messages.isEmpty) {
           final newTitle = _generateTitle(event.message);
-          await chatRepository.updateSessionTitle(sessionId, newTitle);
+          await chatRepository
+              .updateSessionTitle(sessionId, newTitle)
+              .timeout(AppConstants.networkTimeout);
 
           final updatedSessions = state.sessions.map((s) {
             if (s.id == sessionId) {
@@ -228,7 +257,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       );
 
       // Save user message to Firestore
-      await chatRepository.saveMessage(sessionId, userMessage);
+      await chatRepository
+          .saveMessage(sessionId, userMessage)
+          .timeout(AppConstants.networkTimeout);
 
       final response = await chatRepository.getChatResponse(
         history: updatedMessages,
@@ -237,13 +268,19 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       );
 
       // Save model response to Firestore
-      await chatRepository.saveMessage(sessionId, response);
+      await chatRepository
+          .saveMessage(sessionId, response)
+          .timeout(AppConstants.networkTimeout);
 
       emit(
         state.copyWith(
           messages: List<ChatMessage>.from(updatedMessages)..add(response),
           isLoading: false,
         ),
+      );
+    } on TimeoutException {
+      emit(
+        state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage),
       );
     } catch (e) {
       emit(

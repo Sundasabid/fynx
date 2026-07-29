@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../../domain/entities/category.dart';
 import '../../bloc/transaction_bloc.dart';
@@ -37,15 +38,11 @@ class _AddIncomePageState extends State<AddIncomePage> {
   void _saveIncome() {
     final merchant = _merchantCtrl.text.trim();
     if (_amount <= 0) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter a valid amount.')));
+      AppToast.warning(context, 'Enter a valid amount.');
       return;
     }
     if (merchant.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter source / title.')));
+      AppToast.warning(context, 'Enter source / title.');
       return;
     }
 
@@ -241,9 +238,7 @@ class _AddIncomePageState extends State<AddIncomePage> {
                     final raw = controller.text.trim();
                     final parsed = double.tryParse(raw);
                     if (parsed == null || parsed <= 0) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Enter a valid amount.')),
-                      );
+                      AppToast.warning(ctx, 'Enter a valid amount.');
                       return;
                     }
                     Navigator.of(ctx).pop(parsed);

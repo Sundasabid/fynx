@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../domain/entities/vault.dart';
+import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
 
@@ -34,13 +35,7 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
     final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
 
     if (name.isEmpty || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Please enter valid vault details!'),
-          backgroundColor: Colors.redAccent.withValues(alpha: 0.8),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppToast.warning(context, 'Please enter valid vault details!');
       return;
     }
 

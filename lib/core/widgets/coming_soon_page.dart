@@ -45,7 +45,7 @@ class ComingSoonPage extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             const Text(
-              '🚧 Coming Soon',
+              'Coming Soon',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../core/widgets/feedback/app_toast.dart';
 
 class AddPurchaseSheet extends StatefulWidget {
   final Function(String name, double amount, DateTime targetDate) onAdd;
@@ -58,7 +59,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Penny will analyze your finances and create a savings plan.',
+              'Fynx will analyze your finances and create a savings plan.',
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
             const SizedBox(height: 28),
@@ -157,11 +158,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                   final name = _nameController.text.trim();
                   final amount = double.tryParse(_amountController.text.trim());
                   if (name.isEmpty || amount == null || amount <= 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Please fill in all fields correctly.'),
-                      ),
-                    );
+                    AppToast.warning(context, 'Please fill in all fields correctly.');
                     return;
                   }
                   widget.onAdd(name, amount, _targetDate);
@@ -177,7 +174,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                   elevation: 0,
                 ),
                 child: const Text(
-                  'Ask Penny for a Plan',
+                  'Ask Fynx for a Plan',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                 ),
               ),

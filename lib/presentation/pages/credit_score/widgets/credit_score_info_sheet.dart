@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import '../../../../config/themes/app_colors.dart';
+
+/// Explains the methodology in one place instead of cluttering the main
+/// page — tap-to-reveal keeps the primary view calm and scannable.
+class CreditScoreInfoSheet extends StatelessWidget {
+  const CreditScoreInfoSheet({super.key});
+
+  static const _rows = [
+    ('Income Regularity', '25%', 'How consistently income lands, and how stable the amounts are, over the last 6 months.'),
+    ('Spending Discipline', '20%', 'Whether spending stays within your Budgets, and how expenses compare to income.'),
+    ('Savings Rate', '20%', 'How much of your all-time income you\'ve moved into Saving Vaults.'),
+    ('Bill Payments', '20%', 'How regularly your recurring bills repeat, based on your transaction history.'),
+    ('Debt Exposure', '15%', 'Outstanding borrowed debt compared to your income.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      padding: EdgeInsets.only(
+        left: 24,
+        right: 24,
+        top: 24,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            const Text('How this is calculated', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(
+              'Your score updates automatically from the data Penny already has — no forms, no uploads. '
+              'Nothing is guessed: any factor without enough history yet is left out until it has data.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: isDark ? const Color(0xFF98A2B3) : const Color(0xFF475467),
+              ),
+            ),
+            const SizedBox(height: 20),
+            for (final row in _rows) _methodRow(isDark, row.$1, row.$2, row.$3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _methodRow(bool isDark, String title, String weight, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              weight,
+              style: const TextStyle(color: AppColors.neon, fontWeight: FontWeight.w900, fontSize: 13),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: isDark ? Colors.white : const Color(0xFF101828),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  desc,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.3,
+                    color: isDark ? const Color(0xFF98A2B3) : const Color(0xFF475467),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

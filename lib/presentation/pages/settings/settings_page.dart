@@ -1,26 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:app/presentation/bloc/auth/auth_bloc.dart';
-import 'package:app/presentation/bloc/auth/auth_event.dart';
-import 'package:app/presentation/pages/settings/widgets/setting_section.dart';
-import 'package:app/presentation/pages/settings/widgets/setting_tile.dart';
-import 'package:app/presentation/pages/settings/widgets/toggle_setting_tile.dart';
-import 'package:app/core/widgets/coming_soon_page.dart';
-import 'package:app/presentation/pages/settings/terms_privacy_page.dart';
-import 'package:app/presentation/bloc/theme/theme_bloc.dart';
-import 'package:app/presentation/bloc/theme/theme_event.dart';
-import 'package:app/main.dart';
-import 'package:app/presentation/pages/auth/login_page.dart';
-import 'package:app/presentation/pages/settings/category_tabs_page.dart';
-import 'package:app/presentation/pages/settings/financial_profile_page.dart';
-import 'package:app/presentation/pages/settings/currency_settings_page.dart';
-import 'package:app/presentation/pages/profile/edit_profile_page.dart';
-import 'package:app/domain/repositories/auth_repository.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
+import 'package:penny/presentation/bloc/auth/auth_event.dart';
+import 'package:penny/presentation/pages/settings/widgets/setting_section.dart';
+import 'package:penny/presentation/pages/settings/widgets/setting_tile.dart';
+import 'package:penny/presentation/pages/settings/widgets/toggle_setting_tile.dart';
+import 'package:penny/core/widgets/coming_soon_page.dart';
+import 'package:penny/presentation/pages/settings/terms_privacy_page.dart';
+import 'package:penny/presentation/bloc/theme/theme_bloc.dart';
+import 'package:penny/presentation/bloc/theme/theme_event.dart';
+import 'package:penny/main.dart';
+import 'package:penny/presentation/pages/auth/login_page.dart';
+import 'package:penny/presentation/pages/settings/category_tabs_page.dart';
+import 'package:penny/presentation/pages/settings/financial_profile_page.dart';
+import 'package:penny/presentation/pages/settings/currency_settings_page.dart';
+import 'package:penny/presentation/pages/profile/edit_profile_page.dart';
+import 'package:penny/domain/repositories/auth_repository.dart';
 import '../../../config/themes/app_colors.dart';
-import 'package:app/data/services/sms_sync_service.dart';
-import 'package:app/core/services/settings_service.dart';
-import 'package:app/core/utils/sms_background_handler.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -32,11 +30,9 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  bool biometricLogin = false;
   bool autoScanReceipts = true;
   bool pushNotifications = true;
   bool emailReports = false;
-  bool smsSyncEnabled = false;
   String language = 'English';
 
   @override
@@ -56,13 +52,10 @@ class _SettingsPageState extends State<SettingsPage> {
         final prefs = doc.data()?['preferences'] as Map<String, dynamic>?;
         if (prefs != null && mounted) {
           setState(() {
-            biometricLogin = prefs['biometricLogin'] ?? false;
             autoScanReceipts = prefs['autoScanReceipts'] ?? true;
             pushNotifications = prefs['pushNotifications'] ?? true;
             emailReports = prefs['emailReports'] ?? false;
             language = prefs['language'] ?? 'English';
-            // Also load from local SettingsService
-            smsSyncEnabled = context.read<SettingsService>().isSmsSyncEnabled();
           });
         }
       }
@@ -134,21 +127,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 await authRepo.sendPasswordResetEmail(userEmail);
                 if (context.mounted) {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Reset link sent! (Check Spam folder)'),
-                      backgroundColor: AppColors.neon,
-                    ),
-                  );
+                  AppToast.success(context, 'Reset link sent! (Check spam folder)');
                 }
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(e.toString().replaceAll('Exception: ', '')),
-                      backgroundColor: AppColors.danger,
-                    ),
-                  );
+                  AppToast.error(context, e.toString().replaceAll('Exception: ', ''));
                 }
               }
             },
@@ -231,15 +214,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: 'Change Password',
                   onTap: () => _showChangePasswordDialog(context),
                 ),
-                ToggleSettingTile(
-                  icon: Icons.fingerprint_rounded,
-                  title: 'Biometric Login',
-                  value: biometricLogin,
-                  onChanged: (val) {
-                    setState(() => biometricLogin = val);
-                    _updatePreference('biometricLogin', val);
-                  },
-                ),
               ],
             ),
 
@@ -299,50 +273,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                       ),
                     );
-                  },
-                ),
-              ],
-            ),
-
-            SettingSection(
-              title: 'AUTOMATION',
-              children: [
-                ToggleSettingTile(
-                  icon: Icons.sms_rounded,
-                  title: 'Automatic SMS Sync',
-                  subtitle: 'Log bank transactions from SMS alerts',
-                  value: smsSyncEnabled,
-                  onChanged: (val) async {
-                    setState(() => smsSyncEnabled = val);
-
-                    final settingsResource = context.read<SettingsService>();
-                    await settingsResource.setSmsSyncEnabled(val);
-                    await _updatePreference('smsSyncEnabled', val);
-
-                    if (val && mounted) {
-                      // Trigger historical sync and request permissions
-                      try {
-                        await context.read<SmsSyncService>().toggleSmsSync(
-                          true,
-                          backgrounMessageHandler,
-                        );
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'SMS Sync enabled! Fetching this month\'s transactions...',
-                            ),
-                            backgroundColor: AppColors.neon,
-                          ),
-                        );
-                      } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Permission denied or error: $e'),
-                            backgroundColor: AppColors.danger,
-                          ),
-                        );
-                      }
-                    }
                   },
                 ),
               ],

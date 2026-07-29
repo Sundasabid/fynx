@@ -15,7 +15,7 @@ class GeminiReceiptProcessor {
     final categoriesString = availableCategories.join(', ');
 
     final prompt = '''
-      Analyze this receipt image for "Penny", a financial app in Pakistan.
+      Analyze this receipt image for "Fynx", a financial app in Pakistan.
       Printed or Handwritten - extract accurately even if blurred.
       Focus on PKR (Rs) currency symbols and localized merchants.
 
@@ -36,7 +36,7 @@ class GeminiReceiptProcessor {
       No markdown markers. If missing, use "Unknown", 0.0, or today's date.
     ''';
 
-    // 2026 Resilient Model Strategy - Aligned with Penny Chat for high reliability
+    // 2026 Resilient Model Strategy - Aligned with Fynx Chat for high reliability
     final modelsToTry = [
       'gemini-1.5-flash',        // Legacy stable (most reliable for vision endpoints)
       'gemini-2.0-flash',        // Latest 2026 stable
@@ -48,7 +48,7 @@ class GeminiReceiptProcessor {
 
     for (var modelName in modelsToTry) {
       try {
-        debugPrint("🔍 Penny Scanner: Trying model $modelName...");
+        debugPrint("Fynx Scanner: Trying model $modelName...");
         final model = GenerativeModel(model: modelName, apiKey: apiKey);
         
         final content = [
@@ -67,13 +67,15 @@ class GeminiReceiptProcessor {
           final cleanedResponse = _cleanJson(responseText);
           return jsonDecode(cleanedResponse);
         } catch (jsonErr) {
-          debugPrint("⚠️ Penny Scanner: JSON parse failed for $modelName: $jsonErr. Raw: $responseText");
+          if (kDebugMode) {
+            debugPrint("Fynx Scanner: JSON parse failed for $modelName: $jsonErr. Raw: $responseText");
+          }
           continue; // Try next model if JSON is mangled
         }
 
       } catch (e) {
         lastError = e;
-        debugPrint("⚠️ Penny Scanner: Model $modelName failed: $e");
+        debugPrint("Fynx Scanner: Model $modelName failed: $e");
         
         final errorStr = e.toString().toLowerCase();
         if (errorStr.contains("429") || errorStr.contains("503") || errorStr.contains("quota")) {

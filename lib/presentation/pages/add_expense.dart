@@ -1,11 +1,12 @@
 // lib/src/presentation/pages/transactions/add_expense_page.dart
 
-import 'package:app/presentation/pages/transaction_history_page.dart';
+import 'package:penny/presentation/pages/transaction_history_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../config/themes/app_colors.dart';
+import '../../core/widgets/feedback/app_toast.dart';
 import '../../domain/entities/transaction.dart';
 import '../bloc/transaction_bloc.dart';
 import '../bloc/transaction_event.dart';
@@ -52,15 +53,11 @@ class _AddExpensePageState extends State<AddExpensePage> {
   void _saveExpense() {
     final merchant = _merchantCtrl.text.trim();
     if (_amount <= 0) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter a valid amount.')));
+      AppToast.warning(context, 'Enter a valid amount.');
       return;
     }
     if (merchant.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Enter merchant/title.')));
+      AppToast.warning(context, 'Enter merchant/title.');
       return;
     }
 
@@ -256,9 +253,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     final raw = controller.text.trim();
                     final parsed = double.tryParse(raw);
                     if (parsed == null || parsed <= 0) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(content: Text('Enter a valid amount.')),
-                      );
+                      AppToast.warning(ctx, 'Enter a valid amount.');
                       return;
                     }
                     Navigator.of(ctx).pop(parsed);

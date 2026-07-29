@@ -139,7 +139,7 @@ class ForecastChart extends StatelessWidget {
               const SizedBox(width: 16),
               _legendDot(
                 Colors.grey.withValues(alpha: 0.6),
-                'Penny Projection',
+                'Fynx Projection',
               ),
             ],
           ),
@@ -286,7 +286,7 @@ class ForecastChart extends StatelessWidget {
                   child: Text(
                     runningTotal > 0
                         ? 'Based on your recent habits, you are on track to spend ~${projectedMonthEnd.round()} PKR by the end of this month.'
-                        : 'Penny needs a few more transactions to build a reliable spending forecast.',
+                        : 'Fynx needs a few more transactions to build a reliable spending forecast.',
                     style: const TextStyle(
                       fontSize: 11,
                       color: Colors.grey,

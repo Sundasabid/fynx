@@ -61,7 +61,7 @@ class ChallengeCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Penny will create a personalized savings goal for your week.',
+                'Fynx will create a personalized savings goal for your week.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: Colors.grey),
               ),
@@ -228,7 +228,7 @@ class ChallengeCard extends StatelessWidget {
             else if (c.isAccepted && !c.isCompleted)
               SizedBox(
                 width: double.infinity,
-                child: OutlinedButton(
+                child: OutlinedButton.icon(
                   onPressed: onComplete,
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.neon, width: 2),
@@ -237,8 +237,9 @@ class ChallengeCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    'Mark as Complete ✓',
+                  icon: const Icon(Icons.check_rounded, color: AppColors.neon, size: 20),
+                  label: const Text(
+                    'Mark as Complete',
                     style: TextStyle(
                       color: AppColors.neon,
                       fontWeight: FontWeight.w800,

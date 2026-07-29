@@ -144,11 +144,11 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
         emit(current.copyWith(purchases: updatedList));
       }
     } catch (e) {
-      debugPrint('❌ Co-Pilot: Failed to get purchase plan: $e');
+      debugPrint('Co-Pilot: Failed to get purchase plan: $e');
       if (state is CopilotLoaded) {
         final current = state as CopilotLoaded;
         final failedPurchase = newPurchase.copyWith(
-          aiAdvice: 'Penny couldn\'t generate a plan right now.',
+          aiAdvice: 'Fynx couldn\'t generate a plan right now.',
           isAiLoading: false,
         );
         
@@ -182,9 +182,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     // Reward: +10 Onyx for accepting
     try {
       await authRepository.updateOnyxPoints(10);
-      debugPrint('💰 Onyx: +10 awarded for acceptance');
+      debugPrint('Onyx: +10 awarded for acceptance');
     } catch (e) {
-      debugPrint('⚠️ Onyx reward failed: $e');
+      debugPrint('Onyx reward failed: $e');
     }
 
     final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
@@ -206,9 +206,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     // Reward: +100 Onyx for completion
     try {
       await authRepository.updateOnyxPoints(100);
-      debugPrint('💰 Onyx: +100 awarded for completion');
+      debugPrint('Onyx: +100 awarded for completion');
     } catch (e) {
-      debugPrint('⚠️ Onyx reward failed: $e');
+      debugPrint('Onyx reward failed: $e');
     }
 
     final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
@@ -266,7 +266,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
         ));
       }
     } catch (e) {
-      debugPrint('❌ Co-Pilot: Failed to generate challenge: $e');
+      debugPrint('Co-Pilot: Failed to generate challenge: $e');
       
       final fallbacks = [
         PennyChallenge(

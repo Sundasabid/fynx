@@ -9,7 +9,7 @@ class HistoryFilterBar extends StatelessWidget {
   final DateTimeRange? selectedRange;
   final String? selectedCategory;
 
-  // ✅ NEW (optional, so old calls won't break)
+  // NEW (optional, so old calls won't break)
   final TransactionSource? selectedSource;
   final ValueChanged<TransactionSource?>? onSelectSource;
 
@@ -25,7 +25,7 @@ class HistoryFilterBar extends StatelessWidget {
     required this.onPickCategory,
     required this.onClearAll,
 
-    // ✅ optional
+    // optional
     this.selectedSource,
     this.onSelectSource,
   });
@@ -67,7 +67,7 @@ class HistoryFilterBar extends StatelessWidget {
             theme: theme,
           ),
 
-          // ✅ NEW: Receipt chip (only shown if callback provided)
+          // NEW: Receipt chip (only shown if callback provided)
           if (onSelectSource != null) ...[
             const SizedBox(width: 10),
             _Pill(

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../config/constants/app_constants.dart';
 import '../../../domain/entities/receipt.dart';
 import 'receipt_event.dart';
 import 'receipt_state.dart';
@@ -29,8 +32,10 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
   ) async {
     emit(ReceiptLoading());
     try {
-      final receipts = await getReceipts(); // ✅ NO PARAMS
+      final receipts = await getReceipts().timeout(AppConstants.networkTimeout); // NO PARAMS
       emit(ReceiptsLoaded(receipts));
+    } on TimeoutException {
+      emit(ReceiptFailure(AppConstants.timeoutMessage));
     } catch (e) {
       emit(ReceiptFailure(e.toString()));
     }
@@ -51,11 +56,13 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
           category: event.category,
           dateTime: event.dateTime,
         ),
-      );
+      ).timeout(AppConstants.networkTimeout);
 
       // reload gallery immediately
-      final receipts = await getReceipts(); // ✅ NO PARAMS
+      final receipts = await getReceipts().timeout(AppConstants.networkTimeout); // NO PARAMS
       emit(ReceiptsLoaded(receipts));
+    } on TimeoutException {
+      emit(ReceiptFailure(AppConstants.timeoutMessage));
     } catch (e) {
       emit(ReceiptFailure(e.toString()));
     }
@@ -67,9 +74,11 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
   ) async {
     emit(ReceiptLoading());
     try {
-      await deleteReceipt(event.receipt);
-      final receipts = await getReceipts();
+      await deleteReceipt(event.receipt).timeout(AppConstants.networkTimeout);
+      final receipts = await getReceipts().timeout(AppConstants.networkTimeout);
       emit(ReceiptsLoaded(receipts));
+    } on TimeoutException {
+      emit(ReceiptFailure(AppConstants.timeoutMessage));
     } catch (e) {
       emit(ReceiptFailure(e.toString()));
     }

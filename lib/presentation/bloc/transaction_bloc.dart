@@ -1,7 +1,10 @@
 // lib/src/presentation/pages/bloc/transaction_bloc.dart
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../config/constants/app_constants.dart';
 import '../../domain/usecases/transaction/add_transaction.dart';
 import '../../domain/usecases/transaction/get_transactions.dart';
 import '../../domain/usecases/transaction/delete_transaction.dart';
@@ -32,8 +35,10 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     );
 
     try {
-      final items = await getTransactions();
+      final items = await getTransactions().timeout(AppConstants.networkTimeout);
       emit(state.copyWith(isLoading: false, transactions: items));
+    } on TimeoutException {
+      emit(state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage));
     } catch (e) {
       emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
     }
@@ -48,14 +53,22 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     );
 
     try {
-      await addTransaction(event.transaction);
-      final items = await getTransactions();
+      await addTransaction(event.transaction).timeout(AppConstants.networkTimeout);
+      final items = await getTransactions().timeout(AppConstants.networkTimeout);
 
       emit(
         state.copyWith(isLoading: false, transactions: items, addSuccess: true),
       );
+    } on TimeoutException {
+      emit(
+        state.copyWith(
+          isLoading: false,
+          errorMessage: AppConstants.timeoutMessage,
+          addSuccess: false,
+        ),
+      );
     } catch (e, stackTrace) {
-      debugPrint("❌ TransactionBloc Error: $e");
+      debugPrint("TransactionBloc Error: $e");
       debugPrint("Stacktrace: $stackTrace");
       emit(
         state.copyWith(
@@ -76,14 +89,22 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     );
 
     try {
-      await deleteTransaction(event.transaction);
-      final items = await getTransactions();
+      await deleteTransaction(event.transaction).timeout(AppConstants.networkTimeout);
+      final items = await getTransactions().timeout(AppConstants.networkTimeout);
 
       emit(
         state.copyWith(
           isLoading: false,
           transactions: items,
           deleteSuccess: true,
+        ),
+      );
+    } on TimeoutException {
+      emit(
+        state.copyWith(
+          isLoading: false,
+          errorMessage: AppConstants.timeoutMessage,
+          deleteSuccess: false,
         ),
       );
     } catch (e) {

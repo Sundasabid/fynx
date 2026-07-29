@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'dart:ui';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../bloc/chat/chat_bloc.dart';
 import '../../bloc/chat/chat_event.dart';
@@ -58,7 +59,7 @@ class _ChatPageState extends State<ChatPage> {
                 builder: (context) {
                   if (state.currentSessionId == null) {
                     return const Text(
-                      "Penny AI Advisor",
+                      "Fynx AI Advisor",
                       style: TextStyle(fontWeight: FontWeight.w900),
                     );
                   }
@@ -99,12 +100,7 @@ class _ChatPageState extends State<ChatPage> {
             body: BlocListener<ChatBloc, ChatState>(
               listener: (context, state) {
                 if (state.errorMessage != null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(state.errorMessage!),
-                      backgroundColor: AppColors.danger,
-                    ),
-                  );
+                  AppToast.error(context, state.errorMessage!);
                 }
               },
               child: Stack(
@@ -272,7 +268,7 @@ class _ChatPageState extends State<ChatPage> {
                         ],
                       ),
                       subtitle: Text(
-                        "${session.updatedAt.day}/${session.updatedAt.month} • AI Penny",
+                        "${session.updatedAt.day}/${session.updatedAt.month} • AI Fynx",
                         style: const TextStyle(fontSize: 12),
                       ),
                       trailing: Row(
@@ -429,7 +425,7 @@ class _ChatPageState extends State<ChatPage> {
             ),
             const SizedBox(height: 24),
             const Text(
-              "Hello! I'm Penny AI.",
+              "Hello! I'm Fynx AI.",
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),

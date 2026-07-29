@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/entities/subscription.dart';
@@ -51,9 +52,15 @@ class FirestoreSubscriptionRepository implements SubscriptionRepository {
         .collection('subscriptions')
         .get();
 
-    return snapshot.docs.map((doc) {
-      return SubscriptionEntity.fromMap(doc.data(), doc.id);
-    }).toList();
+    final results = <SubscriptionEntity>[];
+    for (final doc in snapshot.docs) {
+      try {
+        results.add(SubscriptionEntity.fromMap(doc.data(), doc.id));
+      } catch (e) {
+        debugPrint("Skipping malformed subscription doc ${doc.id}: $e");
+      }
+    }
+    return results;
   }
 
   @override

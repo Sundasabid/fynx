@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
+import '../../../config/themes/app_colors.dart';
+import '../../bloc/credit_score/credit_score_bloc.dart';
+import '../../bloc/credit_score/credit_score_state.dart';
+import '../copilot/widgets/health_score_ring.dart';
+import 'widgets/credit_factor_tile.dart';
+import 'widgets/credit_score_info_sheet.dart';
+import 'widgets/lender_referral_sheet.dart';
+
+class CreditScorePage extends StatelessWidget {
+  const CreditScorePage({super.key});
+
+  /// 0-100 scale, matching the existing Financial Health Score bands.
+  /// "Good" territory and above is where a referral becomes plausible.
+  static const int _referralThreshold = 70;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('Credit Score', style: TextStyle(fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.info_outline_rounded),
+            tooltip: 'How this is calculated',
+            onPressed: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => const CreditScoreInfoSheet(),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: BlocBuilder<CreditScoreBloc, CreditScoreState>(
+          builder: (context, state) {
+            if (state is CreditScoreError) {
+              return Center(child: Text(state.message));
+            }
+            if (state is! CreditScoreLoaded) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.neon),
+              );
+            }
+
+            final score = state.score;
+            if (!score.hasEnoughData) {
+              return _buildEmptyState(isDark);
+            }
+
+            return ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              children: [
+                HealthScoreRing(
+                  score: score.overallScore,
+                  title: 'CREDIT SCORE',
+                  icon: Icons.badge_rounded,
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    'Updated ${DateFormat('MMM d').format(score.calculatedAt)}'
+                    '${score.scoreDelta != null ? '  ·  ${_trendLabel(score.scoreDelta!)}' : ''}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                _sectionHeader('WHAT MAKES UP YOUR SCORE', Icons.donut_large_rounded),
+                const SizedBox(height: 12),
+                for (final factor in score.factors)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: CreditFactorTile(factor: factor),
+                  ),
+                if (score.overallScore >= _referralThreshold) ...[
+                  const SizedBox(height: 16),
+                  _buildLenderBanner(context, isDark, score.overallScore, score.band, state.referralSubmitted),
+                ],
+                const SizedBox(height: 32),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  String _trendLabel(int delta) {
+    if (delta > 0) return '▲ +$delta vs last month';
+    if (delta < 0) return '▼ $delta vs last month';
+    return 'No change vs last month';
+  }
+
+  Widget _sectionHeader(String title, IconData icon) {
+    return Row(
+      children: [
+        Icon(icon, color: Colors.grey, size: 16),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Colors.grey),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState(bool isDark) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.badge_rounded, color: AppColors.neon.withValues(alpha: 0.4), size: 56),
+            const SizedBox(height: 20),
+            Text(
+              'Your Credit Score is still learning',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                color: isDark ? Colors.white : const Color(0xFF101828),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Keep logging income, expenses, and savings for a few weeks — '
+              'your score appears automatically once there\'s enough history to trust it.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: Colors.grey, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLenderBanner(BuildContext context, bool isDark, int overallScore, String band, bool referralSubmitted) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.neon.withValues(alpha: isDark ? 0.12 : 0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.neon.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.local_offer_rounded, color: AppColors.neon, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'You may qualify for a personal loan',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                  color: isDark ? Colors.white : const Color(0xFF101828),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Based on your $band Credit Score, we can connect you with a Penny lending partner. '
+            'Nothing is shared until you confirm.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.4,
+              color: isDark ? const Color(0xFF98A2B3) : const Color(0xFF475467),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: referralSubmitted
+                  ? null
+                  : () => showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => LenderReferralSheet(score: overallScore, band: band),
+                      ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.neon,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.neon.withValues(alpha: 0.4),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: Text(
+                referralSubmitted ? 'Request Sent' : 'Connect Me With a Lender',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

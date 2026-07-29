@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 
 class FinancialProfilePage extends StatefulWidget {
   const FinancialProfilePage({super.key});
@@ -51,9 +52,7 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
       ),
     );
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Financial Profile Updated')));
+    AppToast.success(context, 'Financial profile updated.');
     Navigator.pop(context);
   }
 
@@ -88,7 +87,7 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Set up your financial basics to help Penny provide better insights and budgeting tools.",
+              "Set up your financial basics to help Fynx provide better insights and budgeting tools.",
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: isDark
                     ? AppColors.textOnDarkMuted

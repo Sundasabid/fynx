@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import '../../domain/entities/budget.dart';
 import '../../domain/repositories/budget_repository.dart';
 
@@ -20,16 +21,22 @@ class FirestoreBudgetRepository implements BudgetRepository {
         .collection('budgets')
         .get();
 
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return BudgetEntity(
-        id: doc.id,
-        category: data['category'] ?? '',
-        limit: (data['limit'] as num).toDouble(),
-        spent: (data['spent'] as num).toDouble(),
-        period: data['period'] ?? 'Monthly',
-      );
-    }).toList();
+    final results = <BudgetEntity>[];
+    for (final doc in snapshot.docs) {
+      try {
+        final data = doc.data();
+        results.add(BudgetEntity(
+          id: doc.id,
+          category: data['category'] ?? '',
+          limit: (data['limit'] as num?)?.toDouble() ?? 0.0,
+          spent: (data['spent'] as num?)?.toDouble() ?? 0.0,
+          period: data['period'] ?? 'Monthly',
+        ));
+      } catch (e) {
+        debugPrint("Skipping malformed budget doc ${doc.id}: $e");
+      }
+    }
+    return results;
   }
 
   @override

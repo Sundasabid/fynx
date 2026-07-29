@@ -77,10 +77,10 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
   @override
   Future<Map<String, dynamic>> extractDetailsWithAI(String imagePath, List<String> availableCategories) async {
     try {
-      debugPrint("🤖 Penny Scanner: Attempting AI extraction...");
+      debugPrint("Fynx Scanner: Attempting AI extraction...");
       return await aiProcessor.extractReceiptData(imagePath, availableCategories);
     } catch (e) {
-      debugPrint("⚠️ Penny Scanner: AI extraction failed ($e). Falling back to on-device Scanner API...");
+      debugPrint("Fynx Scanner: AI extraction failed ($e). Falling back to on-device Scanner API...");
       
       // Fallback Strategy: Best Effort using ML Kit locally
       try {
@@ -170,7 +170,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
         }
         // User cancelled — fall through to image_picker
       } catch (e) {
-        debugPrint("⚠️ DocumentScanner failed ($e). Falling back to image_picker.");
+        debugPrint("DocumentScanner failed ($e). Falling back to image_picker.");
         // Fall through to image_picker below
       }
     }

@@ -24,8 +24,13 @@ class _TotalSpendCardState extends State<TotalSpendCard>
   bool _isAllTime = false;
   DateTime _selectedMonth = DateTime.now();
 
+  // +1 while moving to a later month, -1 while moving to an earlier one —
+  // drives which way the amount slides in the transition below.
+  int _slideDirection = 1;
+
   void _previousMonth() {
     setState(() {
+      _slideDirection = -1;
       _selectedMonth = DateTime(
         _selectedMonth.year,
         _selectedMonth.month - 1,
@@ -36,12 +41,24 @@ class _TotalSpendCardState extends State<TotalSpendCard>
 
   void _nextMonth() {
     setState(() {
+      _slideDirection = 1;
       _selectedMonth = DateTime(
         _selectedMonth.year,
         _selectedMonth.month + 1,
         1,
       );
     });
+  }
+
+  // Swiping anywhere on the card is now the primary way to change months —
+  // the small chevrons are just a secondary, discoverable fallback.
+  void _handleSwipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity < -250) {
+      _nextMonth();
+    } else if (velocity > 250) {
+      _previousMonth();
+    }
   }
 
   @override
@@ -82,268 +99,306 @@ class _TotalSpendCardState extends State<TotalSpendCard>
       );
     }
 
-    return AnimatedBuilder(
-      animation: _offsetAnimation,
-      builder: (context, child) {
-        return Transform.translate(
-          offset: Offset(0, _offsetAnimation.value),
-          child: Container(
-            width: double.infinity,
-            height: 180,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF18B27A).withValues(alpha: 0.4),
-                  blurRadius: 40,
-                  offset: Offset(0, 15 + (_offsetAnimation.value * 0.5)),
-                ),
-                BoxShadow(
-                  color: const Color(0xFF18B27A).withValues(alpha: 0.2),
-                  blurRadius: 10,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                // Background Gradient
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(32),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF20D692), // Lighter, more neon top-left
-                        Color(0xFF18B27A),
-                        Color(0xFF0F7A54),
-                      ],
+    return GestureDetector(
+      onHorizontalDragEnd: _handleSwipe,
+      child: AnimatedBuilder(
+        animation: _offsetAnimation,
+        builder: (context, child) {
+          return Transform.translate(
+            offset: Offset(0, _offsetAnimation.value),
+            child: Container(
+              width: double.infinity,
+              height: 180,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(32),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF18B27A).withValues(alpha: 0.4),
+                    blurRadius: 40,
+                    offset: Offset(0, 15 + (_offsetAnimation.value * 0.5)),
+                  ),
+                  BoxShadow(
+                    color: const Color(0xFF18B27A).withValues(alpha: 0.2),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  // Background Gradient
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(32),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF20D692), // Lighter, more neon top-left
+                          Color(0xFF18B27A),
+                          Color(0xFF0F7A54),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-                // Pattern Overlay
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(32),
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _CardPatternPainter(),
-                  ),
-                ),
-
-                // Glass effect overlay (subtle)
-                Container(
-                  decoration: BoxDecoration(
+                  // Pattern Overlay
+                  ClipRRect(
                     borderRadius: BorderRadius.circular(32),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.1),
-                        Colors.transparent,
-                      ],
+                    child: CustomPaint(
+                      size: Size.infinite,
+                      painter: _CardPatternPainter(),
                     ),
                   ),
-                ),
 
-                // Content
-                Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'TOTAL SPEND',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 2.0,
+                  // Glass effect overlay (subtle)
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(32),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.1),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Content
+                  Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'TOTAL SPEND',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 2.0,
+                                  ),
                                 ),
-                              ),
-                              if (!_isAllTime)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
+                                if (!_isAllTime)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 2,
+                                        horizontal: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          InkWell(
+                                            onTap: _previousMonth,
+                                            customBorder: const CircleBorder(),
+                                            child: const Padding(
+                                              padding: EdgeInsets.all(6),
+                                              child: Icon(
+                                                Icons.chevron_left_rounded,
+                                                color: Colors.white,
+                                                size: 18,
+                                              ),
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 2,
+                                            ),
+                                            child: Text(
+                                              DateFormat('MMM yyyy')
+                                                  .format(_selectedMonth)
+                                                  .toUpperCase(),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: _nextMonth,
+                                            customBorder: const CircleBorder(),
+                                            child: const Padding(
+                                              padding: EdgeInsets.all(6),
+                                              child: Icon(
+                                                Icons.chevron_right_rounded,
+                                                color: Colors.white,
+                                                size: 18,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _isAllTime = !_isAllTime;
+                                    });
+                                  },
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                      vertical: 2,
-                                      horizontal: 8,
+                                      horizontal: 10,
+                                      vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
                                       color: Colors.white.withValues(
-                                        alpha: 0.15,
+                                        alpha: _isAllTime ? 0.3 : 0.1,
                                       ),
                                       borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.2,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _isAllTime ? 'ALL TIME' : 'MONTHLY',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                if (!_isAllTime)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.1,
+                                        ),
+                                      ),
                                     ),
                                     child: Row(
                                       children: [
-                                        InkWell(
-                                          onTap: _previousMonth,
-                                          child: const Icon(
-                                            Icons.chevron_left_rounded,
-                                            color: Colors.white,
-                                            size: 16,
-                                          ),
+                                        Icon(
+                                          pct >= 0
+                                              ? Icons.trending_up
+                                              : Icons.trending_down,
+                                          color: Colors.white,
+                                          size: 14,
                                         ),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                          ),
-                                          child: Text(
-                                            DateFormat('MMM yyyy')
-                                                .format(_selectedMonth)
-                                                .toUpperCase(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 0.5,
-                                            ),
-                                          ),
-                                        ),
-                                        InkWell(
-                                          onTap: _nextMonth,
-                                          child: const Icon(
-                                            Icons.chevron_right_rounded,
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${pct.abs().toStringAsFixed(1)}%',
+                                          style: const TextStyle(
                                             color: Colors.white,
-                                            size: 16,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        ClipRect(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 350),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              final slide = Tween<Offset>(
+                                begin: Offset(0.15 * _slideDirection, 0),
+                                end: Offset.zero,
+                              ).animate(animation);
+                              return ClipRect(
+                                child: SlideTransition(
+                                  position: slide,
+                                  child: FadeTransition(
+                                    opacity: animation,
+                                    child: child,
+                                  ),
                                 ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    _isAllTime = !_isAllTime;
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
+                              );
+                            },
+                            child: Row(
+                              key: ValueKey(
+                                '${_selectedMonth.year}-${_selectedMonth.month}-$_isAllTime',
+                              ),
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  widget.symbol,
+                                  style: const TextStyle(
+                                    color: Color(0xCCFFFFFF),
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(
-                                      alpha: _isAllTime ? 0.3 : 0.1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                    ),
-                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
                                   child: Text(
-                                    _isAllTime ? 'ALL TIME' : 'MONTHLY',
+                                    _formatWithCommas(totalSpend.round()),
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 10,
+                                      fontSize: 48,
                                       fontWeight: FontWeight.w900,
-                                      letterSpacing: 1.0,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              if (!_isAllTime)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.1,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        pct >= 0
-                                            ? Icons.trending_up
-                                            : Icons.trending_down,
-                                        color: Colors.white,
-                                        size: 14,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${pct.abs().toStringAsFixed(1)}%',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
+                                      letterSpacing: -1.5,
+                                      height: 1,
+                                      shadows: [
+                                        Shadow(
+                                          color: Colors.black12,
+                                          offset: Offset(0, 4),
+                                          blurRadius: 8,
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            widget.symbol,
-                            style: const TextStyle(
-                              color: Color(0xCCFFFFFF),
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _formatWithCommas(totalSpend.round()),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 48,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -1.5,
-                                height: 1,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black12,
-                                    offset: Offset(0, 4),
-                                    blurRadius: 8,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

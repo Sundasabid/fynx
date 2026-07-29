@@ -1,5 +1,5 @@
-name: app
-description: "PENNY – Personal Finance Manager"
+name: penny
+description: "FYNX – Personal Finance Manager"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -19,6 +19,7 @@ dependencies:
   uuid: ^4.5.1
   hive: ^2.2.3
   hive_flutter: ^1.1.0
+  flutter_secure_storage: ^10.3.1
   path_provider: ^2.1.4
   image_picker: ^1.1.2
   google_mlkit_document_scanner: ^0.3.0
@@ -38,15 +39,23 @@ dependencies:
   url_launcher: ^6.3.0
   flutter_local_notifications: ^21.0.0
   timezone: ^0.11.0
-  telephony: ^0.2.0
   google_sign_in: ^7.2.0
   flutter_dotenv: ^6.0.1
+  receive_sharing_intent: ^1.9.0
+  record: ^7.1.1
+  supabase_flutter: ^2.8.0
+  google_fonts: ^6.2.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+  mocktail: ^1.0.4
+  bloc_test: ^9.1.7
+  fake_cloud_firestore: ^4.1.0+1
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.4
 
 flutter:
   uses-material-design: true
@@ -56,4 +65,51 @@ flutter:
     - assets/images/google_logo.png
     - assets/images/onboarding_sms.png
     - assets/images/onboarding_ai_v2.png
-    - assets/images/logo.png
+    - assets/images/logo_icon.png
+    - assets/images/bg1.png
+    - assets/images/bg2.png
+
+# Run `dart run flutter_launcher_icons` after replacing assets/images/logo_icon.png
+# with new icon artwork to regenerate the launcher icon on every platform.
+#
+# logo.png (the original) has genuine WHITE in its four corners — it's a
+# rounded-square shape drawn on a white canvas, not a transparent PNG. Using
+# it directly (no adaptive masking) showed that white as visible edges.
+# Using it as a naive adaptive foreground+background instead shrank the
+# whole image into Android's adaptive-icon "safe zone" and padded the
+# leftover space with the background color — a floating, inset icon.
+#
+# logo_icon.png fixes both: it's logo.png scaled up ~45% and center-cropped
+# back to the original canvas, so the white corners get pushed out past
+# where any adaptive mask (circle/squircle/rounded-square) actually clips,
+# AND the design still fills the visible tile after that clip — no white,
+# no shrink-and-pad. Regenerate it from logo.png with:
+#   python3 -c "from PIL import Image; s=Image.open('assets/images/logo.png').convert('RGBA'); w,h=s.size; u=s.resize((round(w*1.45),round(h*1.45)),Image.LANCZOS); l=(u.width-w)//2; t=(u.height-h)//2; u.crop((l,t,l+w,t+h)).save('assets/images/logo_icon.png')"
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/logo_icon.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true
+  adaptive_icon_background: "#124331"
+  adaptive_icon_foreground: "assets/images/logo_icon.png"
+
+# Native (pre-Flutter-engine) splash screen. Same background_image for
+# light and dark by design (per product decision — bg1.png IS the splash,
+# not a per-theme variant).
+#
+# Android 12+ note: the OS's own splash screen API (SplashScreen framework)
+# only allows a centered icon on a solid color — it cannot show an arbitrary
+# full-bleed image at the true native level, no matter what any Flutter
+# package does. android_12 below uses the app icon for that OS-constrained
+# moment; the full bg1.png experience shows on Android <12 as the real
+# native splash, and everywhere as the first Flutter frame (see
+# AppSplashScreen in lib/presentation/pages/splash/app_splash_screen.dart).
+flutter_native_splash:
+  color: "#020508"
+  background_image: "assets/images/bg1.png"
+  fullscreen: true
+  android_12:
+    image: assets/images/logo_icon.png
+    icon_background_color: "#020508"
+    color: "#020508"
