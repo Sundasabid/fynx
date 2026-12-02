@@ -2,9 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'dart:ui';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../bloc/chat/chat_bloc.dart';
 import '../../bloc/chat/chat_event.dart';
@@ -77,8 +77,7 @@ class _ChatPageState extends State<ChatPage> {
               ),
               backgroundColor: Colors.transparent,
               elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded),
+              leading: PennyBackButton(
                 onPressed: () {
                   if (state.currentSessionId != null) {
                     context.read<ChatBloc>().add(DeselectSessionRequested());
@@ -305,10 +304,8 @@ class _ChatPageState extends State<ChatPage> {
                                 value: 'pin',
                                 child: Row(
                                   children: [
-                                    Icon(
-                                      session.isPinned
-                                          ? Icons.push_pin_outlined
-                                          : Icons.push_pin_rounded,
+                                    const Icon(
+                                      Icons.push_pin_rounded,
                                       size: 18,
                                     ),
                                     const SizedBox(width: 8),
@@ -640,31 +637,41 @@ class _ChatBubble extends StatelessWidget {
               ),
           ],
         ),
-        child: isLatestAI
-            ? _TypewriterText(
-                text: message.text,
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
+        // Markdown rendering is only ever applied to the AI's own replies.
+        // A user's own typed message is shown as plain text — rendering it
+        // through MarkdownBody would let a self-typed `![x](http://...)`
+        // trigger an unsolicited network fetch (a tracking-pixel-style IP
+        // leak) every time this chat re-renders.
+        child: isUser
+            ? Text(
+                message.text,
+                style: const TextStyle(
+                  color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontSize: 15,
                 ),
               )
-            : MarkdownBody(
-                data: message.text,
-                styleSheet: MarkdownStyleSheet(
-                  p: TextStyle(
-                    color: isUser
-                        ? Colors.white
-                        : (isDark ? Colors.white : Colors.black87),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
-                  strong: const TextStyle(fontWeight: FontWeight.w900),
-                  listBullet: TextStyle(
-                    color: isUser ? Colors.white : AppColors.neon,
-                  ),
-                ),
-              ),
+            : (isLatestAI
+                ? _TypewriterText(
+                    text: message.text,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : Colors.black87,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  )
+                : MarkdownBody(
+                    data: message.text,
+                    styleSheet: MarkdownStyleSheet(
+                      p: TextStyle(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
+                      strong: const TextStyle(fontWeight: FontWeight.w900),
+                      listBullet: const TextStyle(color: AppColors.neon),
+                    ),
+                  )),
       ),
     );
   }

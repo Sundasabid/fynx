@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class ProfileMenuTile extends StatelessWidget {
   const ProfileMenuTile({
@@ -23,12 +24,12 @@ class ProfileMenuTile extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: isDark ? AppColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
         boxShadow: isDark
             ? null
@@ -42,20 +43,21 @@ class ProfileMenuTile extends StatelessWidget {
       ),
       child: ListTile(
         onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
         leading: Container(
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color:
-                iconColor ??
-                (isDark
-                    ? AppColors.neon.withValues(alpha: 0.1)
-                    : const Color(0xFFE6F7F0)),
-            borderRadius: BorderRadius.circular(12),
+            color: iconColor ?? AppColors.neon.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
-          child: Icon(icon, color: AppColors.neon, size: 24),
+          child: Icon(icon, color: AppColors.neon, size: AppIconSize.md),
         ),
         title: Text(
           title,
@@ -73,7 +75,7 @@ class ProfileMenuTile extends StatelessWidget {
         ),
         trailing: Icon(
           Icons.chevron_right_rounded,
-          color: isDark ? AppColors.textOnDarkMuted : const Color(0xFF98A2B3),
+          color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
         ),
       ),
     );

@@ -70,14 +70,6 @@ class ChallengeCard extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: onGenerate,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.neon,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: const Text(
                     'Generate Challenge',
                     style: TextStyle(fontWeight: FontWeight.w800),
@@ -194,14 +186,6 @@ class ChallengeCard extends StatelessWidget {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: onAccept,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.neon,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
                       child: const Text(
                         'Accept Challenge',
                         style: TextStyle(fontWeight: FontWeight.w800),
@@ -211,16 +195,6 @@ class ChallengeCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   OutlinedButton(
                     onPressed: onGenerate,
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.grey),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 16,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
                     child: const Icon(Icons.refresh_rounded, size: 20),
                   ),
                 ],
@@ -232,10 +206,6 @@ class ChallengeCard extends StatelessWidget {
                   onPressed: onComplete,
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.neon, width: 2),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                   ),
                   icon: const Icon(Icons.check_rounded, color: AppColors.neon, size: 20),
                   label: const Text(
@@ -252,13 +222,6 @@ class ChallengeCard extends StatelessWidget {
                 width: double.infinity,
                 child: OutlinedButton(
                   onPressed: onGenerate,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.grey),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: const Text(
                     'Get New Challenge',
                     style: TextStyle(fontWeight: FontWeight.w700),

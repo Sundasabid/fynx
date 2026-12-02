@@ -71,8 +71,9 @@ class InsightEngine {
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final elapsedDays = now.day;
 
-    if (elapsedDays < 5)
+    if (elapsedDays < 5) {
       return null; // Wait for at least 5 days for data sanity
+    }
 
     final dailyAvg = spendThisMonth / elapsedDays;
     final projectedTotal = dailyAvg * daysInMonth;
@@ -148,8 +149,9 @@ class InsightEngine {
 
   InsightEntity? _calculateVelocity() {
     final now = DateTime.now();
-    if (currentMonth.month != now.month || currentMonth.year != now.year)
+    if (currentMonth.month != now.month || currentMonth.year != now.year) {
       return null;
+    }
 
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final elapsedDays = now.day;
@@ -239,19 +241,23 @@ class InsightEngine {
 
     final currentCatTotals = getTopSpendingCategories(
       transactions: transactions
-          .where((t) =>
-              t.dateTime.month == targetMonth.month &&
-              t.dateTime.year == targetMonth.year &&
-              !t.isIncome)
+          .where(
+            (t) =>
+                t.dateTime.month == targetMonth.month &&
+                t.dateTime.year == targetMonth.year &&
+                !t.isIncome,
+          )
           .toList(),
       limit: 10,
     );
     final prevCatTotals = getTopSpendingCategories(
       transactions: transactions
-          .where((t) =>
-              t.dateTime.month == prevMonth.month &&
-              t.dateTime.year == prevMonth.year &&
-              !t.isIncome)
+          .where(
+            (t) =>
+                t.dateTime.month == prevMonth.month &&
+                t.dateTime.year == prevMonth.year &&
+                !t.isIncome,
+          )
           .toList(),
       limit: 10,
     );

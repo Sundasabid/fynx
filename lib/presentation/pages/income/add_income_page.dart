@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../../domain/entities/category.dart';
 import '../../bloc/transaction_bloc.dart';
@@ -227,13 +228,6 @@ class _AddIncomePageState extends State<AddIncomePage> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.neon,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
                   onPressed: () {
                     final raw = controller.text.trim();
                     final parsed = double.tryParse(raw);
@@ -325,19 +319,9 @@ class _AddIncomePageState extends State<AddIncomePage> {
             children: [
               Row(
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.close_rounded,
-                        color: isDark ? Colors.white : const Color(0xFF101828),
-                        size: 26,
-                      ),
-                    ),
+                  PennyIconCircleButton(
+                    icon: Icons.close_rounded,
+                    onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const Spacer(),
                   Text(
@@ -526,13 +510,6 @@ class _AddIncomePageState extends State<AddIncomePage> {
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: state.isLoading ? null : _saveIncome,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.neon,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                        ),
                         child: state.isLoading
                             ? const CircularProgressIndicator(
                                 color: Colors.white,

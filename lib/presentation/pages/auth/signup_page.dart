@@ -53,13 +53,14 @@ class _SignupScreenState extends State<SignupScreen> {
                 children: [
                   const SizedBox(height: 30),
 
-                  // App Icon
+                  // App Icon — logo.png already has its own rounded-square
+                  // card, texture, and shadow baked in, so it's shown
+                  // directly with just an external ambient glow rather
+                  // than wrapped in a second decorative box.
                   Container(
-                    width: 100,
-                    height: 100,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1C252E),
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(26),
                       boxShadow: [
                         BoxShadow(
                           color: AppColors.neon.withValues(alpha: 0.2),
@@ -68,11 +69,10 @@ class _SignupScreenState extends State<SignupScreen> {
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(12),
                     child: Image.asset(
-                      'assets/images/logo_icon.png',
-                      width: 60,
-                      height: 60,
+                      'assets/images/logo.png',
+                      width: 100,
+                      height: 100,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) {
                         return const Center(
@@ -211,16 +211,6 @@ class _SignupScreenState extends State<SignupScreen> {
                                     ),
                                   );
                                 },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.neon,
-                                  shadowColor: AppColors.neon.withValues(
-                                    alpha: 0.4,
-                                  ),
-                                  elevation: 12,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                ),
                                 child: const Text("Create Account"),
                               );
                             },
@@ -266,15 +256,6 @@ class _SignupScreenState extends State<SignupScreen> {
                             onPressed: () {
                               AppToast.info(context, 'Google Sign-In coming soon!');
                             },
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.1),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              backgroundColor: const Color(0xFF1C252E),
-                            ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -372,8 +353,8 @@ class _SignupScreenState extends State<SignupScreen> {
             ? IconButton(
                 icon: Icon(
                   obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
                   size: 20,
                 ),
                 onPressed: () {
@@ -456,7 +437,7 @@ class VerifyEmailScreen extends StatelessWidget {
                       ],
                     ),
                     child: const Icon(
-                      Icons.mark_email_unread_outlined,
+                      Icons.mark_email_unread_rounded,
                       color: AppColors.neon,
                       size: 48,
                     ),
@@ -491,14 +472,6 @@ class VerifyEmailScreen extends StatelessWidget {
                           AuthLoginRequested(email, password),
                         );
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.neon,
-                        elevation: 12,
-                        shadowColor: AppColors.neon.withValues(alpha: 0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
                       child: const Text(
                         "I've Verified",
                         style: TextStyle(
@@ -523,9 +496,6 @@ class VerifyEmailScreen extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(
                           color: AppColors.neon.withValues(alpha: 0.5),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                       child: const Text(

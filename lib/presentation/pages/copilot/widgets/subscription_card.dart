@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 import '../../../bloc/copilot/copilot_state.dart';
 
 class SubscriptionCard extends StatelessWidget {
@@ -22,7 +23,7 @@ class SubscriptionCard extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkCard : Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
           ),
@@ -30,7 +31,7 @@ class SubscriptionCard extends StatelessWidget {
         child: Column(
           children: [
             Icon(
-              Icons.subscriptions_outlined,
+              Icons.subscriptions_rounded,
               color: Colors.grey.withValues(alpha: 0.4),
               size: 36,
             ),
@@ -52,7 +53,7 @@ class SubscriptionCard extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),

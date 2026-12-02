@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/planned_purchase.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 class PurchasePlanPage extends StatelessWidget {
   final PlannedPurchase purchase;
@@ -25,10 +27,12 @@ class PurchasePlanPage extends StatelessWidget {
     if (advice.contains('DAILY_TARGET:')) {
       final lines = advice.split('\n');
       for (var line in lines) {
-        if (line.startsWith('DAILY_TARGET:'))
+        if (line.startsWith('DAILY_TARGET:')) {
           dailyTarget = _cleanValue(line.split(':')[1]);
-        if (line.startsWith('WEEKLY_TARGET:'))
+        }
+        if (line.startsWith('WEEKLY_TARGET:')) {
           weeklyTarget = _cleanValue(line.split(':')[1]);
+        }
 
         if (line.startsWith('CATEGORICAL_CUTS:')) {
           final cutsData = line.replaceFirst('CATEGORICAL_CUTS:', '').trim();
@@ -88,10 +92,7 @@ class PurchasePlanPage extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -219,7 +220,7 @@ class PurchasePlanPage extends StatelessWidget {
                       const SizedBox(width: 8),
                       const Icon(
                         Icons.arrow_forward_rounded,
-                        size: 10,
+                        size: AppIconSize.dense,
                         color: Colors.grey,
                       ),
                       const SizedBox(width: 8),
@@ -497,16 +498,20 @@ class PurchasePlanPage extends StatelessWidget {
     final lower = cat.toLowerCase();
     if (lower.contains('food') ||
         lower.contains('dining') ||
-        lower.contains('eat'))
+        lower.contains('eat')) {
       return Icons.restaurant_rounded;
+    }
     if (lower.contains('travel') ||
         lower.contains('transport') ||
-        lower.contains('fuel'))
+        lower.contains('fuel')) {
       return Icons.commute_rounded;
-    if (lower.contains('shop') || lower.contains('purchas'))
+    }
+    if (lower.contains('shop') || lower.contains('purchas')) {
       return Icons.shopping_bag_rounded;
-    if (lower.contains('home') || lower.contains('rent'))
+    }
+    if (lower.contains('home') || lower.contains('rent')) {
       return Icons.home_rounded;
+    }
     if (lower.contains('health')) return Icons.health_and_safety_rounded;
     if (lower.contains('educ')) return Icons.school_rounded;
     return Icons.auto_graph_rounded;

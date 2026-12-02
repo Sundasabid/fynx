@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/utils/currency_helper.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
+import '../../../../core/widgets/penny_icon_button.dart';
 import '../../../../domain/entities/subscription.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/category/category_bloc.dart';
@@ -68,8 +69,9 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
     List<String> dynamicCategories = categoryState.categories
         .map((c) => c.name)
         .toList();
-    if (dynamicCategories.isEmpty)
+    if (dynamicCategories.isEmpty) {
       dynamicCategories.add('Utilities'); // Fallback
+    }
 
     if (_selectedCategory == null ||
         !dynamicCategories.contains(_selectedCategory)) {
@@ -82,24 +84,7 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Container(
-            decoration: BoxDecoration(
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.1,
-              ),
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              icon: Icon(
-                Icons.arrow_back,
-                color: isDark ? Colors.white : Colors.black,
-              ),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
-        ),
+        leading: const PennyBackButton(),
         title: Text(
           'NEW RADAR ITEM',
           style: TextStyle(
@@ -274,8 +259,9 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
                                 );
                               }).toList(),
                               onChanged: (v) {
-                                if (v != null)
+                                if (v != null) {
                                   setState(() => _selectedCycle = v);
+                                }
                               },
                             ),
                           ),
@@ -306,8 +292,9 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
                                 );
                               }).toList(),
                               onChanged: (v) {
-                                if (v != null)
+                                if (v != null) {
                                   setState(() => _selectedCategory = v);
+                                }
                               },
                             ),
                           ),
@@ -327,8 +314,9 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
                                 const Duration(days: 365 * 5),
                               ),
                             );
-                            if (date != null)
+                            if (date != null) {
                               setState(() => _selectedDate = date);
+                            }
                           },
                           child: Container(
                             color: Colors

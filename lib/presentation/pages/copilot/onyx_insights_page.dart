@@ -226,7 +226,7 @@ class OnyxInsightsPage extends StatelessWidget {
           _buildStatBox(
             "Challenges",
             challenges.toString(),
-            Icons.emoji_events_outlined,
+            Icons.emoji_events_rounded,
           ),
           const SizedBox(width: 12),
           _buildStatBox("Logging", "$streak Days", Icons.history_toggle_off),

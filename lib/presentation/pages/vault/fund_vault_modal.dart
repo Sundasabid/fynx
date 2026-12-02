@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../domain/entities/vault.dart';
+import '../../../core/widgets/penny_primary_button.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
 
@@ -224,51 +225,19 @@ class _FundVaultModalState extends State<FundVaultModal> {
 
             const SizedBox(height: 48),
 
-            GestureDetector(
-              onTap: () {
-                if (_allocateValue <= 0) return;
-
-                final updated = widget.vault.copyWith(
-                  savedAmount: widget.vault.savedAmount + _allocateValue,
-                );
-                context.read<VaultBloc>().add(UpdateVaultRequested(updated));
-                Navigator.pop(context);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: double.infinity,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: _allocateValue > 0
-                      ? color
-                      : (isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : const Color(0xFFF2F4F7)),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: _allocateValue > 0
-                      ? [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.4),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Center(
-                  child: Text(
-                    'TRANSFER FUNDS',
-                    style: TextStyle(
-                      color: _allocateValue > 0
-                          ? Colors.white
-                          : (isDark ? Colors.white24 : const Color(0xFF98A2B3)),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                ),
-              ),
+            PennyPrimaryButton(
+              text: 'TRANSFER FUNDS',
+              onPressed: _allocateValue > 0
+                  ? () {
+                      final updated = widget.vault.copyWith(
+                        savedAmount: widget.vault.savedAmount + _allocateValue,
+                      );
+                      context.read<VaultBloc>().add(
+                        UpdateVaultRequested(updated),
+                      );
+                      Navigator.pop(context);
+                    }
+                  : null,
             ),
 
             const SizedBox(height: 24),

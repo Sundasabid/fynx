@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:android_intent_plus/android_intent.dart';
+import 'package:android_intent_plus/flag.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/pages/settings/widgets/setting_section.dart';
@@ -17,8 +21,14 @@ import 'package:penny/presentation/pages/settings/financial_profile_page.dart';
 import 'package:penny/presentation/pages/settings/currency_settings_page.dart';
 import 'package:penny/presentation/pages/profile/edit_profile_page.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
+import 'package:penny/core/widgets/penny_icon_button.dart';
+import 'package:penny/core/widgets/penny_primary_button.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:another_telephony/telephony.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../data/services/sms_auto_capture_service.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -33,12 +43,92 @@ class _SettingsPageState extends State<SettingsPage> {
   bool autoScanReceipts = true;
   bool pushNotifications = true;
   bool emailReports = false;
-  String language = 'English';
+  bool smsAutoCaptureEnabled = false;
 
   @override
   void initState() {
     super.initState();
     _loadUserPreferences();
+    smsAutoCaptureEnabled = context.read<SettingsService>().isSmsAutoCaptureEnabled();
+  }
+
+  Future<void> _onSmsAutoCaptureToggled(bool enable) async {
+    final settings = context.read<SettingsService>();
+    if (!enable) {
+      setState(() => smsAutoCaptureEnabled = false);
+      await settings.setSmsAutoCaptureEnabled(false);
+      return;
+    }
+
+    final status = await Permission.sms.request();
+    if (!status.isGranted) {
+      if (mounted) {
+        AppToast.warning(context, 'SMS permission is needed for automatic capture.');
+      }
+      return;
+    }
+
+    Telephony.instance.listenIncomingSms(
+      onNewMessage: (message) =>
+          SmsAutoCaptureService.handleIncomingSms(message.address, message.body),
+      onBackgroundMessage: smsBackgroundMessageHandler,
+    );
+
+    // Doze/App Standby can otherwise delay or drop the background SMS
+    // broadcast — this is the standard Android exemption dialog, separate
+    // from (and in addition to) the OEM-specific autostart screen below.
+    if (Platform.isAndroid) {
+      final batteryStatus = await Permission.ignoreBatteryOptimizations.status;
+      if (!batteryStatus.isGranted) {
+        await Permission.ignoreBatteryOptimizations.request();
+      }
+    }
+
+    setState(() => smsAutoCaptureEnabled = true);
+    await settings.setSmsAutoCaptureEnabled(true);
+    if (mounted) {
+      AppToast.success(context, 'Automatic SMS capture enabled.');
+    }
+  }
+
+  /// MIUI (Xiaomi), ColorOS (Oppo/Realme) and FuntouchOS (Vivo/iQOO) each
+  /// hide their "autostart"/background-activity allow-list behind a
+  /// manufacturer-specific settings screen with no shared public API, and
+  /// without it the SMS broadcast never reaches the app once it's not in
+  /// the foreground. There's no reliable way to know which OEM screen
+  /// applies without an extra device-info dependency, so this tries each
+  /// known one in turn — launching an intent for a component that isn't
+  /// installed throws (caught below) rather than silently landing on the
+  /// wrong screen, so attempting them blindly is safe.
+  Future<void> _openBackgroundPermissionSettings() async {
+    if (!Platform.isAndroid) return;
+
+    const candidates = [
+      ('com.miui.securitycenter', 'com.miui.permcenter.autostart.AutoStartManagementActivity'),
+      ('com.coloros.safecenter', 'com.coloros.safecenter.permission.startup.StartupAppListActivity'),
+      ('com.coloros.safecenter', 'com.coloros.safecenter.startupapp.StartupAppListActivity'),
+      ('com.vivo.permissionmanager', 'com.vivo.permissionmanager.activity.BgStartUpManagerActivity'),
+      ('com.iqoo.secure', 'com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity'),
+      ('com.huawei.systemmanager', 'com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity'),
+    ];
+
+    for (final (package, componentName) in candidates) {
+      try {
+        await AndroidIntent(
+          action: 'android.intent.action.MAIN',
+          package: package,
+          componentName: componentName,
+          flags: const [Flag.FLAG_ACTIVITY_NEW_TASK],
+        ).launch();
+        return;
+      } catch (_) {
+        // Not this device's manufacturer — try the next candidate.
+      }
+    }
+
+    // No known OEM screen matched (stock Android, Samsung, Pixel, etc.) —
+    // the app's own system settings page is the best fallback available.
+    await openAppSettings();
   }
 
   Future<void> _loadUserPreferences() async {
@@ -55,7 +145,6 @@ class _SettingsPageState extends State<SettingsPage> {
             autoScanReceipts = prefs['autoScanReceipts'] ?? true;
             pushNotifications = prefs['pushNotifications'] ?? true;
             emailReports = prefs['emailReports'] ?? false;
-            language = prefs['language'] ?? 'English';
           });
         }
       }
@@ -120,8 +209,10 @@ class _SettingsPageState extends State<SettingsPage> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          GestureDetector(
-            onTap: () async {
+          PennyPrimaryButton(
+            text: 'Send Reset Link',
+            fullWidth: false,
+            onPressed: () async {
               try {
                 final authRepo = context.read<AuthRepository>();
                 await authRepo.sendPasswordResetEmail(userEmail);
@@ -135,28 +226,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 }
               }
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.neon,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.neon.withValues(alpha: 0.35),
-                    blurRadius: 15,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: const Text(
-                'Send Reset Link',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -176,13 +245,7 @@ class _SettingsPageState extends State<SettingsPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : const Color(0xFF101828),
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
         title: Text(
           'Settings',
           style: theme.textTheme.titleLarge?.copyWith(
@@ -260,6 +323,20 @@ class _SettingsPageState extends State<SettingsPage> {
                     _updatePreference('autoScanReceipts', val);
                   },
                 ),
+                ToggleSettingTile(
+                  icon: Icons.sms_rounded,
+                  title: 'Automatic SMS Capture',
+                  subtitle: 'Auto-log bank/wallet transaction SMS',
+                  value: smsAutoCaptureEnabled,
+                  onChanged: _onSmsAutoCaptureToggled,
+                ),
+                SettingTile(
+                  icon: Icons.battery_alert_rounded,
+                  title: 'Fix Background Permissions',
+                  subtitle:
+                      'Xiaomi/Oppo/Vivo phones block SMS capture unless allowed here',
+                  onTap: _openBackgroundPermissionSettings,
+                ),
                 SettingTile(
                   icon: Icons.credit_card_rounded,
                   title: 'Payment Methods',
@@ -311,44 +388,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     );
                   },
                 ),
-                SettingTile(
-                  icon: Icons.language_rounded,
-                  title: 'Language',
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        language,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? AppColors.textOnDarkMuted
-                              : AppColors.textOnLightMuted,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: isDark
-                            ? AppColors.textOnDarkMuted
-                            : const Color(0xFF98A2B3),
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ComingSoonPage(
-                          title: 'Language',
-                          subtitle: 'Choose your preferred language',
-                        ),
-                      ),
-                    );
-                  },
-                ),
               ],
             ),
 
@@ -368,6 +407,14 @@ class _SettingsPageState extends State<SettingsPage> {
                   },
                 ),
                 SettingTile(
+                  icon: Icons.phonelink_erase_rounded,
+                  title: 'Log Out of All Devices',
+                  onTap: () => _showRevokeSessionsDialog(context),
+                  textColor: AppColors.danger,
+                  iconBackgroundColor: AppColors.danger.withValues(alpha: 0.1),
+                  iconColor: AppColors.danger,
+                ),
+                SettingTile(
                   icon: Icons.logout_rounded,
                   title: 'Log Out',
                   onTap: () => _showLogoutDialog(context),
@@ -380,6 +427,61 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(height: 40),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showRevokeSessionsDialog(BuildContext context) {
+    final authRepo = context.read<AuthRepository>();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(context).cardTheme.color,
+        title: const Text(
+          'Log Out of All Devices',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+        content: const Text(
+          'This signs you out everywhere — this device included. '
+          "Use it if you think someone else has access to your account.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              try {
+                await authRepo.revokeAllSessions();
+              } catch (e) {
+                if (context.mounted) {
+                  AppToast.show(
+                    context,
+                    'Could not reach the server. Try again.',
+                    type: AppToastType.error,
+                  );
+                }
+                return;
+              }
+              if (!context.mounted) return;
+              context.read<AuthBloc>().add(AuthLogoutRequested());
+              navigatorKey.currentState?.pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            },
+            child: const Text(
+              'Log Out Everywhere',
+              style: TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -399,30 +501,19 @@ class _SettingsPageState extends State<SettingsPage> {
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
-          GestureDetector(
-            onTap: () {
+          TextButton(
+            onPressed: () {
               context.read<AuthBloc>().add(AuthLogoutRequested());
               navigatorKey.currentState?.pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
                 (route) => false,
               );
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.danger.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: AppColors.danger.withValues(alpha: 0.3),
-                ),
-              ),
-              child: const Text(
-                'Log Out',
-                style: TextStyle(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14,
-                ),
+            child: const Text(
+              'Log Out',
+              style: TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ),

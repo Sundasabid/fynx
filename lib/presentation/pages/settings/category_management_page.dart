@@ -6,6 +6,7 @@ import '../../bloc/category/category_state.dart';
 import '../../../domain/entities/category.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/category_icons.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 class CategoryManagementPage extends StatelessWidget {
   final CategoryType type;
@@ -28,13 +29,7 @@ class CategoryManagementPage extends StatelessWidget {
               backgroundColor: theme.scaffoldBackgroundColor,
               elevation: 0,
               centerTitle: true,
-              leading: IconButton(
-                icon: Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: isDark ? Colors.white : const Color(0xFF101828),
-                ),
-                onPressed: () => Navigator.pop(context),
-              ),
+              leading: const PennyBackButton(),
               title: Text(
                 type == CategoryType.expense
                     ? 'Expense Categories'

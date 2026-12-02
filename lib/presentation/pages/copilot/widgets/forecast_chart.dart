@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class ForecastChart extends StatelessWidget {
   final List<double> actualDailySpend;
@@ -22,7 +23,7 @@ class ForecastChart extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkCard : Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
           ),
@@ -32,7 +33,7 @@ class ForecastChart extends StatelessWidget {
             Icon(
               Icons.show_chart_rounded,
               color: Colors.grey.withValues(alpha: 0.4),
-              size: 36,
+              size: AppIconSize.lg,
             ),
             const SizedBox(height: 12),
             const Text(
@@ -81,7 +82,7 @@ class ForecastChart extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
@@ -97,7 +98,7 @@ class ForecastChart extends StatelessWidget {
                   const Icon(
                     Icons.show_chart_rounded,
                     color: AppColors.neon,
-                    size: 18,
+                    size: AppIconSize.dense,
                   ),
                   const SizedBox(width: 8),
                   const Text(
@@ -119,7 +120,7 @@ class ForecastChart extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.neon.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Text(
                     'Est. ${projectedMonthEnd.round()} PKR',
@@ -280,7 +281,7 @@ class ForecastChart extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.info_outline, size: 16, color: AppColors.neon),
+                const Icon(Icons.info_rounded, size: AppIconSize.dense, color: AppColors.neon),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

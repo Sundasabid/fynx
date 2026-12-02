@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'package:another_telephony/telephony.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../firebase_options.dart';
+import '../../domain/entities/forwarded_sms.dart';
+import '../../domain/entities/transaction.dart';
+import '../repositories/firestore_category_repository.dart';
+import '../repositories/firestore_transaction_repository.dart';
+import '../repositories/forwarded_sms_repository_impl.dart';
+import '../services/sms_parsing_service.dart';
+import '../../core/services/notification_service.dart';
+
+/// Automatic SMS-based transaction capture (Settings toggle, off by
+/// default). Reuses the exact same AI parser and validation the manual
+/// "forward one SMS" feature already uses — the only new work here is the
+/// automatic trigger (background SMS listener) and headless save path.
+///
+/// Auto-saves with no review step, by explicit product decision — every
+/// other AI-parsed entry method in this app (receipts, voice, manually
+/// forwarded SMS) goes through a review screen first, but this one doesn't.
+/// A confirmation notification + the existing transaction edit/delete flow
+/// in transaction history is the safety net for a bad parse.
+class SmsAutoCaptureService {
+  SmsAutoCaptureService._();
+
+  /// Case-insensitive substring match against the SMS sender id — carriers
+  /// often prefix/suffix the short code (e.g. "JazzCash", "JAZZCASH-BNK"),
+  /// so this intentionally isn't an exact-match allow-list.
+  static const List<String> knownFinancialSenders = [
+    'HBL',
+    'MEEZAN',
+    'JAZZCASH',
+    'EASYPAISA',
+    'UBL',
+    'ALLIED',
+    'ABL',
+    'MCB',
+    'BANKALFALAH',
+    'ALFALAH',
+    'STANDARDCHARTERED',
+    'SCBPK',
+    'NAYAPAY',
+  ];
+
+  /// Strong, bank-statement-specific verbs. Deliberately excludes generic
+  /// words like "balance" or "paid" that also show up in promotional SMS
+  /// (e.g. "Rs.608 balance" in a data-bundle offer), since those would
+  /// otherwise false-positive past this filter.
+  static final RegExp _transactionVerbPattern = RegExp(
+    r'\b(RECEIVED|DEBITED|CREDITED|WITHDRAWN|TRANSFERRED|DEDUCTED|SPENT)\b',
+  );
+
+  /// Matches amounts like "PKR 7,000.00" or "Rs.1020" / "Rs 1,020".
+  static final RegExp _amountPattern = RegExp(r'(PKR|RS\.?)\s*[\d,]+(\.\d{1,2})?');
+
+  /// True if the message body itself reads like a real account transaction
+  /// notification, independent of who the sender claims to be.
+  static bool _looksLikeTransaction(String body) {
+    final normalized = body.toUpperCase();
+    return _amountPattern.hasMatch(normalized) && _transactionVerbPattern.hasMatch(normalized);
+  }
+
+  /// Many Pakistani banks/wallets send alerts from short numeric codes
+  /// (e.g. "8079", "8558") rather than a readable name like "HBL" — those
+  /// never match [knownFinancialSenders], so this also falls back to a
+  /// content heuristic on the message body itself. A false positive here
+  /// only costs one extra AI-parse call (which itself discards non-financial
+  /// messages) — never a wrongly-saved transaction — so this is deliberately
+  /// permissive in favor of not silently dropping real alerts.
+  static bool isFinancialSender(String? sender, String? body) {
+    if (sender == null || sender.isEmpty) return false;
+    final normalized = sender.toUpperCase();
+    if (knownFinancialSenders.any(normalized.contains)) return true;
+    return body != null && _looksLikeTransaction(body);
+  }
+
+  static const _pendingBoxName = 'sms_pending_capture_queue';
+
+  static Future<Box> _openPendingBox() => Hive.openBox(_pendingBoxName);
+
+  /// Queues a financial-sender SMS that failed to parse for a reason that
+  /// might resolve itself (no network, timeout) rather than discarding it —
+  /// drained again via [drainPendingQueue] on the next opportunity.
+  static Future<void> _queueForRetry(String sender, String body, DateTime receivedAt) async {
+    final box = await _openPendingBox();
+    await box.put(const Uuid().v4(), {
+      'sender': sender,
+      'body': body,
+      'receivedAt': receivedAt.toIso8601String(),
+    });
+  }
+
+  /// Retries every queued SMS — called on app cold start and opportunistically
+  /// whenever a new SMS triggers the listener (connectivity is most likely
+  /// present right then too). Entries that still fail stay queued.
+  static Future<void> drainPendingQueue() async {
+    final box = await _openPendingBox();
+    for (final key in box.keys.toList()) {
+      final entry = box.get(key);
+      if (entry is! Map) continue;
+      final sender = entry['sender'] as String?;
+      final body = entry['body'] as String?;
+      final receivedAtRaw = entry['receivedAt'] as String?;
+      if (sender == null || body == null) {
+        await box.delete(key);
+        continue;
+      }
+      final receivedAt = receivedAtRaw != null ? DateTime.tryParse(receivedAtRaw) : null;
+      final succeeded = await _captureOne(sender, body, receivedAt ?? DateTime.now());
+      if (succeeded) await box.delete(key);
+    }
+  }
+
+  /// Core capture pipeline for one SMS already confirmed to be from a known
+  /// financial sender. Returns true on a definitive outcome (saved, or
+  /// genuinely not a transaction) and false only on a retryable failure.
+  static Future<bool> _captureOne(String sender, String body, DateTime receivedAt) async {
+    try {
+      final categories = await FirestoreCategoryRepository().getCategories().first;
+      final categoryNames = categories.map((c) => c.name).toList();
+
+      final forwardedSmsRepo = ForwardedSmsRepositoryImpl();
+      Map<String, dynamic>? parsed;
+      try {
+        parsed = await forwardedSmsRepo.parseWithAI(body, categoryNames);
+      } on SmsParsingException {
+        // Implausible amount or a genuine parse failure from the model
+        // itself — not a connectivity issue, so there's nothing a retry
+        // would fix. Treat as handled (don't requeue).
+        return true;
+      }
+
+      if (parsed == null) {
+        // The model looked at it and decided this isn't a transaction
+        // (OTP-like wording from a bank sender, a balance-check reply,
+        // etc.) — a real decision, not a failure, so never retried.
+        return true;
+      }
+
+      final recordId = const Uuid().v4();
+      final transactionId = 'tx_$recordId';
+      final amount = (parsed['amount'] as num).toDouble();
+      final merchantName = parsed['merchantName'] as String? ?? 'Unknown';
+      final category = parsed['category'] as String? ?? 'Uncategorized';
+      final isIncome = parsed['isIncome'] == true;
+
+      await forwardedSmsRepo.saveForwardedSms(
+        ForwardedSmsEntity(
+          id: recordId,
+          rawText: body,
+          status: ForwardedSmsStatus.parsed,
+          merchantName: merchantName,
+          amount: amount,
+          category: category,
+          isIncome: isIncome,
+          dateTime: receivedAt,
+          transactionId: transactionId,
+        ),
+      );
+
+      await FirestoreTransactionRepository().addTransaction(
+        TransactionEntity(
+          id: transactionId,
+          merchant: merchantName,
+          category: category,
+          amount: amount,
+          dateTime: receivedAt,
+          paymentMethod: 'Bank/SMS',
+          isIncome: isIncome,
+          source: TransactionSource.sms,
+          smsRecordId: recordId,
+        ),
+      );
+
+      await NotificationService().showInstant(
+        id: transactionId.hashCode,
+        title: isIncome ? 'Income logged' : 'Expense logged',
+        body: '$merchantName — ${amount.round()} (from $sender)',
+      );
+
+      return true;
+    } catch (e) {
+      debugPrint('SmsAutoCaptureService: capture failed, will retry later: $e');
+      return false;
+    }
+  }
+
+  /// Entry point shared by the foreground and background handlers.
+  static Future<void> handleIncomingSms(String? sender, String? body) async {
+    if (!isFinancialSender(sender, body) || body == null || body.isEmpty) return;
+
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    }
+
+    final succeeded = await _captureOne(sender!, body, DateTime.now());
+    if (!succeeded) {
+      await _queueForRetry(sender, body, DateTime.now());
+    }
+    // Whatever else might be pending from an earlier offline moment, this
+    // is as good a connectivity opportunity as any to retry it too.
+    await drainPendingQueue();
+  }
+}
+
+/// Must be a top-level function (not a class method) — this is what
+/// `another_telephony` invokes in a fresh headless Dart isolate when an SMS
+/// arrives while the app isn't in the foreground.
+@pragma('vm:entry-point')
+void smsBackgroundMessageHandler(SmsMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SmsAutoCaptureService.handleIncomingSms(message.address, message.body);
+}

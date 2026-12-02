@@ -9,10 +9,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+
+      // `onyxPoints` is a reward balance — it must only ever change via the
+      // `awardOnyxPoints` Cloud Function (which runs with the Admin SDK and
+      // bypasses these rules entirely), never a direct client write, or any
+      // signed-in user could inflate their own balance by calling this
+      // write directly with an arbitrary amount. `subscriptionTier` and
+      // `subscriptionExpiresAt` get the same treatment — they must only
+      // ever change via the `safepay-webhook` Edge Function (also running
+      // with a service account that bypasses these rules), never a direct
+      // client write, or any signed-in user could grant themselves premium
+      // access for free. Every other field on the user doc (profile info,
+      // settings) is still client-writable.
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['onyxPoints', 'subscriptionTier', 'subscriptionExpiresAt']);
+
+      // Account creation (no existing doc yet) is exempt from the diff check
+      // above (there's no `resource.data` to diff against) but must still
+      // start `onyxPoints` at exactly 0 and `subscriptionTier` at exactly
+      // 'free' with no `subscriptionExpiresAt` — never attacker-supplied.
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && (!('onyxPoints' in request.resource.data) || request.resource.data.onyxPoints == 0)
+        && (!('subscriptionTier' in request.resource.data) || request.resource.data.subscriptionTier == 'free')
+        && !('subscriptionExpiresAt' in request.resource.data);
     }
 
-    match /users/{userId}/{document=**} {
+    // Requires at least one explicit segment (`subcollection`) before the
+    // recursive wildcard — `{document=**}` alone matches ZERO OR MORE
+    // segments, which means `match /users/{userId}/{document=**}` would
+    // ALSO match `/users/{userId}` itself (the top-level doc, zero extra
+    // segments) and silently override the stricter field-locked rule above
+    // with this unrestricted one, since Firestore allows a request if ANY
+    // matching rule block allows it. This pattern scopes it to genuine
+    // subcollections only (receipts, transactions, _rateLimits, etc.).
+    match /users/{userId}/{subcollection}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 

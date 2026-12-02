@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../config/themes/app_dimens.dart';
+
 class PennyTappableInput extends StatelessWidget {
   final String text;
   final IconData? leadingIcon;
@@ -23,7 +25,7 @@ class PennyTappableInput extends StatelessWidget {
     return InputDecoration(
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
-      filled: t.filled ?? true,
+      filled: t.filled,
       fillColor: t.fillColor,
       contentPadding: t.contentPadding,
       border: t.border,
@@ -35,7 +37,7 @@ class PennyTappableInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: onTap,
       child: InputDecorator(
         decoration: _decorationFromTheme(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/entities/transaction.dart';
 import '../../config/themes/app_colors.dart';
+import '../../config/themes/app_dimens.dart';
 
 class HistoryFilterBar extends StatelessWidget {
   final DateTimeRange? selectedRange;
@@ -121,14 +122,14 @@ class _Pill extends StatelessWidget {
         : Colors.transparent;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: onTap,
       child: Container(
         height: 44,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: selected ? bg : borderColor),
         ),
         alignment: Alignment.center,

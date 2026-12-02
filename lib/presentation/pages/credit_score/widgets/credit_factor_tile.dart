@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/credit_score.dart';
 
 class CreditFactorTile extends StatelessWidget {
@@ -16,9 +17,9 @@ class CreditFactorTile extends StatelessWidget {
 
   Color _colorFor(int score) {
     if (score >= 75) return AppColors.neon;
-    if (score >= 50) return const Color(0xFFFDB022);
-    if (score >= 25) return const Color(0xFFFF6B35);
-    return const Color(0xFFF04438);
+    if (score >= 50) return AppColors.warning;
+    if (score >= 25) return const Color(0xFFFF6B35); // distinct low-tier orange, intentionally between warning and danger
+    return AppColors.danger;
   }
 
   @override
@@ -30,10 +31,10 @@ class CreditFactorTile extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
       ),
       child: Column(
@@ -41,15 +42,15 @@ class CreditFactorTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(_icons[factor.type] ?? Icons.circle, color: color, size: 18),
-              const SizedBox(width: 8),
+              Icon(_icons[factor.type] ?? Icons.circle, color: color, size: AppIconSize.dense),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   factor.label,
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: isDark ? Colors.white : const Color(0xFF101828),
+                    color: isDark ? Colors.white : AppColors.textOnLight,
                   ),
                 ),
               ),
@@ -59,7 +60,7 @@ class CreditFactorTile extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           if (factor.insufficientData || score == null)
             Text(
               factor.insight,
@@ -77,13 +78,13 @@ class CreditFactorTile extends StatelessWidget {
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               factor.insight,
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.3,
-                color: isDark ? const Color(0xFF98A2B3) : const Color(0xFF475467),
+                color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
               ),
             ),
           ],

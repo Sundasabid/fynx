@@ -1,10 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'dart:math' as math;
+
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../../core/services/settings_service.dart';
+import '../../../core/widgets/penny_primary_button.dart';
 import '../auth/login_page.dart';
 
+/// A single welcome screen — replaces the previous multi-slide, image-based
+/// carousel (the old `onboarding_sms.png`/`onboarding_ai_v2.png` slides
+/// didn't scale cleanly across screen sizes). The hero is `logo.png` — the
+/// finished, already-polished icon-card graphic (rounded square, texture,
+/// shadow all baked in) — everything else is layout code and Material
+/// icons, using the same theme tokens as the rest of the app so it
+/// respects light/dark mode properly, which the old hardcoded-white
+/// version never did.
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
 
@@ -12,66 +22,50 @@ class OnboardingPage extends StatefulWidget {
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-class _OnboardingPageState extends State<OnboardingPage>
-    with SingleTickerProviderStateMixin {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
-  late AnimationController _animController;
+class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProviderStateMixin {
+  late final AnimationController _entrance;
+  late final Animation<double> _heroScale;
+  late final Animation<double> _fade;
 
-  final List<OnboardingData> _pages = [
-    OnboardingData(
-      id: 'sms',
-      image: 'assets/images/onboarding_sms.png',
-      title: 'Automatic Expense Tracking',
-      description:
-          'Fynx securely scans your bank alerts to organize your spending without lifting a finger.',
-      highlightText: 'No passwords required. Your data stays on your device.',
-      buttonText: 'Securely Sync SMS',
-      footerText: '100% Secure & Private',
-      benefits: [
-        'Automatic categorization of bills & food',
-        'Works with all major Pakistani banks',
-        'Offline processing for total privacy',
-      ],
+  static const _highlights = [
+    (
+      icon: Icons.receipt_long_rounded,
+      title: 'Automatic expense tracking',
+      description: 'Scan receipts or paste a bank SMS — Fynx categorizes it for you.',
     ),
-    OnboardingData(
-      id: 'ai',
-      image: 'assets/images/onboarding_ai_v2.png',
-      title: 'AI Financial Co-Pilot',
-      description:
-          'Your intelligent assistant for budgeting, saving, and answering every "where did my money go?" question.',
-      highlightText:
-          'Speak or chat with Fynx. Personalized insights on the go.',
-      buttonText: 'Meet Your Co-Pilot',
-      footerText: 'Safe. Smart. Private.',
-      benefits: [
-        'Natural language chat for instant queries',
-        'Smart budget alerts to prevent overspending',
-        'Personalized savings goals & weekly reports',
-      ],
+    (
+      icon: Icons.auto_awesome_rounded,
+      title: 'AI financial co-pilot',
+      description: 'Ask Fynx anything about your spending, budgets, or savings goals.',
+    ),
+    (
+      icon: Icons.lock_rounded,
+      title: 'Private by design',
+      description: 'Your financial data stays yours — nothing is shared without your say.',
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 4),
-    )..repeat();
+    _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _heroScale = Tween(begin: 0.85, end: 1.0).animate(
+      CurvedAnimation(parent: _entrance, curve: Curves.easeOutBack),
+    );
+    _fade = CurvedAnimation(parent: _entrance, curve: const Interval(0, 0.6, curve: Curves.easeOut));
+    _entrance.forward();
   }
 
   @override
   void dispose() {
-    _animController.dispose();
-    _pageController.dispose();
+    _entrance.dispose();
     super.dispose();
   }
 
-  void _finishOnboarding() async {
+  Future<void> _getStarted(BuildContext context) async {
     final settingsService = context.read<SettingsService>();
     await settingsService.setHasSeenOnboarding(true);
-    if (mounted) {
+    if (context.mounted) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -79,416 +73,127 @@ class _OnboardingPageState extends State<OnboardingPage>
     }
   }
 
-  void _onNext() {
-    if (_currentPage < _pages.length - 1) {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeInOutCubic,
-      );
-    } else {
-      _finishOnboarding();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: _finishOnboarding,
-                child: Text(
-                  'Skip',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w600,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+          child: Column(
+            children: [
+              const Spacer(flex: 3),
+              FadeTransition(
+                opacity: _fade,
+                child: ScaleTransition(
+                  scale: _heroScale,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.lg + 4),
+                      boxShadow: AppColors.neonGlow(blur: 48, spread: 4, opacity: isDark ? 0.35 : 0.22),
+                    ),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 168,
+                      height: 168,
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
               ),
-            ),
-
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                onPageChanged: (int page) {
-                  setState(() => _currentPage = page);
-                },
-                itemCount: _pages.length,
-                itemBuilder: (context, index) {
-                  return _OnboardingContentView(
-                    data: _pages[index],
-                    animation: _animController,
-                  );
-                },
-              ),
-            ),
-
-            // Navigation Area
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      _pages.length,
-                      (index) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        margin: const EdgeInsets.only(right: 8),
-                        height: 6,
-                        width: _currentPage == index ? 24 : 6,
-                        decoration: BoxDecoration(
-                          color: _currentPage == index
-                              ? AppColors.neon
-                              : AppColors.neon.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
+              const SizedBox(height: AppSpacing.xxxl),
+              FadeTransition(
+                opacity: _fade,
+                child: Column(
+                  children: [
+                    Text(
+                      'Welcome to Fynx',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Your personal finance co-pilot, built for how you actually spend.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: _onNext,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.neon,
-                        foregroundColor: Colors.white,
-                        elevation: 8,
-                        shadowColor: AppColors.neon.withValues(alpha: 0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                      child: Text(
-                        _pages[_currentPage].buttonText,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.verified_user_rounded,
-                        size: 14,
-                        color: AppColors.neon,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _pages[_currentPage].footerText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xxxl),
+              for (final item in _highlights) ...[
+                _HighlightCard(icon: item.icon, title: item.title, description: item.description),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              const Spacer(flex: 2),
+              PennyPrimaryButton(
+                text: 'Get Started',
+                trailingIcon: Icons.arrow_forward_rounded,
+                onPressed: () => _getStarted(context),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _OnboardingContentView extends StatelessWidget {
-  final OnboardingData data;
-  final Animation<double> animation;
+class _HighlightCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
 
-  const _OnboardingContentView({required this.data, required this.animation});
+  const _HighlightCard({required this.icon, required this.title, required this.description});
 
   @override
   Widget build(BuildContext context) {
-    if (data.id == 'ai') {
-      return _buildAiPage(context);
-    }
-    return _buildDefaultPage(context);
-  }
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-  Widget _buildDefaultPage(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 280,
-            child: Image.asset(data.image, fit: BoxFit.contain),
-          ),
-          const SizedBox(height: 32),
-          _buildTextContent(context),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAiPage(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned(
-          top: 150,
-          child: AnimatedBuilder(
-            animation: animation,
-            builder: (context, child) {
-              return Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.neon.withValues(
-                        alpha:
-                            0.15 *
-                            (math.sin(animation.value * 2 * math.pi) + 1.2),
-                      ),
-                      blurRadius: 100,
-                      spreadRadius: 20,
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                height: 320,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    AnimatedBuilder(
-                      animation: animation,
-                      builder: (context, child) {
-                        return Transform.translate(
-                          offset: Offset(
-                            0,
-                            10 * math.sin(animation.value * 2 * math.pi),
-                          ),
-                          child: child,
-                        );
-                      },
-                      child: Image.asset(
-                        data.image,
-                        fit: BoxFit.contain,
-                        height: 240,
-                      ),
-                    ),
-
-                    _buildFloatingChip(
-                      top: 40,
-                      left: 0,
-                      text: "Overspending alert",
-                      icon: Icons.lightbulb_rounded,
-                      delay: 0,
-                    ),
-                    _buildFloatingChip(
-                      top: 100,
-                      right: -10,
-                      text: "Goal: 5k PKR saved!",
-                      icon: Icons.track_changes_rounded,
-                      color: AppColors.neon,
-                      delay: 1,
-                    ),
-                    _buildFloatingChip(
-                      bottom: 40,
-                      left: -10,
-                      text: "\"Total fuel cost?\"",
-                      icon: Icons.attach_money_rounded,
-                      delay: 2,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              _buildTextContent(context),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFloatingChip({
-    double? top,
-    double? bottom,
-    double? left,
-    double? right,
-    required String text,
-    IconData? icon,
-    Color? color,
-    required double delay,
-  }) {
-    return Positioned(
-      top: top,
-      bottom: bottom,
-      left: left,
-      right: right,
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, child) {
-          final phase = (animation.value + (delay / 3.0)) % 1.0;
-          return Transform.translate(
-            offset: Offset(0, 8 * math.sin(phase * 2 * math.pi)),
-            child: Opacity(
-              opacity: (0.8 + 0.2 * math.sin(phase * 2 * math.pi)).clamp(0, 1),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: (color ?? Colors.white).withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(
-                    color: (color ?? AppColors.neon).withValues(alpha: 0.1),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(
-                        icon,
-                        size: 13,
-                        color: color != null
-                            ? Colors.white
-                            : const Color(0xFF101828),
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    Text(
-                      text,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: color != null
-                            ? Colors.white
-                            : const Color(0xFF101828),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.neon.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildTextContent(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          data.title,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF101828),
-            letterSpacing: -1,
+            child: Icon(icon, color: AppColors.neon, size: AppIconSize.sm),
           ),
-        ),
-        const SizedBox(height: 12),
-
-        // Checklist Benefits
-        ...data.benefits.map(
-          (benefit) => Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 16,
-                  color: AppColors.neon,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    benefit,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade700,
-                      fontWeight: FontWeight.w500,
-                    ),
+                Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
                   ),
                 ),
               ],
             ),
           ),
-        ),
-
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.neon.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: AppColors.neon.withValues(alpha: 0.1)),
-          ),
-          child: Text(
-            data.highlightText,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.neon,
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
-}
-
-class OnboardingData {
-  final String id;
-  final String image;
-  final String title;
-  final String description;
-  final String highlightText;
-  final String buttonText;
-  final String footerText;
-  final List<String> benefits;
-
-  OnboardingData({
-    required this.id,
-    required this.image,
-    required this.title,
-    required this.description,
-    required this.highlightText,
-    required this.buttonText,
-    required this.footerText,
-    required this.benefits,
-  });
 }

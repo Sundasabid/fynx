@@ -570,7 +570,6 @@ class _ActionButton extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
       ),
       style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
         backgroundColor: isPrimary
             ? (isDark ? Colors.white : Colors.black)
             : Colors.transparent,
@@ -578,12 +577,9 @@ class _ActionButton extends StatelessWidget {
             ? (isDark ? Colors.black : Colors.white)
             : (isDark ? Colors.white70 : Colors.black54),
         elevation: isPrimary ? 4 : 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: isPrimary
-              ? BorderSide.none
-              : BorderSide(color: isDark ? Colors.white24 : Colors.black12),
-        ),
+        side: isPrimary
+            ? BorderSide.none
+            : BorderSide(color: isDark ? Colors.white24 : Colors.black12),
       ),
     );
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
+import '../../../../core/widgets/penny_primary_button.dart';
 
 class AddPurchaseSheet extends StatefulWidget {
   final Function(String name, double amount, DateTime targetDate) onAdd;
@@ -70,7 +71,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
               decoration: InputDecoration(
                 labelText: 'What do you want to buy?',
                 hintText: 'e.g., iPhone 16, Vacation, PS5',
-                prefixIcon: const Icon(Icons.shopping_bag_outlined),
+                prefixIcon: const Icon(Icons.shopping_bag_rounded),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -89,7 +90,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
               decoration: InputDecoration(
                 labelText: 'How much does it cost?',
                 hintText: 'Amount in PKR',
-                prefixIcon: const Icon(Icons.payments_outlined),
+                prefixIcon: const Icon(Icons.payments_rounded),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -151,33 +152,18 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
             const SizedBox(height: 28),
 
             // Submit
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  final name = _nameController.text.trim();
-                  final amount = double.tryParse(_amountController.text.trim());
-                  if (name.isEmpty || amount == null || amount <= 0) {
-                    AppToast.warning(context, 'Please fill in all fields correctly.');
-                    return;
-                  }
-                  widget.onAdd(name, amount, _targetDate);
-                  Navigator.pop(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neon,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'Ask Fynx for a Plan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-                ),
-              ),
+            PennyPrimaryButton(
+              text: 'Ask Fynx for a Plan',
+              onPressed: () {
+                final name = _nameController.text.trim();
+                final amount = double.tryParse(_amountController.text.trim());
+                if (name.isEmpty || amount == null || amount <= 0) {
+                  AppToast.warning(context, 'Please fill in all fields correctly.');
+                  return;
+                }
+                widget.onAdd(name, amount, _targetDate);
+                Navigator.pop(context);
+              },
             ),
           ],
         ),

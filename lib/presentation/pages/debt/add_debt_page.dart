@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:uuid/uuid.dart';
+import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/contact_helper.dart';
 import '../../bloc/debt/debt_bloc.dart';
 import '../../bloc/debt/debt_event.dart';
@@ -205,7 +206,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
                     child: Text(
                       _isManualMode ? "CHOOSE CONTACT" : "ADD MANUALLY",
                       style: const TextStyle(
-                        color: Color(0xFF00FF88),
+                        color: AppColors.neon,
                         fontSize: 10,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 1,
@@ -234,13 +235,8 @@ class _AddDebtPageState extends State<AddDebtPage> {
                 child: ElevatedButton(
                   onPressed: _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00FF88),
+                    backgroundColor: AppColors.neon,
                     foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    elevation: 10,
-                    shadowColor: const Color(0xFF00FF88).withValues(alpha: 0.4),
                   ),
                   child: const Text(
                     "SAVE ENTRY",
@@ -261,14 +257,14 @@ class _AddDebtPageState extends State<AddDebtPage> {
         _buildTextField(
           _manualNameController,
           "Person Name",
-          Icons.person_outline,
+          Icons.person_rounded,
           isDark,
         ),
         const SizedBox(height: 12),
         _buildTextField(
           _manualPhoneController,
           "Phone Number (Optional)",
-          Icons.phone_outlined,
+          Icons.phone_rounded,
           isDark,
           keyboardType: TextInputType.phone,
         ),
@@ -292,7 +288,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
         hintStyle: TextStyle(
           color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.24),
         ),
-        prefixIcon: Icon(icon, color: const Color(0xFF00FF88)),
+        prefixIcon: Icon(icon, color: AppColors.neon),
         filled: true,
         fillColor: (isDark ? Colors.white : Colors.black).withValues(
           alpha: 0.05,
@@ -312,7 +308,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide(
-            color: const Color(0xFF00FF88).withValues(alpha: 0.3),
+            color: AppColors.neon.withValues(alpha: 0.3),
           ),
         ),
       ),
@@ -367,18 +363,18 @@ class _AddDebtPageState extends State<AddDebtPage> {
         color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFF00FF88).withValues(alpha: 0.2),
+          color: AppColors.neon.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: const Color(0xFF00FF88).withValues(alpha: 0.1),
+            backgroundColor: AppColors.neon.withValues(alpha: 0.1),
             child: Text(
               (_selectedContact!.displayName ?? '').isNotEmpty
                   ? _selectedContact!.displayName![0]
                   : "?",
-              style: const TextStyle(color: Color(0xFF00FF88)),
+              style: const TextStyle(color: AppColors.neon),
             ),
           ),
           const SizedBox(width: 16),
@@ -408,8 +404,8 @@ class _AddDebtPageState extends State<AddDebtPage> {
           ),
           IconButton(
             icon: const Icon(
-              Icons.edit_outlined,
-              color: Color(0xFF00FF88),
+              Icons.edit_rounded,
+              color: AppColors.neon,
               size: 20,
             ),
             onPressed: () => setState(() => _isSearching = true),
@@ -430,7 +426,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
         hintStyle: TextStyle(
           color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.24),
         ),
-        prefixIcon: const Icon(Icons.search, color: Color(0xFF00FF88)),
+        prefixIcon: const Icon(Icons.search, color: AppColors.neon),
         filled: true,
         fillColor: (isDark ? Colors.white : Colors.black).withValues(
           alpha: 0.05,
@@ -450,7 +446,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide(
-            color: const Color(0xFF00FF88).withValues(alpha: 0.3),
+            color: AppColors.neon.withValues(alpha: 0.3),
           ),
         ),
       ),

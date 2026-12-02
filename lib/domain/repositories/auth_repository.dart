@@ -28,8 +28,21 @@ abstract class AuthRepository {
     String? currency,
   });
 
-  /// Updates the user's Onyx points.
-  Future<void> updateOnyxPoints(int amount);
+  /// Awards Onyx points for a specific, server-validated challenge action
+  /// (`challenge_accepted` or `challenge_completed`) via the
+  /// `awardOnyxPoints` Cloud Function — the amount is fixed server-side and
+  /// checked against the referenced challenge's own accepted/completed
+  /// state, so the client can no longer award itself an arbitrary amount by
+  /// writing `onyxPoints` directly (blocked by firestore.rules).
+  Future<void> awardOnyxPoints({
+    required String reason,
+    required String challengeId,
+  });
+
+  /// Revokes every refresh token for the current user (via the
+  /// `revokeSessions` Cloud Function), signing them out on every other
+  /// device/session — "log out of all devices".
+  Future<void> revokeAllSessions();
 
   /// Updates the user's email address.
   Future<void> updateEmail({

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class ToggleSettingTile extends StatelessWidget {
   const ToggleSettingTile({
@@ -23,7 +24,10 @@ class ToggleSettingTile extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
       leading: Container(
         width: 42,
         height: 42,
@@ -31,9 +35,9 @@ class ToggleSettingTile extends StatelessWidget {
           color: isDark
               ? AppColors.neon.withValues(alpha: 0.1)
               : const Color(0xFFE6F7F0),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
-        child: Icon(icon, color: AppColors.neon, size: 20),
+        child: Icon(icon, color: AppColors.neon, size: AppIconSize.sm),
       ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,7 +47,7 @@ class ToggleSettingTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : const Color(0xFF101828),
+              color: isDark ? Colors.white : AppColors.textOnLight,
             ),
           ),
           if (subtitle != null) ...[

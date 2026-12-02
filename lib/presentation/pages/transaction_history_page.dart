@@ -6,12 +6,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../config/themes/app_colors.dart';
 import '../../core/widgets/history_filter_bar.dart';
+import '../../core/widgets/paywall/premium_gate.dart';
+import '../../core/widgets/penny_icon_button.dart';
 import '../../core/widgets/search_bar_widget.dart';
 import '../../core/widgets/transaction_item.dart';
-import '../../core/widgets/feedback/app_toast.dart';
 import '../bloc/transaction_bloc.dart';
 import '../bloc/transaction_event.dart';
 import '../bloc/transaction_state.dart';
+import 'export/export_page.dart';
 // import 'add_expense.dart';
 
 class TransactionHistoryPage extends StatefulWidget {
@@ -89,12 +91,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _CircleIcon(
-                      icon: Icons.arrow_back,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                      },
-                    ),
+                    const PennyBackButton(),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -108,7 +105,14 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                     InkWell(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
-                        AppToast.info(context, 'Export (coming soon).');
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PremiumGate(
+                              featureName: 'Export',
+                              child: ExportPage(initialDataset: ExportDataset.history),
+                            ),
+                          ),
+                        );
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -281,33 +285,6 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _CircleIcon extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _CircleIcon({required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.6)),
-        ),
-        child: Icon(icon, size: 20),
       ),
     );
   }

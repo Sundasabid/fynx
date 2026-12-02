@@ -67,14 +67,12 @@ Return ONLY a raw JSON object, no markdown fences, no commentary, matching exact
   "confidence": 0.0
 }`;
 
-// gemini-2.5-flash first — it's the current-generation model with the best
-// documented audio-understanding support. gemini-1.5-flash (used by this
-// app's older, image-only Gemini call sites) was dropped from this list:
-// that model is old enough by now that it may already be deprecated, and
-// its multimodal support was never confirmed for audio input specifically
-// (only images, via the receipt scanner) — so it wasn't a safe assumption
-// to carry over here. Fallbacks stay in case 2.5-flash has an outage.
-const MODELS_TO_TRY = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+// gemini-2.5-flash, gemini-2.0-flash, and gemini-1.5-flash have all been
+// retired by Google (confirmed via live 404 responses) — gemini-flash-latest
+// (aliasing gemini-3.8-flash at time of writing) is the current working
+// model. Kept as a two-entry fallback chain, not a single hardcoded name, so
+// the next retirement doesn't silently break this again.
+const MODELS_TO_TRY = ["gemini-flash-latest", "gemini-3.8-flash"];
 
 function cleanJson(text: string): string {
   let cleaned = text.replaceAll("```json", "").replaceAll("```", "").trim();

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../config/themes/app_colors.dart';
+import '../../config/themes/app_dimens.dart';
+import 'penny_pressable.dart';
 
 class PennyCard extends StatelessWidget {
   final Widget child;
@@ -12,7 +14,7 @@ class PennyCard extends StatelessWidget {
   const PennyCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.margin = EdgeInsets.zero,
     this.glow = false,
     this.onTap,
@@ -30,7 +32,7 @@ class PennyCard extends StatelessWidget {
       margin: margin,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: border, width: 1),
         boxShadow: glow && isDark
             ? AppColors.neonGlow(blur: 18, opacity: 0.20)
@@ -42,10 +44,6 @@ class PennyCard extends StatelessWidget {
 
     if (onTap == null) return card;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: onTap,
-      child: card,
-    );
+    return PennyPressable(onTap: onTap, pressedScale: 0.98, child: card);
   }
 }

@@ -3,13 +3,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/insight.dart';
+import '../../bloc/budget/budget_bloc.dart';
 import '../../bloc/insight/insight_bloc.dart';
 import '../../bloc/insight/insight_event.dart';
 import '../../bloc/insight/insight_state.dart';
 import '../../bloc/transaction_state.dart';
 import '../../bloc/transaction_bloc.dart';
 import 'widgets/insight_card.dart';
+import 'widgets/prediction_card.dart';
+import 'widgets/safe_to_spend_widget.dart';
 import 'widgets/velocity_meter.dart';
 
 class InsightsPage extends StatefulWidget {
@@ -32,6 +36,7 @@ class _InsightsPageState extends State<InsightsPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final budgets = context.watch<BudgetBloc>().state.budgets;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -43,10 +48,7 @@ class _InsightsPageState extends State<InsightsPage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
       ),
       body: BlocBuilder<TransactionBloc, TransactionState>(
         builder: (context, txState) {
@@ -77,11 +79,13 @@ class _InsightsPageState extends State<InsightsPage> {
                         .toList()
                       ..sort((a, b) {
                         if (a.priority == InsightPriority.high &&
-                            b.priority != InsightPriority.high)
+                            b.priority != InsightPriority.high) {
                           return -1;
+                        }
                         if (a.priority != InsightPriority.high &&
-                            b.priority == InsightPriority.high)
+                            b.priority == InsightPriority.high) {
                           return 1;
+                        }
                         return b.createdAt.compareTo(a.createdAt);
                       });
 
@@ -144,6 +148,12 @@ class _InsightsPageState extends State<InsightsPage> {
                       ),
                       const SizedBox(height: 32),
                     ],
+
+                    // 4.5 PREDICTION + SAFE-TO-SPEND
+                    PredictionCard(transactions: txState.transactions),
+                    const SizedBox(height: 16),
+                    SafeToSpendWidget(budgets: budgets),
+                    const SizedBox(height: 32),
 
                     // 5. THE UNIFIED INSIGHT FEED
                     _buildSectionHeader('Smart Analysis Feed', theme),

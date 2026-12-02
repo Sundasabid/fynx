@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../domain/entities/vault.dart';
 import '../../../../core/utils/currency_helper.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_state.dart';
@@ -179,7 +180,7 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
         duration: const Duration(milliseconds: 300),
         decoration: BoxDecoration(
           color: Theme.of(context).cardColor.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(
             color: isFull ? color : color.withValues(alpha: 0.3),
             width: isFull ? 2 : 1.5,

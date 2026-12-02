@@ -191,8 +191,9 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     else
       greeting = "Good evening";
 
-    if (transactions.isEmpty)
+    if (transactions.isEmpty) {
       return "$greeting! Shall we start logging your first expense?";
+    }
 
     final todayTxs = transactions
         .where(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/credit_score/credit_score_bloc.dart';
 import '../../bloc/credit_score/credit_score_state.dart';
 import '../copilot/widgets/health_score_ring.dart';
@@ -26,10 +28,7 @@ class CreditScorePage extends StatelessWidget {
         title: const Text('Credit Score', style: TextStyle(fontWeight: FontWeight.w900)),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
         actions: [
           IconButton(
             icon: const Icon(Icons.info_outline_rounded),
@@ -124,7 +123,7 @@ class CreditScorePage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.badge_rounded, color: AppColors.neon.withValues(alpha: 0.4), size: 56),
+            Icon(Icons.badge_rounded, color: AppColors.neon.withValues(alpha: 0.4), size: AppIconSize.hero),
             const SizedBox(height: 20),
             Text(
               'Your Credit Score is still learning',
@@ -195,13 +194,6 @@ class CreditScorePage extends StatelessWidget {
                         backgroundColor: Colors.transparent,
                         builder: (_) => LenderReferralSheet(score: overallScore, band: band),
                       ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.neon,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: AppColors.neon.withValues(alpha: 0.4),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
               child: Text(
                 referralSubmitted ? 'Request Sent' : 'Connect Me With a Lender',
                 style: const TextStyle(fontWeight: FontWeight.w800),

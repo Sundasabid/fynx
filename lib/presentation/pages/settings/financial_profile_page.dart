@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/utils/currency_helper.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 class FinancialProfilePage extends StatefulWidget {
   const FinancialProfilePage({super.key});
@@ -16,15 +18,7 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
   final TextEditingController _incomeCtrl = TextEditingController();
   String _selectedCurrency = 'PKR';
 
-  final List<String> _currencies = [
-    'PKR',
-    'USD',
-    'EUR',
-    'GBP',
-    'JPY',
-    'CAD',
-    'AUD',
-  ];
+  final List<String> _currencies = CurrencyHelper.getSupportedCurrencies();
 
   @override
   void initState() {
@@ -67,13 +61,7 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
         backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : const Color(0xFF101828),
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
         title: Text(
           'Financial Profile',
           style: theme.textTheme.titleLarge?.copyWith(
@@ -166,8 +154,9 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
                         (c) => DropdownMenuItem(
                           value: c,
                           child: Text(
-                            c,
+                            '$c — ${CurrencyHelper.getName(c)}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       )
@@ -186,15 +175,6 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
               height: 56,
               child: ElevatedButton(
                 onPressed: _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neon,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 5,
-                  shadowColor: AppColors.neon.withValues(alpha: 0.4),
-                ),
                 child: const Text(
                   'Save Changes',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),

@@ -1,8 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:google_generative_ai/google_generative_ai.dart'
-    hide ChatSession;
+import '../services/gemini_client.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/chat_session.dart';
@@ -13,8 +12,67 @@ import '../../domain/usecases/transaction/add_transaction.dart';
 import '../../domain/usecases/transaction/delete_transaction.dart';
 import '../../domain/entities/budget.dart';
 
+/// The Gemini function-calling tool declarations for `getChatResponse`, in
+/// the raw REST schema shape (`type` values are the uppercase Gemini enum
+/// strings, e.g. "OBJECT"/"STRING"/"NUMBER"/"BOOLEAN") since calls now go
+/// through the `generateGeminiContent` Cloud Function instead of the
+/// `google_generative_ai` SDK's typed `Tool`/`Schema` classes.
+final List<Map<String, dynamic>> _chatTools = [
+  {
+    'functionDeclarations': [
+      {
+        'name': 'add_budget',
+        'description': 'Creates or updates a budget for a specific category with a given limit.',
+        'parameters': {
+          'type': 'OBJECT',
+          'properties': {
+            'category': {'type': 'STRING', 'description': 'The category to add the budget for, e.g., Groceries'},
+            'limit': {'type': 'NUMBER', 'description': 'The amount/limit for the budget'},
+          },
+          'required': ['category', 'limit'],
+        },
+      },
+      {
+        'name': 'add_transaction',
+        'description': 'Adds a new income or expense transaction.',
+        'parameters': {
+          'type': 'OBJECT',
+          'properties': {
+            'amount': {'type': 'NUMBER', 'description': 'The amount of the transaction'},
+            'category': {'type': 'STRING', 'description': 'The category, e.g., Salary, Food'},
+            'isIncome': {'type': 'BOOLEAN', 'description': 'True if income, false if expense'},
+            'merchant': {'type': 'STRING', 'description': 'Optional merchant name or description'},
+          },
+          'required': ['amount', 'category', 'isIncome'],
+        },
+      },
+      {
+        'name': 'delete_transaction',
+        'description': 'Deletes a transaction by its exact ID. Use transaction ID provided in the recent activity context.',
+        'parameters': {
+          'type': 'OBJECT',
+          'properties': {
+            'id': {'type': 'STRING', 'description': 'The exact transaction ID'},
+          },
+          'required': ['id'],
+        },
+      },
+      {
+        'name': 'update_income',
+        'description': "Updates the user's default monthly income.",
+        'parameters': {
+          'type': 'OBJECT',
+          'properties': {
+            'monthlyIncome': {'type': 'NUMBER', 'description': 'The new monthly income amount'},
+          },
+          'required': ['monthlyIncome'],
+        },
+      },
+    ],
+  },
+];
+
 class ChatRepositoryImpl implements ChatRepository {
-  final String _apiKey;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final BudgetRepository? _budgetRepository;
@@ -23,13 +81,11 @@ class ChatRepositoryImpl implements ChatRepository {
   final DeleteTransactionUseCase? _deleteTransactionUseCase;
 
   ChatRepositoryImpl({
-    required String apiKey,
     BudgetRepository? budgetRepository,
     AuthRepository? authRepository,
     AddTransactionUseCase? addTransactionUseCase,
     DeleteTransactionUseCase? deleteTransactionUseCase,
-  })  : _apiKey = apiKey,
-        _budgetRepository = budgetRepository,
+  })  : _budgetRepository = budgetRepository,
         _authRepository = authRepository,
         _addTransactionUseCase = addTransactionUseCase,
         _deleteTransactionUseCase = deleteTransactionUseCase;
@@ -182,9 +238,8 @@ class ChatRepositoryImpl implements ChatRepository {
     required List<TransactionEntity> transactions,
   }) async {
     final modelsToTry = [
-      'gemini-1.5-flash',
-      'gemini-2.0-flash',
       'gemini-flash-latest',
+      'gemini-3.8-flash',
     ];
 
     Object? lastError;
@@ -193,64 +248,6 @@ class ChatRepositoryImpl implements ChatRepository {
     for (var modelName in modelsToTry) {
       try {
         debugPrint("Fynx AI: Trying model $modelName...");
-        final botTools = Tool(
-          functionDeclarations: [
-            FunctionDeclaration(
-              'add_budget',
-              'Creates or updates a budget for a specific category with a given limit.',
-              Schema(
-                SchemaType.object,
-                properties: {
-                  'category': Schema(SchemaType.string, description: 'The category to add the budget for, e.g., Groceries'),
-                  'limit': Schema(SchemaType.number, description: 'The amount/limit for the budget'),
-                },
-                requiredProperties: ['category', 'limit'],
-              ),
-            ),
-            FunctionDeclaration(
-              'add_transaction',
-              'Adds a new income or expense transaction.',
-              Schema(
-                SchemaType.object,
-                properties: {
-                  'amount': Schema(SchemaType.number, description: 'The amount of the transaction'),
-                  'category': Schema(SchemaType.string, description: 'The category, e.g., Salary, Food'),
-                  'isIncome': Schema(SchemaType.boolean, description: 'True if income, false if expense'),
-                  'merchant': Schema(SchemaType.string, description: 'Optional merchant name or description'),
-                },
-                requiredProperties: ['amount', 'category', 'isIncome'],
-              ),
-            ),
-            FunctionDeclaration(
-              'delete_transaction',
-              'Deletes a transaction by its exact ID. Use transaction ID provided in the recent activity context.',
-              Schema(
-                SchemaType.object,
-                properties: {
-                  'id': Schema(SchemaType.string, description: 'The exact transaction ID'),
-                },
-                requiredProperties: ['id'],
-              ),
-            ),
-            FunctionDeclaration(
-              'update_income',
-              'Updates the user\'s default monthly income.',
-              Schema(
-                SchemaType.object,
-                properties: {
-                  'monthlyIncome': Schema(SchemaType.number, description: 'The new monthly income amount'),
-                },
-                requiredProperties: ['monthlyIncome'],
-              ),
-            ),
-          ],
-        );
-
-        final model = GenerativeModel(
-          model: modelName, 
-          apiKey: _apiKey,
-          tools: [botTools],
-        );
 
         final context = _buildTransactionContext(transactions);
         final systemPrompt =
@@ -264,20 +261,23 @@ class ChatRepositoryImpl implements ChatRepository {
         final prompt =
             "$systemPrompt\n\nUser Transactions Context:\n$context\n\nUser Question: $message";
 
-        final chat = model.startChat(
-          history: history.map((m) {
-            return Content(m.role == MessageRole.user ? 'user' : 'model', [
-              TextPart(m.text),
-            ]);
-          }).toList(),
-        );
+        final contents = <Map<String, dynamic>>[
+          ...history.map(
+            (m) => GeminiClient.textContent(m.role == MessageRole.user ? 'user' : 'model', m.text),
+          ),
+          GeminiClient.textContent('user', prompt),
+        ];
 
         // Attempt to send message with exponential backoff for 503/429 errors
-        GenerateContentResponse? response;
+        Map<String, dynamic>? response;
         int maxAttempts = 3;
         for (int attempt = 0; attempt < maxAttempts; attempt++) {
           try {
-            response = await chat.sendMessage(Content.text(prompt));
+            response = await GeminiClient.generateContent(
+              model: modelName,
+              contents: contents,
+              tools: _chatTools,
+            );
             break; // Success!
           } catch (e) {
             final errorStr = e.toString();
@@ -297,34 +297,34 @@ class ChatRepositoryImpl implements ChatRepository {
             rethrow; // Permanent error or out of retries
           }
         }
-        
-        if (response != null && response.functionCalls.isNotEmpty) {
-          final call = response.functionCalls.first;
-          
-          if (call.name == 'add_budget' && _budgetRepository != null) {
-            final args = call.args;
+
+        final functionCalls = response != null ? GeminiClient.extractFunctionCalls(response) : const [];
+        if (functionCalls.isNotEmpty) {
+          final call = functionCalls.first;
+          final callName = call['name'] as String;
+          final args = Map<String, dynamic>.from(call['args'] as Map? ?? {});
+
+          Map<String, dynamic>? functionResult;
+
+          if (callName == 'add_budget' && _budgetRepository != null) {
             final category = args['category'] as String;
             final limit = (args['limit'] as num).toDouble();
-            
+
             await _budgetRepository.saveBudget(BudgetEntity(
               id: '',
               category: category,
               limit: limit,
               spent: 0,
             ));
-            
-            response = await chat.sendMessage(Content.functionResponse(
-              'add_budget',
-              {'status': 'success', 'message': 'Successfully added a budget of $limit for $category. Let the user know it was done.'}
-            ));
-          } else if (call.name == 'add_transaction' && _addTransactionUseCase != null) {
-            final args = call.args;
+
+            functionResult = {'status': 'success', 'message': 'Successfully added a budget of $limit for $category. Let the user know it was done.'};
+          } else if (callName == 'add_transaction' && _addTransactionUseCase != null) {
             final amount = (args['amount'] as num).toDouble();
             final category = args['category'] as String;
             final isIncome = args['isIncome'] as bool;
             final merchant = args['merchant'] as String? ?? 'Added by Fynx AI';
-            
-            final newTx = isIncome 
+
+            final newTx = isIncome
                 ? TransactionEntity.manualIncome(
                     id: DateTime.now().millisecondsSinceEpoch.toString(),
                     amount: amount,
@@ -341,41 +341,41 @@ class ChatRepositoryImpl implements ChatRepository {
                     dateTime: DateTime.now(),
                     paymentMethod: 'Cash',
                   );
-            
+
             await _addTransactionUseCase.call(newTx);
-            
-            response = await chat.sendMessage(Content.functionResponse(
-              'add_transaction',
-              {'status': 'success', 'message': 'Successfully added transaction.'}
-            ));
-          } else if (call.name == 'delete_transaction' && _deleteTransactionUseCase != null) {
-            final args = call.args;
+
+            functionResult = {'status': 'success', 'message': 'Successfully added transaction.'};
+          } else if (callName == 'delete_transaction' && _deleteTransactionUseCase != null) {
             final id = args['id'] as String;
-            
+
             final targetTx = transactions.where((t) => t.id == id).firstOrNull;
             if (targetTx != null) {
               await _deleteTransactionUseCase.call(targetTx);
             }
-            
-            response = await chat.sendMessage(Content.functionResponse(
-              'delete_transaction',
-              {'status': targetTx != null ? 'success' : 'error', 'message': targetTx != null ? 'Successfully deleted transaction.' : 'Transaction not found for ID $id'}
-            ));
-          } else if (call.name == 'update_income' && _authRepository != null) {
-            final args = call.args;
+
+            functionResult = {'status': targetTx != null ? 'success' : 'error', 'message': targetTx != null ? 'Successfully deleted transaction.' : 'Transaction not found for ID $id'};
+          } else if (callName == 'update_income' && _authRepository != null) {
             final monthlyIncome = (args['monthlyIncome'] as num).toDouble();
-            
+
             await _authRepository.updateFinancialProfile(monthlyIncome: monthlyIncome);
-            
-            response = await chat.sendMessage(Content.functionResponse(
-              'update_income',
-              {'status': 'success', 'message': 'Successfully updated monthly income.'}
-            ));
+
+            functionResult = {'status': 'success', 'message': 'Successfully updated monthly income.'};
+          }
+
+          if (functionResult != null) {
+            contents.add(GeminiClient.functionCallContent(call));
+            contents.add(GeminiClient.functionResponseContent(callName, functionResult));
+
+            response = await GeminiClient.generateContent(
+              model: modelName,
+              contents: contents,
+              tools: _chatTools,
+            );
           }
         }
 
         final text =
-            response?.text ?? "I'm sorry, I couldn't generate a response.";
+            (response != null ? GeminiClient.extractText(response) : null) ?? "I'm sorry, I couldn't generate a response.";
 
         return ChatMessage(
           text: text,
@@ -413,21 +413,19 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<String> getInsightCoachNote({
     required String insightSummary,
   }) async {
-    final modelName = 'gemini-1.5-flash';
+    final modelName = 'gemini-flash-latest';
     try {
-      final model = GenerativeModel(
-        model: modelName,
-        apiKey: _apiKey,
-      );
-
-      final prompt = 
+      final prompt =
           "You are Fynx, a friendly financial coach. I will provide you with a summary of a user's spending habits for this month. "
           "Your job is to provide ONE SINGLE, SHORT, and supportive piece of advice or a 'coach's note' (max 25 words). "
           "Make it sound encouraging and personal. "
           "Summary data: $insightSummary";
 
-      final response = await model.generateContent([Content.text(prompt)]);
-      return response.text ?? "Keep tracking your expenses to stay on top of your goals!";
+      final response = await GeminiClient.generateContent(
+        model: modelName,
+        contents: [GeminiClient.textContent('user', prompt)],
+      );
+      return GeminiClient.extractText(response) ?? "Keep tracking your expenses to stay on top of your goals!";
     } catch (e) {
       debugPrint("Fynx AI: Failed to get coach note: $e");
       return "You're making progress! Keep up the good work.";
@@ -437,19 +435,14 @@ class ChatRepositoryImpl implements ChatRepository {
   @override
   Future<String> getDailyFinancialTip() async {
     try {
-      final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
-        apiKey: _apiKey,
+      final prompt =
+          "You are Fynx, a financial coach. Provide one unique, inspiring daily tip OR a financial quote (under 20 words) focused strictly on MANAGING or LOWERING expenses. It should feel like a 'Daily Wisdom'. Make it punchy and actionable.";
+
+      final response = await GeminiClient.generateContent(
+        model: 'gemini-flash-latest',
+        contents: [GeminiClient.textContent('user', prompt)],
       );
-
-      final prompt = [
-        Content.text(
-          "You are Fynx, a financial coach. Provide one unique, inspiring daily tip OR a financial quote (under 20 words) focused strictly on MANAGING or LOWERING expenses. It should feel like a 'Daily Wisdom'. Make it punchy and actionable."
-        )
-      ];
-
-      final response = await model.generateContent(prompt);
-      return response.text?.trim() ?? "Small savings today lead to big freedom tomorrow.";
+      return GeminiClient.extractText(response)?.trim() ?? "Small savings today lead to big freedom tomorrow.";
     } catch (e) {
       debugPrint("Fynx AI: Failed to get daily tip: $e");
       return "Every small saving counts towards your big goals.";
@@ -525,13 +518,12 @@ $recentTx
     required String financialSummary,
   }) async {
     final modelsToTry = [
-      'gemini-1.5-flash',
-      'gemini-2.0-flash',
       'gemini-flash-latest',
+      'gemini-3.8-flash',
     ];
 
     final daysUntil = targetDate.difference(DateTime.now()).inDays;
-    final prompt = 
+    final prompt =
         "You are Fynx, a financial coach. The user wants to buy '$purchaseName' costing $amount PKR "
         "within $daysUntil days (by ${targetDate.day}/${targetDate.month}/${targetDate.year}). "
         "Their financial situation: $financialSummary. "
@@ -545,12 +537,13 @@ $recentTx
 
     for (var modelName in modelsToTry) {
       try {
-        final model = GenerativeModel(model: modelName, apiKey: _apiKey);
-        
-        GenerateContentResponse? response;
+        Map<String, dynamic>? response;
         for (int attempt = 0; attempt < 3; attempt++) {
           try {
-            response = await model.generateContent([Content.text(prompt)]);
+            response = await GeminiClient.generateContent(
+              model: modelName,
+              contents: [GeminiClient.textContent('user', prompt)],
+            );
             break;
           } catch (e) {
             if (e.toString().contains("503") || e.toString().contains("429")) {
@@ -560,8 +553,9 @@ $recentTx
             rethrow;
           }
         }
-        
-        if (response?.text != null) return response!.text!.trim();
+
+        final text = response != null ? GeminiClient.extractText(response) : null;
+        if (text != null) return text.trim();
       } catch (e) {
         debugPrint("Fynx AI: Purchase Plan Model $modelName failed: $e");
       }
@@ -573,12 +567,12 @@ $recentTx
   @override
   Future<String> generateWeeklyChallenge({required String spendingSummary}) async {
     final modelsToTry = [
-      'gemini-1.5-flash',
-      'gemini-2.0-flash',
+      'gemini-flash-latest',
+      'gemini-3.8-flash',
     ];
 
     // Added a random seed to prompt to ensure AI variety even with same summary
-    final prompt = 
+    final prompt =
         "You are Fynx, a financial coach. Based on the user's spending: ${spendingSummary.isEmpty ? 'No data yet' : spendingSummary}. "
         "Generate ONE unique, specific, and highly creative weekly savings challenge. "
         "CRITICAL: Do not repeat common challenges. Be original. Target specific categories (Food, Entertainment, Transport, etc.). "
@@ -589,12 +583,13 @@ $recentTx
 
     for (var modelName in modelsToTry) {
       try {
-        final model = GenerativeModel(model: modelName, apiKey: _apiKey);
-        
-        GenerateContentResponse? response;
+        Map<String, dynamic>? response;
         for (int attempt = 0; attempt < 3; attempt++) {
           try {
-            response = await model.generateContent([Content.text(prompt)]);
+            response = await GeminiClient.generateContent(
+              model: modelName,
+              contents: [GeminiClient.textContent('user', prompt)],
+            );
             break;
           } catch (e) {
             if (e.toString().contains("503") || e.toString().contains("429")) {
@@ -604,8 +599,9 @@ $recentTx
             rethrow;
           }
         }
-        
-        if (response?.text != null) return response!.text!.trim();
+
+        final text = response != null ? GeminiClient.extractText(response) : null;
+        if (text != null) return text.trim();
       } catch (e) {
         debugPrint("Fynx AI: Challenge Model $modelName failed: $e");
       }
@@ -624,4 +620,3 @@ $recentTx
     return fallbacks[DateTime.now().second % fallbacks.length];
   }
 }
-

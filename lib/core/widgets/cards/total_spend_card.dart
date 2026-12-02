@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../../config/themes/app_colors.dart';
 import '../../utils/dashboard_aggregations.dart';
 import '../../../domain/entities/transaction.dart';
 
@@ -112,14 +113,16 @@ class _TotalSpendCardState extends State<TotalSpendCard>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(32),
                 boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF18B27A).withValues(alpha: 0.4),
-                    blurRadius: 40,
+                  ...AppColors.neonGlow(
+                    blur: 40,
+                    spread: 0,
+                    opacity: 0.4,
                     offset: Offset(0, 15 + (_offsetAnimation.value * 0.5)),
                   ),
-                  BoxShadow(
-                    color: const Color(0xFF18B27A).withValues(alpha: 0.2),
-                    blurRadius: 10,
+                  ...AppColors.neonGlow(
+                    blur: 10,
+                    spread: 0,
+                    opacity: 0.2,
                     offset: const Offset(0, 5),
                   ),
                 ],

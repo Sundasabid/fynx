@@ -1,4 +1,6 @@
 // lib/main.dart
+import 'package:another_telephony/telephony.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
 import 'package:flutter/material.dart';
@@ -59,7 +61,7 @@ import 'presentation/bloc/insight/insight_bloc.dart';
 import 'presentation/bloc/copilot/copilot_bloc.dart';
 
 // Debts
-import 'data/repositories/debt_repository_impl.dart';
+import 'data/repositories/firestore_debt_repository.dart';
 import 'domain/repositories/debt_repository.dart';
 import 'presentation/bloc/debt/debt_bloc.dart';
 import 'presentation/bloc/debt/debt_event.dart';
@@ -86,6 +88,7 @@ import 'core/services/settings_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
+import 'data/services/sms_auto_capture_service.dart';
 import 'data/services/voice_extraction_service.dart';
 
 // Forwarded SMS (manual)
@@ -134,6 +137,32 @@ void main() async {
     final auth = FirebaseAuth.instance;
     debugPrint("Auth Verified: App Name = ${auth.app.name}");
 
+    // App Check attests that requests to Firestore/Functions come from this
+    // actual app build, not a scripted client replaying its API key/config —
+    // defense-in-depth alongside the Firestore rules and the Gemini proxy's
+    // own auth check. Debug builds use the debug provider (prints a token to
+    // the console on first run — register that token in the Firebase Console
+    // under App Check > Apps > Manage debug tokens). Release builds need
+    // Play Integrity (Android) enabled in Google Cloud Console and App
+    // Attest (iOS) enabled for this app in the Firebase Console before this
+    // actually starts enforcing anything — until then it activates but every
+    // request is treated as unverified rather than rejected.
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+        providerApple: kDebugMode
+            ? const AppleDebugProvider()
+            : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      );
+    } catch (e) {
+      // Never block app startup on App Check — it's defense-in-depth, not a
+      // hard requirement, and web/desktop dev builds without a reCAPTCHA key
+      // configured will land here.
+      debugPrint("App Check activation skipped: $e");
+    }
+
     // Make the web session-persistence policy explicit rather than relying
     // on the SDK default. LOCAL keeps a signed-in session across browser
     // restarts (same UX as the default); revisit to SESSION (or a
@@ -161,6 +190,7 @@ void main() async {
   );
 
   _initShareIntentListener();
+  _initSmsAutoCaptureIfEnabled(settingsService);
 }
 
 /// Voice-transaction feature backend. Only initializes if SUPABASE_URL/
@@ -222,6 +252,23 @@ void _initShareIntentListener() {
     handleShared(files);
     ReceiveSharingIntent.instance.reset();
   });
+}
+
+/// Re-registers the background SMS listener on every cold start if the
+/// user previously turned on the Settings toggle — the listener
+/// registration itself doesn't survive a process restart, only the user's
+/// preference (persisted via SettingsService) does. Also drains any SMS
+/// that failed to parse earlier (e.g. no network at the time) now that the
+/// app has a fresh connectivity opportunity.
+void _initSmsAutoCaptureIfEnabled(SettingsService settingsService) {
+  if (!settingsService.isSmsAutoCaptureEnabled()) return;
+
+  Telephony.instance.listenIncomingSms(
+    onNewMessage: (message) =>
+        SmsAutoCaptureService.handleIncomingSms(message.address, message.body),
+    onBackgroundMessage: smsBackgroundMessageHandler,
+  );
+  SmsAutoCaptureService.drainPendingQueue();
 }
 
 class InitializationErrorApp extends StatelessWidget {
@@ -287,11 +334,9 @@ class FynxTestApp extends StatelessWidget {
     // Repositories
     final txRepo = FirestoreTransactionRepository();
     final budgetRepo = FirestoreBudgetRepository();
-    final aiProcessor = GeminiReceiptProcessor(
-      apiKey: dotenv.env['GEMINI_API_KEY'] ?? '',
-    );
+    final aiProcessor = GeminiReceiptProcessor();
     final receiptRepo = ReceiptRepositoryImpl(aiProcessor: aiProcessor);
-    final debtRepo = DebtRepositoryImpl();
+    final debtRepo = FirestoreDebtRepository();
     final subscriptionRepo = FirestoreSubscriptionRepository();
     final vaultRepo = FirestoreVaultRepository();
     final creditScoreRepo = FirestoreCreditScoreRepository();
@@ -314,9 +359,7 @@ class FynxTestApp extends StatelessWidget {
     final categoryRepo = FirestoreCategoryRepository();
 
     // Forwarded SMS (manual) repository + usecases
-    final forwardedSmsRepo = ForwardedSmsRepositoryImpl(
-      apiKey: dotenv.env['GEMINI_API_KEY'] ?? '',
-    );
+    final forwardedSmsRepo = ForwardedSmsRepositoryImpl();
     final getForwardedSms = GetForwardedSms(forwardedSmsRepo);
     final saveForwardedSms = SaveForwardedSms(forwardedSmsRepo);
     final deleteForwardedSms = DeleteForwardedSmsUseCase(
@@ -332,7 +375,6 @@ class FynxTestApp extends StatelessWidget {
         RepositoryProvider<ReceiptRepository>.value(value: receiptRepo),
         RepositoryProvider<ChatRepository>(
           create: (_) => ChatRepositoryImpl(
-            apiKey: dotenv.env['GEMINI_API_KEY'] ?? '',
             budgetRepository: budgetRepo,
             authRepository: authRepository,
             addTransactionUseCase: addTx,
@@ -487,7 +529,7 @@ class _AppViewState extends State<AppView> {
                 return const AppSplashScreen();
               }
               if (state.status == AuthStatus.authenticated) {
-                return InitTransactionsWrapper(child: const AppShell());
+                return const InitTransactionsWrapper(child: AppShell());
               }
               if (state.status == AuthStatus.unknown) {
                 return const AppSplashScreen();

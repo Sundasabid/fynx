@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
+import '../../../core/widgets/paywall/premium_gate.dart';
 import '../budget/budget_planner_page.dart';
 import '../transaction_history_page.dart';
 import '../chat/chat_page.dart';
@@ -55,16 +58,18 @@ class QuickActionsPage extends StatelessWidget {
       {
         'icon': Icons.people_alt_rounded,
         'label': 'Debts',
-        'color': const Color(0xFF00FF88),
+        'color': AppColors.neon,
         'desc': 'Lend & Borrow',
         'page': const DebtOverviewPage(),
       },
       {
         'icon': Icons.radar_rounded,
         'label': 'Radar',
+
+
         'color': const Color(0xFFFF9800),
         'desc': 'Upcoming Bills',
-        'page': const SubscriptionRadarPage(),
+        'page': const PremiumGate(featureName: 'Subscription Radar', child: SubscriptionRadarPage()),
       },
       {
         'icon': Icons.shield_rounded,
@@ -99,7 +104,7 @@ class QuickActionsPage extends StatelessWidget {
         ),
       ),
       body: Padding(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -114,13 +119,13 @@ class QuickActionsPage extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             Expanded(
               child: GridView.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+                  crossAxisSpacing: AppSpacing.lg,
+                  mainAxisSpacing: AppSpacing.lg,
                   childAspectRatio: 0.85,
                 ),
                 itemCount: actions.length,
@@ -171,6 +176,8 @@ class _GridActionCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
+          // 32: intentional larger "hero" tile radius for this feature grid,
+          // deliberately bigger than the standard AppRadius.lg surfaces.
           borderRadius: BorderRadius.circular(32),
           border: Border.all(color: color.withValues(alpha: 0.15), width: 1.5),
           boxShadow: [
@@ -197,18 +204,18 @@ class _GridActionCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.all(AppSpacing.xxl),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       border: Border.all(color: color.withValues(alpha: 0.2)),
                     ),
-                    child: Icon(icon, color: color, size: 28),
+                    child: Icon(icon, color: color, size: AppIconSize.lg),
                   ),
                   const Spacer(),
                   Text(
@@ -220,7 +227,7 @@ class _GridActionCard extends StatelessWidget {
                       letterSpacing: -0.5,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     desc,
                     style: TextStyle(

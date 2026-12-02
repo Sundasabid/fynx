@@ -31,7 +31,7 @@ if (!hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.example.app"
+    namespace = "com.fynx.app"
     compileSdk = 37 // required by the receive_sharing_intent plugin
     ndkVersion = flutter.ndkVersion
 
@@ -47,7 +47,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.app"
+        applicationId = "com.fynx.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

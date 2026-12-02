@@ -49,6 +49,8 @@
 		<string>This app requires contacts access to allow you to easily track lended and borrowed money with your friends.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Fynx needs microphone access to record your voice and log a transaction from it.</string>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Fynx uses Face ID to keep your financial data locked when the app isn't in use.</string>
 		<key>LSApplicationQueriesSchemes</key>
 		<array>
 			<string>sms</string>

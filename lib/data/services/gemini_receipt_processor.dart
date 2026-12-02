@@ -1,13 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'gemini_client.dart';
 
 class GeminiReceiptProcessor {
-  final String apiKey;
-
-  GeminiReceiptProcessor({required this.apiKey});
-
   Future<Map<String, dynamic>> extractReceiptData(String imagePath, List<String> availableCategories) async {
     final imageFile = File(imagePath);
     final imageBytes = await imageFile.readAsBytes();
@@ -20,9 +16,9 @@ class GeminiReceiptProcessor {
       Focus on PKR (Rs) currency symbols and localized merchants.
 
       --- INSTRUCTIONS ---
-      1. Carefully identify the Merchant Name (the store or person paid). 
+      1. Carefully identify the Merchant Name (the store or person paid).
       2. Find the Total Amount paid. Usually the largest number after "Total", "Rs", or "PKR".
-      3. Identify the Date. Formats like DD/MM/YY or DD-MM-YYYY are common. 
+      3. Identify the Date. Formats like DD/MM/YY or DD-MM-YYYY are common.
       4. Select the most appropriate category from the following list ONLY: [$categoriesString].
 
       Return ONLY a raw JSON object:
@@ -36,12 +32,18 @@ class GeminiReceiptProcessor {
       No markdown markers. If missing, use "Unknown", 0.0, or today's date.
     ''';
 
-    // 2026 Resilient Model Strategy - Aligned with Fynx Chat for high reliability
+    // Resilient model strategy - aligned with Fynx Chat for high reliability
     final modelsToTry = [
-      'gemini-1.5-flash',        // Legacy stable (most reliable for vision endpoints)
-      'gemini-2.0-flash',        // Latest 2026 stable
-      'gemini-flash-latest',     // Alias
-      'gemini-pro-vision',       // Legacy vision path
+      'gemini-flash-latest',
+      'gemini-3.8-flash',
+    ];
+
+    final content = [
+      GeminiClient.imageContent(
+        text: prompt,
+        mimeType: 'image/jpeg',
+        base64Data: base64Encode(imageBytes),
+      ),
     ];
 
     Object? lastError;
@@ -49,17 +51,12 @@ class GeminiReceiptProcessor {
     for (var modelName in modelsToTry) {
       try {
         debugPrint("Fynx Scanner: Trying model $modelName...");
-        final model = GenerativeModel(model: modelName, apiKey: apiKey);
-        
-        final content = [
-          Content.multi([
-            TextPart(prompt),
-            DataPart('image/jpeg', imageBytes),
-          ]),
-        ];
 
-        final response = await model.generateContent(content);
-        final responseText = response.text;
+        final response = await GeminiClient.generateContent(
+          model: modelName,
+          contents: content,
+        );
+        final responseText = GeminiClient.extractText(response);
 
         if (responseText == null || responseText.isEmpty) continue;
 
@@ -76,7 +73,7 @@ class GeminiReceiptProcessor {
       } catch (e) {
         lastError = e;
         debugPrint("Fynx Scanner: Model $modelName failed: $e");
-        
+
         final errorStr = e.toString().toLowerCase();
         if (errorStr.contains("429") || errorStr.contains("503") || errorStr.contains("quota")) {
           // Wait briefly before trying a different model

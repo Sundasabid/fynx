@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
+
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
     super.key,
@@ -18,7 +21,7 @@ class AppBottomNav extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
-            color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
             width: 1,
           ),
         ),
@@ -27,11 +30,13 @@ class AppBottomNav extends StatelessWidget {
         currentIndex: currentIndex,
         onTap: onTap,
         type: BottomNavigationBarType.fixed,
-        backgroundColor: isDark ? const Color(0xFF0B0E11) : Colors.white,
-        selectedItemColor: const Color(0xFF18B27A),
+        backgroundColor: isDark ? AppColors.darkBg : Colors.white,
+        selectedItemColor: AppColors.neon,
         unselectedItemColor: isDark
-            ? const Color(0xFF667085)
-            : const Color(0xFF98A2B3),
+            ? AppColors.textOnDarkMuted
+            : AppColors.textOnLightMuted,
+        selectedIconTheme: const IconThemeData(size: AppIconSize.md),
+        unselectedIconTheme: const IconThemeData(size: AppIconSize.md),
         elevation: 0,
         selectedFontSize: 12,
         unselectedFontSize: 12,
@@ -53,7 +58,7 @@ class AppBottomNav extends StatelessWidget {
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.sms_outlined),
-            activeIcon: Icon(Icons.sms_rounded),
+            activeIcon: Icon(Icons.sms),
             label: 'Messages',
           ),
           BottomNavigationBarItem(

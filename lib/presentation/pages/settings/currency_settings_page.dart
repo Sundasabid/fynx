@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/currency_helper.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
@@ -103,11 +104,11 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
+                    horizontal: AppSpacing.xl,
                     vertical: 10,
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                       child: TextField(
@@ -124,7 +125,7 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
                           prefixIcon: const Icon(
                             Icons.search_rounded,
                             color: AppColors.neon,
-                            size: 20,
+                            size: AppIconSize.sm,
                           ),
                           filled: true,
                           fillColor: isDark
@@ -134,11 +135,11 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
                             vertical: 0,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             borderSide: BorderSide.none,
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             borderSide: BorderSide(
                               color: isDark
                                   ? Colors.white.withValues(alpha: 0.05)
@@ -146,7 +147,7 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             borderSide: BorderSide(
                               color: AppColors.neon.withValues(alpha: 0.5),
                             ),
@@ -169,7 +170,7 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
                     )
                   : SliverPadding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
+                        horizontal: AppSpacing.xl,
                         vertical: 10,
                       ),
                       sliver: SliverList(
@@ -178,7 +179,9 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
                           final isSelected = code == userCurrency;
 
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.sm,
+                            ),
                             child: _UltraSlimCurrencyCard(
                               code: code,
                               isSelected: isSelected,
@@ -225,7 +228,7 @@ class _UltraSlimCurrencyCard extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           color: isSelected
               ? AppColors.neon.withValues(alpha: 0.08)
               : (isDark
@@ -249,7 +252,7 @@ class _UltraSlimCurrencyCard extends StatelessWidget {
                     : (isDark
                           ? Colors.white.withValues(alpha: 0.05)
                           : Colors.black.withValues(alpha: 0.05)),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Center(
                 child: Text(
@@ -274,7 +277,7 @@ class _UltraSlimCurrencyCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : const Color(0xFF101828),
+                      color: isDark ? Colors.white : AppColors.textOnLight,
                       letterSpacing: 0.5,
                     ),
                   ),
@@ -291,7 +294,11 @@ class _UltraSlimCurrencyCard extends StatelessWidget {
               ),
             ),
             if (isSelected)
-              const Icon(Icons.circle, color: AppColors.neon, size: 8),
+              const Icon(
+                Icons.circle,
+                color: AppColors.neon,
+                size: AppIconSize.dense,
+              ),
           ],
         ),
       ),

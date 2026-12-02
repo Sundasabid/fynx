@@ -7,6 +7,7 @@ import '../../bloc/forwarded_sms/forwarded_sms_event.dart';
 import '../../bloc/forwarded_sms/forwarded_sms_state.dart';
 import '../../../domain/entities/forwarded_sms.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import 'add_sms_transaction_page.dart';
 
 class SmsHistoryPage extends StatefulWidget {
@@ -69,7 +70,7 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
               if (state.records.isEmpty) {
                 return const Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: EdgeInsets.all(AppSpacing.xxl),
                     child: Text(
                       'No SMS forwarded yet.\nTap the "+" button to paste a bank/wallet SMS and get started.',
                       textAlign: TextAlign.center,
@@ -82,7 +83,7 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
                   context.read<ForwardedSmsBloc>().add(GetForwardedSmsRequested());
                 },
                 child: ListView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   itemCount: state.records.length,
                   itemBuilder: (context, i) => _SmsHistoryTile(record: state.records[i]),
                 ),
@@ -106,14 +107,14 @@ class _SmsHistoryTile extends StatelessWidget {
     final isNotTx = record.status == ForwardedSmsStatus.notTransaction;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
       child: ListTile(
         leading: Icon(
           isFailed
-              ? Icons.error_outline
+              ? Icons.error_outline_rounded
               : isNotTx
-                  ? Icons.info_outline
-                  : Icons.check_circle_outline,
+                  ? Icons.info_outline_rounded
+                  : Icons.check_circle_outline_rounded,
           color: isFailed
               ? AppColors.danger
               : isNotTx

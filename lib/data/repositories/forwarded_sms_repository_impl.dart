@@ -11,8 +11,7 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
   FirebaseAuth get _auth => FirebaseAuth.instance;
 
-  ForwardedSmsRepositoryImpl({required String apiKey})
-    : _parser = SmsParsingService(apiKey: apiKey);
+  ForwardedSmsRepositoryImpl() : _parser = SmsParsingService();
 
   String get _userId => _auth.currentUser?.uid ?? "anonymous";
 

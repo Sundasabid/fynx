@@ -427,10 +427,6 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
           height: 56,
           child: ElevatedButton(
             onPressed: () => setState(() => _stage = _VoiceStage.idle),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neon,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
             child: const Text(
               'Try Again',
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),

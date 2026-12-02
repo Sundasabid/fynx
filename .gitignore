@@ -52,3 +52,7 @@ android/app/keystore.properties
 android/key.properties
 *.jks
 *.keystore
+
+# Local Android and Supabase CLI artifacts
+/android/build/
+/supabase/.temp/

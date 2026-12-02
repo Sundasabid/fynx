@@ -6,6 +6,7 @@ import '../../bloc/auth/auth_state.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -70,25 +71,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   // Back button
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1C252E),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.08),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                    ),
+                    child: PennyBackButton(),
                   ),
 
                   const SizedBox(height: 40),
@@ -113,8 +96,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     child: Icon(
                       _emailSent
-                          ? Icons.mark_email_read_outlined
-                          : Icons.lock_reset_outlined,
+                          ? Icons.mark_email_read_rounded
+                          : Icons.lock_reset_rounded,
                       color: AppColors.neon,
                       size: 36,
                     ),
@@ -201,14 +184,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             height: 56,
                             child: ElevatedButton(
                               onPressed: isLoading ? null : _sendResetEmail,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.neon,
-                                shadowColor: AppColors.neon.withValues(alpha: 0.4),
-                                elevation: 12,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
                               child: isLoading
                                   ? const SizedBox(
                                       width: 24,

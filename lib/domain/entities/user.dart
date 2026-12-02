@@ -9,6 +9,8 @@ class UserEntity extends Equatable {
   final double? monthlyIncome;
   final String? currency;
   final int onyxPoints;
+  final String subscriptionTier;
+  final DateTime? subscriptionExpiresAt;
 
   const UserEntity({
     required this.id,
@@ -19,12 +21,21 @@ class UserEntity extends Equatable {
     this.monthlyIncome,
     this.currency,
     this.onyxPoints = 0,
+    this.subscriptionTier = 'free',
+    this.subscriptionExpiresAt,
   });
 
   static const empty = UserEntity(id: '', email: '', onyxPoints: 0);
 
   bool get isEmpty => this == UserEntity.empty;
   bool get isNotEmpty => this != UserEntity.empty;
+
+  /// Whether this user currently has paid-tier access. A subscription with a
+  /// past `subscriptionExpiresAt` silently reverts to free here — no
+  /// separate downgrade job needed to keep this in sync.
+  bool get isPremium =>
+      subscriptionTier == 'paid' &&
+      (subscriptionExpiresAt == null || subscriptionExpiresAt!.isAfter(DateTime.now()));
 
   UserEntity copyWith({
     String? id,
@@ -35,6 +46,8 @@ class UserEntity extends Equatable {
     double? monthlyIncome,
     String? currency,
     int? onyxPoints,
+    String? subscriptionTier,
+    DateTime? subscriptionExpiresAt,
   }) {
     return UserEntity(
       id: id ?? this.id,
@@ -45,6 +58,8 @@ class UserEntity extends Equatable {
       monthlyIncome: monthlyIncome ?? this.monthlyIncome,
       currency: currency ?? this.currency,
       onyxPoints: onyxPoints ?? this.onyxPoints,
+      subscriptionTier: subscriptionTier ?? this.subscriptionTier,
+      subscriptionExpiresAt: subscriptionExpiresAt ?? this.subscriptionExpiresAt,
     );
   }
 
@@ -58,6 +73,8 @@ class UserEntity extends Equatable {
     monthlyIncome,
     currency,
     onyxPoints,
+    subscriptionTier,
+    subscriptionExpiresAt,
   ];
 }
 

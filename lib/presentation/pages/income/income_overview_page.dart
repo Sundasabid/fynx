@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/dashboard_aggregations.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../core/widgets/transaction_item.dart';
@@ -84,22 +86,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
               children: [
                 Row(
                   children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => Navigator.of(context).maybePop(),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: isDark
-                              ? Colors.white
-                              : const Color(0xFF101828),
-                          size: 22,
-                        ),
-                      ),
-                    ),
+                    const PennyBackButton(),
                     const Spacer(),
                     Text(
                       'Income Overview',
@@ -225,7 +212,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                                     color: Colors.white.withValues(
                                       alpha: _isAllTime ? 0.3 : 0.1,
                                     ),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
                                     border: Border.all(
                                       color: Colors.white.withValues(
                                         alpha: 0.2,
@@ -344,7 +331,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                       child: Column(
                         children: [
                           Icon(
-                            Icons.account_balance_wallet_outlined,
+                            Icons.account_balance_wallet_rounded,
                             size: 64,
                             color: theme.dividerColor,
                           ),

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/auth/auth_bloc.dart';
@@ -26,10 +27,7 @@ class ChallengeAnalyticsPage extends StatelessWidget {
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
       ),
       body: BlocBuilder<AuthBloc, AuthState>(
         builder: (context, authState) {

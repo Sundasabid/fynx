@@ -11,6 +11,7 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../../domain/entities/budget.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 class BudgetPlannerPage extends StatefulWidget {
   const BudgetPlannerPage({super.key});
@@ -46,13 +47,7 @@ class _BudgetPlannerPageState extends State<BudgetPlannerPage> {
           backgroundColor: theme.scaffoldBackgroundColor,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: isDark ? Colors.white : const Color(0xFF101828),
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
+          leading: const PennyBackButton(),
           title: Text(
             'Budget Planner',
             style: theme.textTheme.titleLarge?.copyWith(
@@ -620,13 +615,6 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
             width: double.infinity,
             height: 60,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.neon,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-              ),
               onPressed: () {
                 final limit = double.tryParse(_limitController.text) ?? 0;
                 final category = _selectedCategory;

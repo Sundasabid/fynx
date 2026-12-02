@@ -5,8 +5,17 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../domain/entities/vault.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
+import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
+import '../subscription_upgrade/upgrade_to_pro_page.dart';
+
+/// Free tier is capped at 2 vaults (see FynX_Free_vs_Paid_Features.docx).
+/// Enforced client-side only, unlike the Voice/OCR limits — a vault-count
+/// cap carries no AI-cost or revenue exposure if bypassed, so it doesn't
+/// warrant the same server round-trip.
+const int kFreeVaultLimit = 2;
 
 class CreateVaultPage extends StatefulWidget {
   const CreateVaultPage({super.key});
@@ -31,6 +40,16 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
   ];
 
   void _submit() {
+    final isPremium = context.read<AuthBloc>().state.user.isPremium;
+    final existingVaultCount = context.read<VaultBloc>().state.vaults.length;
+    if (!isPremium && existingVaultCount >= kFreeVaultLimit) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const UpgradeToProPage()),
+      );
+      return;
+    }
+
     final name = _nameCtrl.text.trim();
     final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
 
@@ -63,13 +82,7 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back,
-            color: isDark ? Colors.white : Colors.black,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
         title: Text(
           'NEW VAULT',
           style: TextStyle(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 import '../../../bloc/credit_score/credit_score_bloc.dart';
 import '../../../bloc/credit_score/credit_score_state.dart';
 import '../credit_score_page.dart';
@@ -29,7 +30,7 @@ class CreditScorePreviewCard extends StatelessWidget {
         final color = hasData ? _colorFor(score!.overallScore) : Colors.grey;
 
         return InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const CreditScorePage()),
@@ -39,7 +40,7 @@ class CreditScorePreviewCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isDark ? AppColors.darkCard : Colors.white,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
             ),
             child: Row(

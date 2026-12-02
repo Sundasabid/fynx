@@ -6,6 +6,9 @@ import '../../bloc/debt/debt_event.dart';
 import '../../bloc/debt/debt_state.dart';
 import '../../../domain/entities/debt.dart';
 import '../../../core/utils/communication_helper.dart';
+import '../../../core/widgets/penny_icon_button.dart';
+import '../../../core/widgets/penny_outline_button.dart';
+import '../../../config/themes/app_dimens.dart';
 import 'add_debt_page.dart';
 
 class DebtOverviewPage extends StatelessWidget {
@@ -33,13 +36,7 @@ class DebtOverviewPage extends StatelessWidget {
             ),
           ),
           centerTitle: true,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back_ios_new,
-              color: isDark ? Colors.white70 : Colors.black54,
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
+          leading: const PennyBackButton(),
         ),
         body: BlocBuilder<DebtBloc, DebtState>(
           builder: (context, state) {
@@ -262,7 +259,7 @@ class DebtOverviewPage extends StatelessWidget {
                 Expanded(
                   child: _actionButton(
                     "REMIND",
-                    Icons.message_outlined,
+                    Icons.message_rounded,
                     const Color(0xFF00FF88),
                     isDark,
                     () => CommunicationHelper.sendReminder(
@@ -278,7 +275,7 @@ class DebtOverviewPage extends StatelessWidget {
               Expanded(
                 child: _actionButton(
                   "SETTLE",
-                  Icons.check_circle_outline,
+                  Icons.check_circle_outline_rounded,
                   isDark ? Colors.white70 : Colors.black54,
                   isDark,
                   () => context.read<DebtBloc>().add(
@@ -300,31 +297,11 @@ class DebtOverviewPage extends StatelessWidget {
     bool isDark,
     VoidCallback onTap,
   ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.1)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 16),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return PennyOutlineButton(
+      text: label,
+      onPressed: onTap,
+      fullWidth: false,
+      leading: Icon(icon, color: color, size: AppIconSize.dense),
     );
   }
 
@@ -336,7 +313,7 @@ class DebtOverviewPage extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.receipt_long_outlined,
+              Icons.receipt_long_rounded,
               size: 64,
               color: (isDark ? Colors.white : Colors.black).withValues(
                 alpha: 0.05,

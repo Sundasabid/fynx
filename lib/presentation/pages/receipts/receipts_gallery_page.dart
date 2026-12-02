@@ -10,7 +10,9 @@ import '../../bloc/receipt/receipt_event.dart';
 import '../../bloc/receipt/receipt_state.dart';
 
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/receipt_process_helper.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 import 'scan_receipt_page.dart';
 import 'receipt_detail_page.dart';
@@ -50,13 +52,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : const Color(0xFF0B1220),
-          ),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
+        leading: const PennyBackButton(),
         title: Text(
           'Receipts',
           style: theme.textTheme.titleLarge?.copyWith(
@@ -171,21 +167,21 @@ class _ReceiptCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
               borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(21),
-                topRight: Radius.circular(21),
+                topLeft: Radius.circular(AppRadius.lg),
+                topRight: Radius.circular(AppRadius.lg),
               ),
               child: AspectRatio(
                 aspectRatio: 4 / 3,
@@ -201,7 +197,7 @@ class _ReceiptCard extends StatelessWidget {
                             : const Color(0xFFF1F5F9),
                         child: Icon(
                           Icons.receipt_long_rounded,
-                          size: 42,
+                          size: AppIconSize.lg,
                           color: isDark ? Colors.white24 : Colors.black12,
                         ),
                       ),
@@ -282,7 +278,7 @@ class _CategoryChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.sm),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
         child: Container(
@@ -291,7 +287,7 @@ class _CategoryChip extends StatelessWidget {
             color: isDark
                 ? const Color(0xFF131A21).withValues(alpha: 0.8)
                 : Colors.white.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
           child: Text(
             category.toUpperCase(),
@@ -474,12 +470,6 @@ class _EmptyGallery extends StatelessWidget {
               onPressed: onScan,
               icon: const Icon(Icons.add_a_photo_rounded),
               label: const Text('Scan Now'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 16,
-                ),
-              ),
             ),
           ],
         ),
@@ -534,7 +524,7 @@ class _LoadingGrid extends StatelessWidget {
           color: Theme.of(context).brightness == Brightness.dark
               ? const Color(0xFF131A21)
               : Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
       ),
     );

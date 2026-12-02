@@ -1,0 +1,252 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:csv/csv.dart' show Csv;
+import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:share_plus/share_plus.dart';
+
+import '../../domain/entities/transaction.dart';
+import 'analytics_aggregator.dart';
+
+enum ExportDataset { history, analytics }
+
+enum ExportFileFormat { csv, pdf }
+
+/// Turns already-loaded, already-filtered data into a CSV or PDF file and
+/// hands it to the OS share sheet. No new backend call, no new Firestore
+/// read — everything here operates on data the app already has in memory
+/// via `TransactionBloc`, scoped to the signed-in user the same way every
+/// other screen already is.
+class ExportService {
+  ExportService._();
+
+  static final _dateFmt = DateFormat('yyyy-MM-dd');
+  static final _dateTimeFmt = DateFormat('yyyy-MM-dd HH:mm');
+  static final _monthFmt = DateFormat('MMMM yyyy');
+
+  // ---------------------------------------------------------------------
+  // CSV generation — pure string building, safe to unit test directly.
+  // ---------------------------------------------------------------------
+
+  static String historyCsv(List<TransactionEntity> transactions) {
+    final rows = <List<dynamic>>[
+      ['Date', 'Merchant', 'Category', 'Type', 'Amount', 'Payment Method'],
+      for (final t in transactions)
+        [
+          _dateTimeFmt.format(t.dateTime),
+          t.merchant,
+          t.category,
+          t.isIncome ? 'Income' : 'Expense',
+          t.amount,
+          t.paymentMethod,
+        ],
+    ];
+    return Csv().encode(rows);
+  }
+
+  static String analyticsSummaryCsv({
+    required List<CategoryTotal> categoryTotals,
+    required List<MonthlyTotal> monthlyTotals,
+  }) {
+    final rows = <List<dynamic>>[
+      ['Category Breakdown'],
+      ['Category', 'Total Expense'],
+      for (final c in categoryTotals) [c.category, c.total],
+      [],
+      ['Monthly Trends'],
+      ['Month', 'Income', 'Expense'],
+      for (final m in monthlyTotals) [_monthFmt.format(m.month), m.income, m.expense],
+    ];
+    return Csv().encode(rows);
+  }
+
+  // ---------------------------------------------------------------------
+  // PDF generation
+  // ---------------------------------------------------------------------
+
+  static Future<Uint8List> historyPdf({
+    required List<TransactionEntity> transactions,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final doc = pw.Document();
+    final totalIncome = transactions.where((t) => t.isIncome).fold(0.0, (s, t) => s + t.amount);
+    final totalExpense = transactions.where((t) => !t.isIncome).fold(0.0, (s, t) => s + t.amount);
+
+    doc.addPage(
+      pw.MultiPage(
+        header: (context) => _pdfHeader('Transaction History', start, end),
+        build: (context) => [
+          _pdfSummaryRow({
+            'Total Income': '${totalIncome.round()} PKR',
+            'Total Expense': '${totalExpense.round()} PKR',
+            'Net': '${(totalIncome - totalExpense).round()} PKR',
+            'Transactions': '${transactions.length}',
+          }),
+          pw.SizedBox(height: 16),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            cellAlignment: pw.Alignment.centerLeft,
+            headers: ['Date', 'Merchant', 'Category', 'Type', 'Amount'],
+            data: [
+              for (final t in transactions)
+                [
+                  _dateFmt.format(t.dateTime),
+                  t.merchant,
+                  t.category,
+                  t.isIncome ? 'Income' : 'Expense',
+                  '${t.isIncome ? '+' : '-'}${t.amount.round()}',
+                ],
+            ],
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  static Future<Uint8List> analyticsSummaryPdf({
+    required List<CategoryTotal> categoryTotals,
+    required List<MonthlyTotal> monthlyTotals,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final doc = pw.Document();
+    final totalExpense = categoryTotals.fold(0.0, (s, c) => s + c.total);
+
+    doc.addPage(
+      pw.MultiPage(
+        header: (context) => _pdfHeader('Analytics Summary', start, end),
+        build: (context) => [
+          pw.Text('Spending by Category', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+          pw.SizedBox(height: 8),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            headers: ['Category', 'Total', '% of Spend'],
+            data: [
+              for (final c in categoryTotals)
+                [
+                  c.category,
+                  '${c.total.round()} PKR',
+                  totalExpense == 0 ? '0%' : '${(c.total / totalExpense * 100).round()}%',
+                ],
+            ],
+          ),
+          pw.SizedBox(height: 24),
+          pw.Text('Monthly Trends', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+          pw.SizedBox(height: 8),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            headers: ['Month', 'Income', 'Expense'],
+            data: [
+              for (final m in monthlyTotals)
+                [_monthFmt.format(m.month), '${m.income.round()} PKR', '${m.expense.round()} PKR'],
+            ],
+          ),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  static pw.Widget _pdfHeader(String title, DateTime start, DateTime end) {
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text(
+              'Fynx',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 20, color: PdfColor.fromHex('#18B27A')),
+            ),
+            pw.Text(_dateFmt.format(DateTime.now()), style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+          ],
+        ),
+        pw.SizedBox(height: 4),
+        pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
+        pw.Text(
+          '${_dateFmt.format(start)} to ${_dateFmt.format(end)}',
+          style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey600),
+        ),
+        pw.Divider(height: 20),
+      ],
+    );
+  }
+
+  static pw.Widget _pdfSummaryRow(Map<String, String> stats) {
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      children: [
+        for (final entry in stats.entries)
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(entry.key, style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+              pw.SizedBox(height: 2),
+              pw.Text(entry.value, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+            ],
+          ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Orchestration: generate + write to a temp file + hand off to the OS
+  // share sheet. No storage permission needed — the share sheet is the
+  // one place the user chooses where the file actually ends up.
+  // ---------------------------------------------------------------------
+
+  static Future<void> exportAndShare({
+    required ExportDataset dataset,
+    required ExportFileFormat format,
+    required DateTime start,
+    required DateTime end,
+    required List<TransactionEntity> allTransactions,
+  }) async {
+    final inRange = AnalyticsAggregator.filterByRange(allTransactions, start, end);
+    final fileStamp = '${_dateFmt.format(start)}_to_${_dateFmt.format(end)}';
+    final baseName = dataset == ExportDataset.history
+        ? 'fynx_history_$fileStamp'
+        : 'fynx_analytics_$fileStamp';
+
+    late final String path;
+    late final String mimeType;
+
+    if (format == ExportFileFormat.csv) {
+      final content = dataset == ExportDataset.history
+          ? historyCsv(inRange)
+          : analyticsSummaryCsv(
+              categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
+              monthlyTotals: AnalyticsAggregator.monthlyTrends(allTransactions),
+            );
+      final dir = await getTemporaryDirectory();
+      path = '${dir.path}/$baseName.csv';
+      await File(path).writeAsString(content);
+      mimeType = 'text/csv';
+    } else {
+      final bytes = dataset == ExportDataset.history
+          ? await historyPdf(transactions: inRange, start: start, end: end)
+          : await analyticsSummaryPdf(
+              categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
+              monthlyTotals: AnalyticsAggregator.monthlyTrends(allTransactions),
+              start: start,
+              end: end,
+            );
+      final dir = await getTemporaryDirectory();
+      path = '${dir.path}/$baseName.pdf';
+      await File(path).writeAsBytes(bytes);
+      mimeType = 'application/pdf';
+    }
+
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(path, mimeType: mimeType)],
+        subject: dataset == ExportDataset.history ? 'Fynx Transaction History' : 'Fynx Analytics Summary',
+      ),
+    );
+  }
+}

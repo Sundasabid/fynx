@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class HealthScoreRing extends StatefulWidget {
   final int score;
@@ -99,7 +100,7 @@ class _HealthScoreRingState extends State<HealthScoreRing>
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(widget.icon, color: scoreColor, size: 18),
+              Icon(widget.icon, color: scoreColor, size: AppIconSize.dense),
               const SizedBox(width: 8),
               Text(
                 widget.title,
@@ -136,7 +137,7 @@ class _HealthScoreRingState extends State<HealthScoreRing>
                             fontWeight: FontWeight.w900,
                             color: isDark
                                 ? Colors.white
-                                : const Color(0xFF101828),
+                                : AppColors.textOnLight,
                           ),
                         ),
                         Text(

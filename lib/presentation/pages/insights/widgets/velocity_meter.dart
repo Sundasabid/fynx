@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class VelocityMeter extends StatelessWidget {
   final double timeRatio; // 0.0 to 1.0 (elapsed days / total days)
@@ -19,12 +20,12 @@ class VelocityMeter extends StatelessWidget {
     final color = isOverspending ? Colors.orangeAccent : AppColors.neon;
 
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(32),
+        color: isDark ? AppColors.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
         ),
       ),
       child: Column(
@@ -44,7 +45,7 @@ class VelocityMeter extends StatelessWidget {
               _buildStatusBadge(isOverspending),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xxl),
 
           // The Progress Bar
           Stack(
@@ -57,7 +58,7 @@ class VelocityMeter extends StatelessWidget {
                   color: isDark
                       ? Colors.white.withValues(alpha: 0.05)
                       : Colors.black.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
 
@@ -90,7 +91,7 @@ class VelocityMeter extends StatelessWidget {
                   height: 12,
                   decoration: BoxDecoration(
                     color: color,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
                     boxShadow: [
                       BoxShadow(
                         color: color.withValues(alpha: 0.3),
@@ -104,7 +105,7 @@ class VelocityMeter extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -127,11 +128,14 @@ class VelocityMeter extends StatelessWidget {
 
   Widget _buildStatusBadge(bool isOverspending) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
         color: (isOverspending ? Colors.orangeAccent : AppColors.neon)
             .withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Text(
         isOverspending ? 'FAST' : 'NORMAL',

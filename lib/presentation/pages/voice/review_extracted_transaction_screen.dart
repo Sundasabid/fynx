@@ -242,10 +242,6 @@ class _ReviewExtractedTransactionScreenState
                     height: 56,
                     child: ElevatedButton(
                       onPressed: state.isLoading ? null : _saveTransaction,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.neon,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
                       child: state.isLoading
                           ? const CircularProgressIndicator(color: Colors.white)
                           : const Text(

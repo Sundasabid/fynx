@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../presentation/bloc/auth/auth_bloc.dart';
 import '../../config/themes/app_colors.dart';
+import '../../config/themes/app_dimens.dart';
 import '../utils/currency_helper.dart';
 
 class TransactionItem extends StatelessWidget {
@@ -32,19 +33,17 @@ class TransactionItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
         ),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [

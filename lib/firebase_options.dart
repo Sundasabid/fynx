@@ -21,9 +21,7 @@ class DefaultFirebaseOptions {
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        throw UnsupportedError(
-          'Android is configured via google-services.json, but use this if needed.',
-        );
+        return android;
       case TargetPlatform.iOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for ios - '
@@ -57,6 +55,15 @@ class DefaultFirebaseOptions {
     messagingSenderId: '793031153215',
     projectId: 'penny-46390',
     authDomain: 'penny-46390.firebaseapp.com',
+    storageBucket: 'penny-46390.firebasestorage.app',
+    measurementId: 'G-1BN6BE56EZ',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyARdWz3vkjkNS5m5-xJ9gFYwAFxF8D2R60',
+    appId: '1:793031153215:android:6d892d6ce94a914ef9ca8a',
+    messagingSenderId: '793031153215',
+    projectId: 'penny-46390',
     storageBucket: 'penny-46390.firebasestorage.app',
   );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../config/themes/app_colors.dart';
+import '../../config/themes/app_dimens.dart';
 
 class PennySegmentedControl extends StatelessWidget {
   final List<String> items;
@@ -29,16 +30,16 @@ class PennySegmentedControl extends StatelessWidget {
 
       return Expanded(
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: () => onChanged(label),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             decoration: BoxDecoration(
               color: selected
                   ? (isDark ? AppColors.darkCard : Colors.white)
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(
                 color: selected
                     ? AppColors.neon.withValues(alpha: 0.65)
@@ -66,14 +67,14 @@ class PennySegmentedControl extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: border, width: 1),
       ),
       child: Row(
         children: [
           for (int i = 0; i < items.length; i++) ...[
             chip(items[i]),
-            if (i != items.length - 1) const SizedBox(width: 6),
+            if (i != items.length - 1) const SizedBox(width: AppSpacing.sm),
           ],
         ],
       ),

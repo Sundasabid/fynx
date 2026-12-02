@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 
 class TermsAndPrivacyPage extends StatelessWidget {
   const TermsAndPrivacyPage({super.key});
@@ -18,13 +19,7 @@ class TermsAndPrivacyPage extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: isDark ? Colors.white : const Color(0xFF101828),
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
+          leading: const PennyBackButton(),
           title: Text(
             'Terms & Privacy',
             style: theme.textTheme.titleLarge?.copyWith(

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../config/themes/app_dimens.dart';
+
 class ReceiptGridItem extends StatelessWidget {
   final String merchant;
   final String date;
@@ -26,7 +28,7 @@ class ReceiptGridItem extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
           border: Border.all(color: colorScheme.outline, width: 1),
         ),
         child: Column(
@@ -36,7 +38,7 @@ class ReceiptGridItem extends StatelessWidget {
               flex: 3,
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(12),
+                  top: Radius.circular(AppRadius.sm),
                 ),
                 child: Image.network(
                   imageUrl,
@@ -45,7 +47,7 @@ class ReceiptGridItem extends StatelessWidget {
                     color: colorScheme.surfaceContainerHighest,
                     alignment: Alignment.center,
                     child: Icon(
-                      Icons.receipt_long,
+                      Icons.receipt_long_rounded,
                       size: 48,
                       color: colorScheme.onSurface.withValues(alpha: 0.4),
                     ),
@@ -56,7 +58,7 @@ class ReceiptGridItem extends StatelessWidget {
             Expanded(
               flex: 2,
               child: Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.all(AppSpacing.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -69,7 +71,7 @@ class ReceiptGridItem extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       date,
                       style: textTheme.bodySmall?.copyWith(

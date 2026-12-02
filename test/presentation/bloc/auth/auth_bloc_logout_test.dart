@@ -53,7 +53,11 @@ class FakeAuthRepository implements AuthRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> updateOnyxPoints(int amount) => throw UnimplementedError();
+  Future<void> awardOnyxPoints({required String reason, required String challengeId}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> revokeAllSessions() => throw UnimplementedError();
 
   @override
   Future<void> updateEmail({required String newEmail, required String password}) =>

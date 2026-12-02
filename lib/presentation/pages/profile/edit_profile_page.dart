@@ -6,6 +6,8 @@ import 'package:penny/presentation/bloc/auth/auth_state.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/penny_icon_button.dart';
+import '../../../core/widgets/penny_primary_button.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -127,7 +129,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 _GlassInputField(
                   controller: newEmailController,
                   label: 'New Email',
-                  icon: Icons.email_outlined,
+                  icon: Icons.email_rounded,
                   keyboardType: TextInputType.emailAddress,
                   validator: (v) => v!.isEmpty ? 'Enter new email' : null,
                 ),
@@ -230,13 +232,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         centerTitle: true,
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: Colors.white,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const PennyBackButton(),
       ),
       body: BlocBuilder<AuthBloc, AuthState>(
         builder: (context, state) {
@@ -270,7 +266,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   _GlassInputField(
                     controller: _phoneController,
                     label: 'Phone Number',
-                    icon: Icons.phone_outlined,
+                    icon: Icons.phone_rounded,
                     keyboardType: TextInputType.phone,
                   ),
 
@@ -279,7 +275,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   _GlassInputField(
                     controller: _bioController,
                     label: 'Biogram / Tagline',
-                    icon: Icons.auto_awesome_outlined,
+                    icon: Icons.auto_awesome_rounded,
                     hint: 'Financial Freedom Hunter...',
                     maxLines: 3,
                   ),
@@ -295,35 +291,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   const SizedBox(height: 48),
 
                   // SAVE BUTTON
-                  GestureDetector(
-                    onTap: _isLoading ? null : _saveProfile,
-                    child: Container(
-                      width: double.infinity,
-                      height: 60,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.neon,
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.neon.withValues(alpha: 0.3),
-                            blurRadius: 15,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: _isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text(
-                              'Update Profile',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                    ),
+                  PennyPrimaryButton(
+                    text: 'Update Profile',
+                    onPressed: _isLoading ? null : _saveProfile,
+                    isLoading: _isLoading,
                   ),
                 ],
               ),
@@ -592,7 +563,7 @@ class _EmailChangeTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.email_outlined, color: AppColors.neon, size: 22),
+              const Icon(Icons.email_rounded, color: AppColors.neon, size: 22),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

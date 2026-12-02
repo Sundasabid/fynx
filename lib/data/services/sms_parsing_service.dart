@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
+import 'gemini_client.dart';
 
 class SmsParsingException implements Exception {
   final String message;
@@ -11,10 +11,6 @@ class SmsParsingException implements Exception {
 }
 
 class SmsParsingService {
-  final String apiKey;
-
-  SmsParsingService({required this.apiKey});
-
   /// Extracts transaction data from a raw SMS string.
   /// Uses Gemini to handle diverse bank formats in Pakistan.
   ///
@@ -59,10 +55,11 @@ class SmsParsingService {
     // Resilient model strategy — same fallback chain used for chat/receipts,
     // so a single model being unavailable/retired doesn't hard-fail SMS parsing.
     final modelsToTry = [
-      'gemini-1.5-flash',
-      'gemini-2.0-flash',
       'gemini-flash-latest',
+      'gemini-3.8-flash',
     ];
+
+    final content = [GeminiClient.textContent('user', prompt)];
 
     Object? lastError;
     Map<String, dynamic>? data;
@@ -70,10 +67,11 @@ class SmsParsingService {
     for (final modelName in modelsToTry) {
       try {
         debugPrint("SmsParsingService: Trying model $modelName...");
-        final model = GenerativeModel(model: modelName, apiKey: apiKey);
-        final content = [Content.text(prompt)];
-        final response = await model.generateContent(content);
-        final text = response.text;
+        final response = await GeminiClient.generateContent(
+          model: modelName,
+          contents: content,
+        );
+        final text = GeminiClient.extractText(response);
 
         if (text == null || text.isEmpty) {
           lastError = 'Gemini returned an empty response';

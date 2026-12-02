@@ -8,6 +8,7 @@ class SettingsService {
   static const String _lastEmailKey = 'last_email';
   static const String _currencyKey = 'currency';
   static const String _hasSeenOnboardingKey = 'has_seen_onboarding';
+  static const String _smsAutoCaptureEnabledKey = 'sms_auto_capture_enabled';
 
   late Box _box;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
@@ -69,5 +70,16 @@ class SettingsService {
 
   Future<void> setHasSeenOnboarding(bool seen) async {
     await _box.put(_hasSeenOnboardingKey, seen);
+  }
+
+  // Automatic SMS transaction capture — off by default, deliberate opt-in
+  // via a Settings toggle (not requested at launch) since it needs the
+  // RECEIVE_SMS runtime permission.
+  bool isSmsAutoCaptureEnabled() {
+    return _box.get(_smsAutoCaptureEnabledKey, defaultValue: false);
+  }
+
+  Future<void> setSmsAutoCaptureEnabled(bool enabled) async {
+    await _box.put(_smsAutoCaptureEnabledKey, enabled);
   }
 }

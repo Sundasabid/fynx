@@ -179,9 +179,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final updatedChallenge = s.activeChallenge!.copyWith(isAccepted: true);
     await copilotRepository.saveChallenge(updatedChallenge);
     
-    // Reward: +10 Onyx for accepting
+    // Reward: +10 Onyx for accepting (amount is fixed server-side and
+    // validated against this challenge's own `isAccepted` state — see
+    // functions/index.js:awardOnyxPoints).
     try {
-      await authRepository.updateOnyxPoints(10);
+      await authRepository.awardOnyxPoints(
+        reason: 'challenge_accepted',
+        challengeId: updatedChallenge.id,
+      );
       debugPrint('Onyx: +10 awarded for acceptance');
     } catch (e) {
       debugPrint('Onyx reward failed: $e');
@@ -203,9 +208,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     );
     await copilotRepository.saveChallenge(updatedChallenge);
     
-    // Reward: +100 Onyx for completion
+    // Reward: +100 Onyx for completion (amount is fixed server-side and
+    // validated against this challenge's own `isCompleted` state — see
+    // functions/index.js:awardOnyxPoints).
     try {
-      await authRepository.updateOnyxPoints(100);
+      await authRepository.awardOnyxPoints(
+        reason: 'challenge_completed',
+        challengeId: updatedChallenge.id,
+      );
       debugPrint('Onyx: +100 awarded for completion');
     } catch (e) {
       debugPrint('Onyx reward failed: $e');

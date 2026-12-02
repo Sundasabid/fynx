@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class SettingTile extends StatelessWidget {
   const SettingTile({
@@ -30,7 +31,10 @@ class SettingTile extends StatelessWidget {
 
     return ListTile(
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
       leading: Container(
         width: 42,
         height: 42,
@@ -40,9 +44,13 @@ class SettingTile extends StatelessWidget {
               (isDark
                   ? AppColors.neon.withValues(alpha: 0.1)
                   : const Color(0xFFE6F7F0)),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
-        child: Icon(icon, color: iconColor ?? AppColors.neon, size: 20),
+        child: Icon(
+          icon,
+          color: iconColor ?? AppColors.neon,
+          size: AppIconSize.sm,
+        ),
       ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,9 +60,7 @@ class SettingTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color:
-                  textColor ??
-                  (isDark ? Colors.white : const Color(0xFF101828)),
+              color: textColor ?? (isDark ? Colors.white : AppColors.textOnLight),
             ),
           ),
           if (subtitle != null) ...[
@@ -76,8 +82,8 @@ class SettingTile extends StatelessWidget {
           trailing ??
           Icon(
             Icons.chevron_right_rounded,
-            color: isDark ? AppColors.textOnDarkMuted : const Color(0xFF98A2B3),
-            size: 20,
+            color: AppColors.textOnDarkMuted,
+            size: AppIconSize.sm,
           ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_event.dart';
 import '../../bloc/copilot/copilot_state.dart';
@@ -44,7 +45,7 @@ class _CopilotPageState extends State<CopilotPage> {
             if (state is CopilotLoaded) {
               return ListView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
+                  horizontal: AppSpacing.lg,
                   vertical: 20,
                 ),
                 children: [
@@ -54,7 +55,7 @@ class _CopilotPageState extends State<CopilotPage> {
                       const Icon(
                         Icons.rocket_launch_rounded,
                         color: AppColors.neon,
-                        size: 28,
+                        size: AppIconSize.lg,
                       ),
                       const SizedBox(width: 12),
                       Column(
@@ -120,7 +121,7 @@ class _CopilotPageState extends State<CopilotPage> {
                         onTap: () => _showAddPurchaseSheet(context),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: AppSpacing.md,
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
@@ -153,7 +154,7 @@ class _CopilotPageState extends State<CopilotPage> {
                       padding: const EdgeInsets.all(32),
                       decoration: BoxDecoration(
                         color: isDark ? AppColors.darkCard : Colors.white,
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
                         border: Border.all(
                           color: isDark
                               ? AppColors.darkBorder
@@ -165,7 +166,7 @@ class _CopilotPageState extends State<CopilotPage> {
                           Icon(
                             Icons.lightbulb_outline_rounded,
                             color: AppColors.neon.withValues(alpha: 0.4),
-                            size: 40,
+                            size: AppIconSize.lg,
                           ),
                           const SizedBox(height: 14),
                           const Text(

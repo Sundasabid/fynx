@@ -4,7 +4,22 @@
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-permission android:name="android.permission.WRITE_CONTACTS"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    
+
+    <!-- Automatic SMS-based transaction capture (Settings toggle, off by
+         default) — approved Play Store use case "SMS-based money
+         management: apps that track and manage budget". Forward-only
+         detection only; no READ_SMS/historical backfill in this pass. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+
+    <!-- Lets the app ask the user to exempt it from Doze/App Standby
+         battery throttling, which otherwise delays or drops the background
+         SMS broadcast on many devices — paired with the OEM-specific
+         autostart settings deep link in settings_page.dart. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+
+    <!-- App Lock (biometric prompt on cold start / resume) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+
     <!-- Local Notifications -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
@@ -44,6 +59,15 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
+        <!-- Required by another_telephony to receive SMS in the background,
+             including when the app isn't running — spins up a headless
+             Flutter engine to run the Dart background handler. -->
+        <receiver android:name="com.shounakmulay.telephony.sms.IncomingSmsReceiver"
+            android:permission="android.permission.BROADCAST_SMS" android:exported="true">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -5,8 +5,8 @@ import 'package:penny/presentation/bloc/auth/auth_state.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/pages/profile/widgets/profile_menu_tile.dart';
 import 'package:penny/presentation/pages/settings/settings_page.dart';
-import 'package:penny/core/widgets/coming_soon_page.dart';
 import 'package:penny/presentation/pages/settings/terms_privacy_page.dart';
+import 'package:penny/presentation/pages/subscription_upgrade/upgrade_to_pro_page.dart';
 import 'package:penny/main.dart';
 import 'package:penny/presentation/pages/auth/login_page.dart';
 import '../../../config/themes/app_colors.dart';
@@ -110,13 +110,7 @@ class ProfilePage extends StatelessWidget {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => const ComingSoonPage(
-                            title: 'Subscription',
-                            subtitle:
-                                'Premium features and subscription management',
-                          ),
-                        ),
+                        MaterialPageRoute(builder: (_) => const UpgradeToProPage()),
                       );
                     },
                   ),
@@ -149,9 +143,6 @@ class ProfilePage extends StatelessWidget {
                         side: BorderSide(
                           color: AppColors.danger.withValues(alpha: 0.5),
                           width: 1.5,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
                         ),
                       ),
                       child: const Text(

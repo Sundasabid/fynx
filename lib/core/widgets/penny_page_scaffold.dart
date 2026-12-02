@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/themes/app_dimens.dart';
 import 'penny_icon_button.dart';
 
 class PennyPageScaffold extends StatelessWidget {
@@ -27,15 +28,16 @@ class PennyPageScaffold extends StatelessWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
               child: Row(
                 children: [
                   if (showBack)
-                    PennyIconCircleButton(
-                      icon: Icons.arrow_back,
-                      onPressed:
-                          onBack ?? () => Navigator.of(context).maybePop(),
-                    )
+                    PennyBackButton(onPressed: onBack)
                   else
                     const SizedBox(width: 44),
                   const Spacer(),

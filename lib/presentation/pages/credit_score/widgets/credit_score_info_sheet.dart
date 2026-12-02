@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 /// Explains the methodology in one place instead of cluttering the main
 /// page — tap-to-reveal keeps the primary view calm and scannable.
@@ -20,13 +21,15 @@ class CreditScoreInfoSheet extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        left: AppSpacing.xxl,
+        right: AppSpacing.xxl,
+        top: AppSpacing.xxl,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xxl,
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
+        // 28: intentional larger "hero" sheet radius, matches other bottom
+        // sheets across the app (e.g. budget_planner_page, add_purchase_sheet).
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -36,27 +39,27 @@ class CreditScoreInfoSheet extends StatelessWidget {
           children: [
             Center(
               child: Container(
-                width: 40,
-                height: 4,
+                width: AppSpacing.huge,
+                height: AppSpacing.xs,
                 decoration: BoxDecoration(
                   color: Colors.grey.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.xxl),
             const Text('How this is calculated', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               'Your score updates automatically from the data Penny already has — no forms, no uploads. '
               'Nothing is guessed: any factor without enough history yet is left out until it has data.',
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: isDark ? const Color(0xFF98A2B3) : const Color(0xFF475467),
+                color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.xl),
             for (final row in _rows) _methodRow(isDark, row.$1, row.$2, row.$3),
           ],
         ),
@@ -66,7 +69,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
 
   Widget _methodRow(bool isDark, String title, String weight, String desc) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -87,7 +90,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
-                    color: isDark ? Colors.white : const Color(0xFF101828),
+                    color: isDark ? Colors.white : AppColors.textOnLight,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -96,7 +99,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.3,
-                    color: isDark ? const Color(0xFF98A2B3) : const Color(0xFF475467),
+                    color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
                   ),
                 ),
               ],

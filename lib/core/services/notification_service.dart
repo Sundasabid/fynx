@@ -77,4 +77,27 @@ class NotificationService {
   Future<void> cancelReminder(int id) async {
     await flutterLocalNotificationsPlugin.cancel(id: id);
   }
+
+  /// Fires immediately — used for "FYI, this just happened" notices (e.g.
+  /// an auto-captured SMS transaction) rather than a scheduled reminder.
+  Future<void> showInstant({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    await flutterLocalNotificationsPlugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'sms_capture_channel',
+          'Automatic Transaction Capture',
+          channelDescription: 'Notices when a transaction is auto-captured from an SMS',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+      ),
+    );
+  }
 }

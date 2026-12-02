@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/dashboard_aggregations.dart';
 import '../../../core/utils/category_icons.dart';
+import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../bloc/category/category_bloc.dart';
@@ -118,7 +120,7 @@ class _BalancePageState extends State<BalancePage> {
                         if (topCategories.isEmpty)
                           _buildEmptyState(
                             'No spending recorded',
-                            Icons.shopping_bag_outlined,
+                            Icons.shopping_bag_rounded,
                             theme,
                             isDark,
                           )
@@ -156,14 +158,7 @@ class _BalancePageState extends State<BalancePage> {
   Widget _buildHeader(BuildContext context, bool isDark, ThemeData theme) {
     return Row(
       children: [
-        IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : const Color(0xFF101828),
-            size: 20,
-          ),
-        ),
+        const PennyBackButton(),
         const Spacer(),
         Text(
           'Financial Overview',
@@ -462,7 +457,7 @@ class _BalancePageState extends State<BalancePage> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
         ),
@@ -495,8 +490,9 @@ class _BalancePageState extends State<BalancePage> {
               sideTitles: SideTitles(
                 showTitles: true,
                 getTitlesWidget: (value, meta) {
-                  if (value.toInt() >= sortedDates.length)
+                  if (value.toInt() >= sortedDates.length) {
                     return const SizedBox();
+                  }
                   final date = sortedDates[value.toInt()];
                   return Padding(
                     padding: const EdgeInsets.only(top: 8.0),
@@ -672,7 +668,7 @@ class _StatCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
         ),
@@ -735,7 +731,7 @@ class _HighlightCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131A21) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
         ),

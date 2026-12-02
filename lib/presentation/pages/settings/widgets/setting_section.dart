@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 
 class SettingSection extends StatelessWidget {
   const SettingSection({
@@ -20,7 +21,10 @@ class SettingSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xxl,
+            vertical: 10,
+          ),
           child: Text(
             title,
             style: TextStyle(
@@ -34,12 +38,12 @@ class SettingSection extends StatelessWidget {
           ),
         ),
         Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
+          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131A21) : Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            color: isDark ? AppColors.darkCard : Colors.white,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(
-              color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+              color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
             ),
           ),
           child: Column(
@@ -51,17 +55,17 @@ class SettingSection extends StatelessWidget {
                     Divider(
                       height: 1,
                       indent: 70,
-                      endIndent: 16,
+                      endIndent: AppSpacing.lg,
                       color: isDark
                           ? Colors.white.withValues(alpha: 0.05)
-                          : const Color(0xFFF1F5F9),
+                          : AppColors.lightSurface2,
                     ),
                 ],
               );
             }),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.xl),
       ],
     );
   }

@@ -22,6 +22,7 @@ import '../vault/vaults_overview_page.dart';
 import '../sms/sms_history_page.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_state.dart';
+import '../analytics/analytics_page.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -43,7 +44,7 @@ class DashboardPage extends StatelessWidget {
         return Stack(
           children: [
             SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 120),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -519,10 +520,23 @@ class DashboardPage extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         _QuickAction(
+                          icon: Icons.bar_chart_rounded,
+                          label: 'Analytics',
+                          color: Colors.indigo,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AnalyticsPage(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        _QuickAction(
                           icon: Icons.grid_view_rounded,
                           label: 'See All',
 
-                          color: const Color(0xFF00FF88),
+                          color: AppColors.neon,
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(

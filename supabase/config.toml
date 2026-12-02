@@ -1,0 +1,33 @@
+project_id = "swzmhxpebiwtojdximdk"
+
+# Every function below verifies its own Firebase ID token (see
+# functions/_shared/google-auth.ts) instead of a Supabase-issued one, so
+# Supabase's platform-level JWT check must be disabled for each. This
+# intentionally doesn't touch extract-transaction/log-voice-transaction
+# (pre-existing, unrelated to this migration) — they keep their defaults.
+[functions.generate-gemini-content]
+verify_jwt = false
+
+[functions.revoke-sessions]
+verify_jwt = false
+
+[functions.revoke-sessions-password-reset]
+verify_jwt = false
+
+[functions.award-onyx-points]
+verify_jwt = false
+
+[functions.prune-unverified-accounts]
+verify_jwt = false
+
+[functions.create-subscription-checkout]
+verify_jwt = false
+
+[functions.check-usage-limit]
+verify_jwt = false
+
+# safepay-webhook isn't called by this app's users at all — Safepay's own
+# servers call it directly, authenticated via their own HMAC signature
+# (verified inside the function), not any Firebase or Supabase token.
+[functions.safepay-webhook]
+verify_jwt = false

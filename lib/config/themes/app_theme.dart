@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+import 'app_dimens.dart';
 
 class AppTheme {
   AppTheme._();
@@ -71,21 +72,37 @@ class AppTheme {
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.lightBg,
       elevation: 0,
-      iconTheme: const IconThemeData(color: AppColors.textOnLight),
+      iconTheme: const IconThemeData(
+        color: AppColors.textOnLight,
+        size: AppIconSize.md,
+      ),
       titleTextStyle: GoogleFonts.poppins(
         color: AppColors.textOnLight,
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
     ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.neon,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: GoogleFonts.poppins(fontWeight: FontWeight.w700),
-      ),
+    iconTheme: const IconThemeData(
+      color: AppColors.textOnLight,
+      size: AppIconSize.md,
+    ),
+    inputDecorationTheme: _inputDecorationTheme(
+      fill: AppColors.lightSurface2,
+      border: AppColors.lightBorder,
+      hint: AppColors.textOnLightMuted,
+    ),
+    elevatedButtonTheme: _elevatedButtonTheme(
+      foreground: Colors.white,
+      disabledForeground: Colors.white.withValues(alpha: 0.6),
+    ),
+    outlinedButtonTheme: _outlinedButtonTheme(
+      foreground: AppColors.textOnLight,
+      border: AppColors.lightBorder,
+    ),
+    textButtonTheme: _textButtonTheme(),
+    cardTheme: _cardTheme(
+      background: AppColors.lightCard,
+      border: AppColors.lightBorder,
     ),
   );
 
@@ -109,51 +126,157 @@ class AppTheme {
     appBarTheme: AppBarTheme(
       backgroundColor: AppColors.darkBg,
       elevation: 0,
-      iconTheme: const IconThemeData(color: AppColors.textOnDark),
+      iconTheme: const IconThemeData(
+        color: AppColors.textOnDark,
+        size: AppIconSize.md,
+      ),
       titleTextStyle: GoogleFonts.poppins(
         color: AppColors.textOnDark,
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
     ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.neon,
-        foregroundColor: Colors.white,
-        elevation: 8,
-        shadowColor: AppColors.neon.withValues(alpha: 0.4),
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w700),
-      ),
+    iconTheme: const IconThemeData(
+      color: AppColors.textOnDark,
+      size: AppIconSize.md,
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: AppColors.darkSurface,
-      hintStyle: GoogleFonts.inter(color: AppColors.textOnDarkMuted),
-      prefixIconColor: AppColors.textOnDarkMuted,
-      suffixIconColor: AppColors.textOnDarkMuted,
-      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.darkBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.darkBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.neon, width: 2),
-      ),
+    inputDecorationTheme: _inputDecorationTheme(
+      fill: AppColors.darkSurface,
+      border: AppColors.darkBorder,
+      hint: AppColors.textOnDarkMuted,
     ),
-    cardTheme: CardThemeData(
-      color: AppColors.darkCard,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: AppColors.darkBorder, width: 1),
-      ),
+    elevatedButtonTheme: _elevatedButtonTheme(
+      foreground: Colors.white,
+      disabledForeground: Colors.white.withValues(alpha: 0.5),
+    ),
+    outlinedButtonTheme: _outlinedButtonTheme(
+      foreground: AppColors.textOnDark,
+      border: AppColors.darkBorder,
+    ),
+    textButtonTheme: _textButtonTheme(),
+    cardTheme: _cardTheme(
+      background: AppColors.darkCard,
+      border: AppColors.darkBorder,
     ),
   );
+
+  static ElevatedButtonThemeData _elevatedButtonTheme({
+    required Color foreground,
+    required Color disabledForeground,
+  }) {
+    return ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.neon,
+        foregroundColor: foreground,
+        disabledBackgroundColor: AppColors.neon.withValues(alpha: 0.35),
+        disabledForegroundColor: disabledForeground,
+        overlayColor: Colors.black.withValues(alpha: 0.08),
+        elevation: 3,
+        shadowColor: AppColors.neon.withValues(alpha: 0.35),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xxl,
+          vertical: AppSpacing.lg,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        textStyle: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700),
+      ).copyWith(
+        animationDuration: const Duration(milliseconds: 120),
+      ),
+    );
+  }
+
+  static OutlinedButtonThemeData _outlinedButtonTheme({
+    required Color foreground,
+    required Color border,
+  }) {
+    return OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: foreground,
+        disabledForegroundColor: foreground.withValues(alpha: 0.4),
+        side: BorderSide(color: border, width: 1),
+        overlayColor: AppColors.neon.withValues(alpha: 0.08),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xxl,
+          vertical: AppSpacing.lg,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        textStyle: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  static TextButtonThemeData _textButtonTheme() {
+    return TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.neon,
+        disabledForegroundColor: AppColors.neon.withValues(alpha: 0.4),
+        overlayColor: AppColors.neon.withValues(alpha: 0.08),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.sm,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        textStyle: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+
+  static CardThemeData _cardTheme({
+    required Color background,
+    required Color border,
+  }) {
+    return CardThemeData(
+      color: background,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: border, width: 1),
+      ),
+    );
+  }
+
+  static InputDecorationTheme _inputDecorationTheme({
+    required Color fill,
+    required Color border,
+    required Color hint,
+  }) {
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: fill,
+      hintStyle: GoogleFonts.inter(color: hint),
+      prefixIconColor: hint,
+      suffixIconColor: hint,
+      contentPadding: const EdgeInsets.symmetric(
+        vertical: AppSpacing.xl,
+        horizontal: AppSpacing.lg,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderSide: BorderSide(color: border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderSide: BorderSide(color: border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderSide: const BorderSide(color: AppColors.neon, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderSide: const BorderSide(color: AppColors.danger, width: 1),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+      ),
+    );
+  }
 }

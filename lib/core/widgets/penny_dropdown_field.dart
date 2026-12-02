@@ -23,7 +23,7 @@ class PennyDropdownField extends StatelessWidget {
     return InputDecoration(
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
-      filled: t.filled ?? true,
+      filled: t.filled,
       fillColor: t.fillColor,
       contentPadding: t.contentPadding,
       border: t.border,

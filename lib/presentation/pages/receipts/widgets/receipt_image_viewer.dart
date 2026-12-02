@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../config/themes/app_dimens.dart';
+
 class ReceiptImageViewer extends StatelessWidget {
   final String imageUrl;
 
@@ -31,11 +33,11 @@ class ReceiptImageViewer extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.broken_image,
-                    size: 64,
+                    Icons.broken_image_rounded,
+                    size: AppIconSize.hero,
                     color: colorScheme.onSurface.withValues(alpha: 0.4),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     'Failed to load image',
                     style: textTheme.bodyMedium?.copyWith(

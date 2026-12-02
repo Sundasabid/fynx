@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/insight.dart';
 
 class InsightCard extends StatelessWidget {
@@ -21,7 +22,7 @@ class InsightCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E272E) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: insight.priority == InsightPriority.high
               ? _getImpactColor(insight.impact).withValues(alpha: 0.5)
@@ -145,7 +146,7 @@ class InsightCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         // --- SOFT GLOW EFFECT ---
         boxShadow: [
           BoxShadow(
@@ -160,10 +161,6 @@ class InsightCard extends StatelessWidget {
         onPressed: onAction,
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: color.withValues(alpha: 0.5), width: 1.5),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
           backgroundColor: color.withValues(alpha: 0.05),
         ),
         child: Text(

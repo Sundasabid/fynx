@@ -100,6 +100,92 @@ void main() {
     });
   });
 
+  group('Login enforces email verification before granting access', () {
+    test('unverified account is signed back out and rejected', () async {
+      final mockCredential = MockUserCredential();
+      final mockUser = MockUser();
+
+      when(() => mockUser.uid).thenReturn('uid-unverified');
+      when(() => mockUser.reload()).thenAnswer((_) async {});
+      when(() => mockUser.emailVerified).thenReturn(false);
+      when(() => mockCredential.user).thenReturn(mockUser);
+      when(
+        () => mockAuth.signInWithEmailAndPassword(
+          email: any(named: 'email'),
+          password: any(named: 'password'),
+        ),
+      ).thenAnswer((_) async => mockCredential);
+      when(() => mockAuth.currentUser).thenReturn(mockUser);
+      when(() => mockAuth.signOut()).thenAnswer((_) async {});
+
+      await fakeFirestore.collection('users').doc('uid-unverified').set({
+        'requiresEmailVerification': true,
+      });
+
+      await expectLater(
+        () => repo.signIn(email: 'unverified@example.com', password: 'whatever'),
+        throwsA(predicate((e) => e.toString().contains('unverified_email'))),
+      );
+
+      // Must not leave an authenticated session behind for an unverified user.
+      verify(() => mockAuth.signOut()).called(1);
+    });
+
+    test('verified account signs in without throwing', () async {
+      final mockCredential = MockUserCredential();
+      final mockUser = MockUser();
+
+      when(() => mockUser.uid).thenReturn('uid-verified');
+      when(() => mockUser.reload()).thenAnswer((_) async {});
+      when(() => mockUser.emailVerified).thenReturn(true);
+      when(() => mockCredential.user).thenReturn(mockUser);
+      when(
+        () => mockAuth.signInWithEmailAndPassword(
+          email: any(named: 'email'),
+          password: any(named: 'password'),
+        ),
+      ).thenAnswer((_) async => mockCredential);
+      when(() => mockAuth.currentUser).thenReturn(mockUser);
+
+      await fakeFirestore.collection('users').doc('uid-verified').set({
+        'requiresEmailVerification': true,
+      });
+
+      await repo.signIn(email: 'verified@example.com', password: 'whatever');
+      // No exception means success — nothing further to assert.
+    });
+  });
+
+  group('Signup surfaces duplicate-email as a normal error, not a password oracle', () {
+    test('email-already-in-use does not attempt a sign-in with the submitted password', () async {
+      when(
+        () => mockAuth.createUserWithEmailAndPassword(
+          email: any(named: 'email'),
+          password: any(named: 'password'),
+        ),
+      ).thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+
+      await expectLater(
+        () => repo.signUp(
+          email: 'existing@example.com',
+          password: 'GuessedPassword1',
+          fullName: 'Attacker',
+        ),
+        throwsA(isA<Exception>()),
+      );
+
+      // The old vulnerable code path retried with signInWithEmailAndPassword
+      // here to "resume" a signup — that would let this form probe passwords
+      // against an existing account. Confirm it's gone.
+      verifyNever(
+        () => mockAuth.signInWithEmailAndPassword(
+          email: any(named: 'email'),
+          password: any(named: 'password'),
+        ),
+      );
+    });
+  });
+
   group('Signup never persists secrets to the Firestore user profile', () {
     test('user document written by signUp contains no password/token fields', () async {
       final mockCredential = MockUserCredential();

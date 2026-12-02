@@ -1,9 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/currency_helper.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../../domain/entities/subscription.dart';
@@ -256,7 +256,7 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.neon.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                       border: Border.all(color: AppColors.neon),
                     ),
                     child: const Text(

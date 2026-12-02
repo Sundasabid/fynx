@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../config/constants/app_constants.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../services/supabase_functions_client.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   final firebase_auth.FirebaseAuth _auth;
@@ -53,6 +54,7 @@ class AuthRepositoryImpl implements AuthRepository {
         final doc = await _firestore.collection('users').doc(firebaseUser.uid).get();
         if (doc.exists) {
           final data = doc.data()!;
+          final expiresAtTimestamp = data['subscriptionExpiresAt'];
           return UserEntity(
             id: firebaseUser.uid,
             email: firebaseUser.email ?? '',
@@ -60,6 +62,10 @@ class AuthRepositoryImpl implements AuthRepository {
             monthlyIncome: (data['monthlyIncome'] as num?)?.toDouble() ?? 0.0,
             currency: data['currency'] ?? 'USD',
             onyxPoints: data['onyxPoints'] ?? 0,
+            subscriptionTier: data['subscriptionTier'] ?? 'free',
+            subscriptionExpiresAt: expiresAtTimestamp is Timestamp
+                ? expiresAtTimestamp.toDate()
+                : null,
           );
         }
       } catch (e) {
@@ -112,6 +118,7 @@ class AuthRepositoryImpl implements AuthRepository {
           'monthlyIncome': 0.0,
           'currency': 'USD',
           'onyxPoints': 0,
+          'subscriptionTier': 'free',
           'requiresEmailVerification': true, // Strict verification for new users
         }, SetOptions(merge: true)).timeout(AppConstants.networkTimeout);
       } on TimeoutException {
@@ -224,12 +231,37 @@ class AuthRepositoryImpl implements AuthRepository {
       // must show the same "check your inbox" outcome whether or not the
       // email is registered, otherwise this becomes an enumeration oracle.
       if (e.code == 'user-not-found' || e.code == 'invalid-email') {
+        _revokeSessionsForPasswordResetBestEffort(email);
         return;
       }
       throw Exception("Failed to send reset email.");
     } catch (e) {
       throw Exception("Failed to send reset email.");
     }
+
+    // Firebase's own reset page (outside this app) doesn't revoke the
+    // user's existing sessions when the reset completes, so a stolen
+    // session would otherwise survive a password reset indefinitely.
+    // Revoking now, at request time, closes that — see
+    // functions/index.js:revokeSessionsForPasswordReset for the trade-off.
+    _revokeSessionsForPasswordResetBestEffort(email);
+  }
+
+  void _revokeSessionsForPasswordResetBestEffort(String email) {
+    // Fire-and-forget: this is a defense-in-depth side effect, not the
+    // primary reset flow — a network hiccup here must never surface as a
+    // "reset failed" error to the user.
+    unawaited(() async {
+      try {
+        await SupabaseFunctionsClient.invoke(
+          'revoke-sessions-password-reset',
+          requireAuth: false,
+          body: {'email': email.trim()},
+        );
+      } catch (_) {
+        // Best-effort only — swallow.
+      }
+    }());
   }
 
   @override
@@ -272,13 +304,22 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> updateOnyxPoints(int amount) async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception("User not authenticated.");
+  Future<void> awardOnyxPoints({
+    required String reason,
+    required String challengeId,
+  }) async {
+    if (_auth.currentUser == null) throw Exception("User not authenticated.");
 
-    await _firestore.collection('users').doc(user.uid).update({
-      'onyxPoints': FieldValue.increment(amount),
-    });
+    await SupabaseFunctionsClient.invoke(
+      'award-onyx-points',
+      body: {'reason': reason, 'challengeId': challengeId},
+    );
+  }
+
+  @override
+  Future<void> revokeAllSessions() async {
+    if (_auth.currentUser == null) throw Exception("User not authenticated.");
+    await SupabaseFunctionsClient.invoke('revoke-sessions');
   }
 
   @override

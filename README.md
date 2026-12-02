@@ -1,6 +1,6 @@
-# Penny — Personal Finance Manager
+# FYNX — Personal Finance Manager
 
-A smart, AI-powered personal finance app built for Pakistan. Penny helps you track spending, scan receipts, auto-read bank SMS alerts, set budgets, and plan savings — all in one place.
+A smart, AI-powered personal finance app built for Pakistan. FYNX helps you track spending, scan receipts, auto-read bank SMS alerts, set budgets, and plan savings — all in one place.
 
 ---
 
@@ -18,7 +18,11 @@ A smart, AI-powered personal finance app built for Pakistan. Penny helps you tra
 - **AI Chat with Function Calling** — Manage finances via natural language commands
 
 ---
+## Project Timeline
 
+See [TIMELINE.md](TIMELINE.md) for the full feature release timeline, including the Pre-May 2026 foundation and the May 19, 2026 hackathon expansion.
+
+---
 ## Tech Stack
 
 | Layer | Technology |
@@ -34,7 +38,7 @@ A smart, AI-powered personal finance app built for Pakistan. Penny helps you tra
 
 ## Architecture
 
-Penny follows **Clean Architecture** with three layers:
+FYNX follows **Clean Architecture** with three layers:
 
 - **Presentation** — Pages, BLoCs, Custom Widgets
 - **Domain** — Use Cases, Entities, Repository Interfaces
