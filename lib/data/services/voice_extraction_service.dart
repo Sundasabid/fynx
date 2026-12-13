@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
@@ -30,9 +31,20 @@ class VoiceExtractionService {
     }
 
     try {
+      // extract-transaction verifies a Firebase ID token itself (the public
+      // anon key alone is rejected), same as the other Edge Functions.
+      final idToken =
+          await firebase_auth.FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null) {
+        throw VoiceExtractionException(
+          'Please sign in again to use voice entry.',
+        );
+      }
+
       final base64Audio = base64Encode(audioBytes);
       final response = await Supabase.instance.client.functions.invoke(
         'extract-transaction',
+        headers: {'Authorization': 'Bearer $idToken'},
         body: {'audio': base64Audio, 'mimeType': mimeType},
       );
 

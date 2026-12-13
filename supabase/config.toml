@@ -2,10 +2,16 @@ project_id = "swzmhxpebiwtojdximdk"
 
 # Every function below verifies its own Firebase ID token (see
 # functions/_shared/google-auth.ts) instead of a Supabase-issued one, so
-# Supabase's platform-level JWT check must be disabled for each. This
-# intentionally doesn't touch extract-transaction/log-voice-transaction
-# (pre-existing, unrelated to this migration) — they keep their defaults.
+# Supabase's platform-level JWT check must be disabled for each.
+# log-voice-transaction still keeps the default (it does not yet verify a
+# Firebase token itself; see that function's header comment).
 [functions.generate-gemini-content]
+verify_jwt = false
+
+# Verifies a Firebase ID token itself (plus verified email and a
+# server-side per-user rate limit) — see extract-transaction/handler.ts.
+# The default Supabase check accepted the public anon key shipped in the app.
+[functions.extract-transaction]
 verify_jwt = false
 
 [functions.revoke-sessions]
