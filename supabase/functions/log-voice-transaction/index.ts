@@ -6,17 +6,15 @@
 // mirrors the same voice transaction into Supabase's own `transactions`
 // table, for whatever secondary use you have in mind for that data.
 //
-// IMPORTANT LIMITATION: Penny authenticates with Firebase Auth, not
-// Supabase Auth, so there is no Supabase session/JWT to verify who's
-// calling. This function trusts the `firebase_uid` sent in the request
-// body without cryptographically verifying it. That's an acceptable
-// trade-off for a best-effort secondary mirror of non-canonical data, but
-// it means this table must NOT be treated as an authoritative or
-// access-controlled record — anyone holding the app's public anon key can
-// technically invoke this function directly (bypassing the app) with an
-// arbitrary firebase_uid. If you need this table to be tamper-proof,
-// verify the Firebase ID token's signature here first (e.g. against
-// Google's public JWKs) before trusting the uid.
+// Audit H1: this function used to take `firebase_uid` from the request
+// body and trust it. It was also the one function left on Supabase's
+// default JWT check, which the app's public anon key satisfies — and that
+// key ships inside the APK. So anyone who unzipped the app could insert
+// rows attributed to any user, or overwrite the mirror with fabricated
+// data. It now verifies a Firebase ID token itself, exactly like every
+// sibling function (see _shared/google-auth.ts), and takes the uid from
+// the verified token's `sub` claim. A `firebase_uid` in the body is
+// ignored.
 //
 // The `transactions` table has RLS enabled with NO client-facing policies
 // (see supabase/migrations) — this function writes using the service-role
@@ -24,18 +22,40 @@
 // using the anon key are rejected.
 //
 // Deploy:
-//   npx supabase functions deploy log-voice-transaction
-// (SUPABASE_SERVICE_ROLE_KEY and SUPABASE_URL are already available to
-// every Edge Function automatically — no extra secret needed for those.)
+//   npx supabase functions deploy log-voice-transaction --no-verify-jwt
+// (--no-verify-jwt because this verifies a *Firebase* ID token itself, not
+// a Supabase one — also set via `verify_jwt = false` in config.toml.)
+// SUPABASE_SERVICE_ROLE_KEY and SUPABASE_URL are available to every Edge
+// Function automatically; FIREBASE_PROJECT_ID is already set for the other
+// functions (Supabase secrets are project-wide).
 
-import { serve } from "https://deno.land/std/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { handleCorsPreflight, jsonResponse } from "../_shared/cors.ts";
+import { AuthError, requireFirebaseUser } from "../_shared/google-auth.ts";
 
-serve(async (req) => {
+/// Guards against a mirror row that could never have come from the app:
+/// the recorder caps a note at 120 s and the client clamps the amount
+/// before saving to Firestore.
+const MAX_AMOUNT = 10_000_000;
+
+Deno.serve(async (req) => {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed." }, 405);
+  }
+
   try {
-    const body = await req.json();
+    // The uid comes from here and nowhere else.
+    const user = await requireFirebaseUser(req);
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return jsonResponse({ error: "Invalid request body." }, 400);
+    }
+
     const {
-      firebase_uid,
       amount,
       merchant_or_payee,
       category,
@@ -47,11 +67,14 @@ serve(async (req) => {
       extraction_confidence,
     } = body;
 
-    if (!firebase_uid || typeof amount !== "number" || amount <= 0) {
-      return new Response(
-        JSON.stringify({ error: "firebase_uid and a positive amount are required." }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+      return jsonResponse({ error: "A positive amount is required." }, 400);
+    }
+    if (amount > MAX_AMOUNT) {
+      return jsonResponse({ error: "Amount is out of range." }, 400);
+    }
+    if (transaction_type !== undefined && transaction_type !== "credit" && transaction_type !== "debit") {
+      return jsonResponse({ error: "transaction_type must be 'credit' or 'debit'." }, 400);
     }
 
     const supabaseAdmin = createClient(
@@ -60,7 +83,7 @@ serve(async (req) => {
     );
 
     const { error } = await supabaseAdmin.from("transactions").insert({
-      firebase_uid,
+      firebase_uid: user.uid,
       amount,
       merchant_or_payee: merchant_or_payee ?? null,
       category: category ?? null,
@@ -74,20 +97,17 @@ serve(async (req) => {
     });
 
     if (error) {
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
+      // Table/column details stay in the logs, not in the response.
+      console.error("log-voice-transaction: insert failed", error.message);
+      return jsonResponse({ error: "Could not record the transaction." }, 500);
     }
 
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: e.message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ ok: true });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return jsonResponse({ error: err.message }, err.status);
+    }
+    console.error("log-voice-transaction error", err);
+    return jsonResponse({ error: "Internal error." }, 500);
   }
 });

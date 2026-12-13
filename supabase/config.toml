@@ -3,8 +3,6 @@ project_id = "swzmhxpebiwtojdximdk"
 # Every function below verifies its own Firebase ID token (see
 # functions/_shared/google-auth.ts) instead of a Supabase-issued one, so
 # Supabase's platform-level JWT check must be disabled for each.
-# log-voice-transaction still keeps the default (it does not yet verify a
-# Firebase token itself; see that function's header comment).
 [functions.generate-gemini-content]
 verify_jwt = false
 
@@ -30,6 +28,13 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.check-usage-limit]
+verify_jwt = false
+
+# Verifies a Firebase ID token itself and takes the uid from the verified
+# token rather than the request body (audit H1). Previously the only
+# function left on Supabase's default check, which the app's public anon key
+# satisfied — so any holder of that key could forge mirror rows.
+[functions.log-voice-transaction]
 verify_jwt = false
 
 # safepay-webhook isn't called by this app's users at all — Safepay's own
