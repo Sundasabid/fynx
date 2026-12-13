@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../config/themes/app_colors.dart';
 import '../../core/widgets/history_filter_bar.dart';
-import '../../core/widgets/paywall/premium_gate.dart';
 import '../../core/widgets/penny_icon_button.dart';
 import '../../core/widgets/search_bar_widget.dart';
 import '../../core/widgets/transaction_item.dart';
@@ -107,10 +106,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const PremiumGate(
-                              featureName: 'Export',
-                              child: ExportPage(initialDataset: ExportDataset.history),
-                            ),
+                            builder: (_) => const ExportPage(initialDataset: ExportDataset.history),
                           ),
                         );
                       },

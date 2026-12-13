@@ -2,7 +2,7 @@ name: penny
 description: "FYNX – Personal Finance Manager"
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.10.3
@@ -47,7 +47,6 @@ dependencies:
   csv: ^8.0.0
   pdf: ^3.13.1
   share_plus: ^13.3.0
-  safepay_checkout: ^1.0.6
   another_telephony: ^0.4.1
   android_intent_plus: ^6.1.0
   sentry_flutter: ^10.8.0

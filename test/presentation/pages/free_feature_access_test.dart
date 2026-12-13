@@ -1,0 +1,113 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:penny/domain/entities/vault.dart';
+import 'package:penny/presentation/bloc/transaction_bloc.dart';
+import 'package:penny/presentation/bloc/transaction_event.dart';
+import 'package:penny/presentation/bloc/transaction_state.dart';
+import 'package:penny/presentation/bloc/vault/vault_bloc.dart';
+import 'package:penny/presentation/bloc/vault/vault_event.dart';
+import 'package:penny/presentation/bloc/vault/vault_state.dart';
+import 'package:penny/presentation/pages/export/export_page.dart';
+import 'package:penny/presentation/pages/transaction_history_page.dart';
+import 'package:penny/presentation/pages/vault/create_vault_page.dart';
+
+class _TransactionBloc extends MockBloc<TransactionEvent, TransactionState>
+    implements TransactionBloc {}
+
+class _VaultBloc extends MockBloc<VaultEvent, VaultState>
+    implements VaultBloc {}
+
+VaultEntity _vault(String id) => VaultEntity(
+  id: id,
+  name: id,
+  targetAmount: 1000,
+  savedAmount: 0,
+  colorHex: '#00E5FF',
+  iconName: 'savings',
+  createdAt: DateTime(2026),
+);
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(AddVaultRequested(_vault('fallback')));
+  });
+
+  testWidgets('history opens export without a subscription or auth bloc', (
+    tester,
+  ) async {
+    final bloc = _TransactionBloc();
+    whenListen(
+      bloc,
+      const Stream<TransactionState>.empty(),
+      initialState: TransactionState.initial(),
+    );
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(
+      BlocProvider<TransactionBloc>.value(
+        value: bloc,
+        child: const MaterialApp(home: TransactionHistoryPage()),
+      ),
+    );
+    await tester.tap(find.text('Export'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ExportPage), findsOneWidget);
+    expect(find.text('WHAT TO EXPORT'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a third vault can be saved without a subscription', (
+    tester,
+  ) async {
+    final bloc = _VaultBloc();
+    whenListen(
+      bloc,
+      const Stream<VaultState>.empty(),
+      initialState: VaultState.initial().copyWith(
+        vaults: [_vault('first'), _vault('second')],
+      ),
+    );
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(
+      BlocProvider<VaultBloc>.value(
+        value: bloc,
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CreateVaultPage()),
+                ),
+                child: const Text('New vault'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('New vault'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'e.g., Japan Trip, New Car'),
+      'Third goal',
+    );
+    await tester.enterText(find.widgetWithText(TextField, '0.00'), '2500');
+    await tester.ensureVisible(find.text('CONSTRUCT VAULT'));
+    await tester.tap(find.text('CONSTRUCT VAULT'));
+    await tester.pumpAndSettle();
+
+    final event =
+        verify(() => bloc.add(captureAny())).captured.single
+            as AddVaultRequested;
+    expect(event.vault.name, 'Third goal');
+    expect(event.vault.targetAmount, 2500);
+    expect(find.text('New vault'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

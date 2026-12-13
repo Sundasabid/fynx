@@ -6,7 +6,6 @@ import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/pages/profile/widgets/profile_menu_tile.dart';
 import 'package:penny/presentation/pages/settings/settings_page.dart';
 import 'package:penny/presentation/pages/settings/terms_privacy_page.dart';
-import 'package:penny/presentation/pages/subscription_upgrade/upgrade_to_pro_page.dart';
 import 'package:penny/main.dart';
 import 'package:penny/presentation/pages/auth/login_page.dart';
 import '../../../config/themes/app_colors.dart';
@@ -99,18 +98,6 @@ class ProfilePage extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => const SettingsPage()),
-                      );
-                    },
-                  ),
-
-                  ProfileMenuTile(
-                    icon: Icons.card_membership_rounded,
-                    title: 'Subscription',
-                    subtitle: 'Manage your premium plan',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const UpgradeToProPage()),
                       );
                     },
                   ),

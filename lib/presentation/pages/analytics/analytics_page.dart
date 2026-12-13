@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/analytics_aggregator.dart';
-import '../../../core/widgets/paywall/premium_gate.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../export/export_page.dart';
@@ -77,10 +76,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const PremiumGate(
-                    featureName: 'Export',
-                    child: ExportPage(initialDataset: ExportDataset.analytics),
-                  ),
+                  builder: (_) => const ExportPage(initialDataset: ExportDataset.analytics),
                 ),
               );
             },

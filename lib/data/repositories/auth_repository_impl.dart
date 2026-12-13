@@ -54,7 +54,6 @@ class AuthRepositoryImpl implements AuthRepository {
         final doc = await _firestore.collection('users').doc(firebaseUser.uid).get();
         if (doc.exists) {
           final data = doc.data()!;
-          final expiresAtTimestamp = data['subscriptionExpiresAt'];
           return UserEntity(
             id: firebaseUser.uid,
             email: firebaseUser.email ?? '',
@@ -62,10 +61,6 @@ class AuthRepositoryImpl implements AuthRepository {
             monthlyIncome: (data['monthlyIncome'] as num?)?.toDouble() ?? 0.0,
             currency: data['currency'] ?? 'USD',
             onyxPoints: data['onyxPoints'] ?? 0,
-            subscriptionTier: data['subscriptionTier'] ?? 'free',
-            subscriptionExpiresAt: expiresAtTimestamp is Timestamp
-                ? expiresAtTimestamp.toDate()
-                : null,
           );
         }
       } catch (e) {
@@ -118,7 +113,6 @@ class AuthRepositoryImpl implements AuthRepository {
           'monthlyIncome': 0.0,
           'currency': 'USD',
           'onyxPoints': 0,
-          'subscriptionTier': 'free',
           'requiresEmailVerification': true, // Strict verification for new users
         }, SetOptions(merge: true)).timeout(AppConstants.networkTimeout);
       } on TimeoutException {

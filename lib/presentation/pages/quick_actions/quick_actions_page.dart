@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
-import '../../../core/widgets/paywall/premium_gate.dart';
 import '../budget/budget_planner_page.dart';
 import '../transaction_history_page.dart';
 import '../chat/chat_page.dart';
@@ -69,7 +68,7 @@ class QuickActionsPage extends StatelessWidget {
 
         'color': const Color(0xFFFF9800),
         'desc': 'Upcoming Bills',
-        'page': const PremiumGate(featureName: 'Subscription Radar', child: SubscriptionRadarPage()),
+        'page': const SubscriptionRadarPage(),
       },
       {
         'icon': Icons.shield_rounded,
