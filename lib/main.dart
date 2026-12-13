@@ -7,8 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'data/repositories/auth_repository_impl.dart';
 import 'data/repositories/receipt_repository_impl.dart';
-import 'domain/entities/transaction.dart';
-import 'domain/repositories/transaction_repository.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/repositories/receipt_repository.dart';
 import 'domain/usecases/transaction/add_transaction.dart';
@@ -83,6 +81,7 @@ import 'data/repositories/firestore_subscription_repository.dart';
 import 'domain/repositories/subscription_repository.dart';
 import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
+import 'core/error/error_reporting.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -103,7 +102,16 @@ import 'presentation/pages/sms/add_sms_transaction_page.dart';
 // Global Navigator Key for 'Clean Escape' Logout
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-void main() async {
+/// Entry point. All real startup work lives in [_startFynx], which runs
+/// inside the guarded zone [ErrorReporting.bootstrap] sets up — see
+/// lib/core/error/error_reporting.dart (audit C3). Keeping this function a
+/// one-liner is deliberate: anything above the guard is unprotected.
+void main() => ErrorReporting.bootstrap(_startFynx);
+
+Future<void> _startFynx() async {
+  // The binding is already initialised by bootstrap(), inside this same
+  // zone. This call is idempotent and kept only so _startFynx is safe to
+  // call directly from a test.
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
 
@@ -291,31 +299,6 @@ class InitializationErrorApp extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// ------------------------------------------------------------
-/// TEST-ONLY In-Memory Transaction Repository
-/// (manual + receipt transactions will both be stored here)
-/// ------------------------------------------------------------
-class InMemoryTransactionRepository implements TransactionRepository {
-  final List<TransactionEntity> _store = [];
-
-  @override
-  Future<void> addTransaction(TransactionEntity tx) async {
-    _store.add(tx);
-  }
-
-  @override
-  Future<List<TransactionEntity>> getTransactions() async {
-    final list = List<TransactionEntity>.from(_store);
-    list.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-    return list;
-  }
-
-  @override
-  Future<void> deleteTransaction(String id) async {
-    _store.removeWhere((tx) => tx.id == id);
   }
 }
 

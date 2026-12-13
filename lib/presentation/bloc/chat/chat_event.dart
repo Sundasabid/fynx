@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../domain/entities/ai_action.dart';
 import '../../../domain/entities/transaction.dart';
 
 abstract class ChatEvent extends Equatable {
@@ -12,13 +13,27 @@ class SendMessageRequested extends ChatEvent {
   final String message;
   final List<TransactionEntity> transactions;
 
+  /// The user's own category names. Any category the assistant proposes is
+  /// matched against this list and rejected if it is not in it (audit C2).
+  final List<String> allowedCategories;
+
+  /// Shows the user what the assistant wants to change and waits for an
+  /// answer. Supplied by the page, because only the page can show a dialog.
+  /// Omitted (as in tests), every data-changing tool call is refused.
+  final AiActionConfirmer? confirmAction;
+
   const SendMessageRequested({
     required this.message,
     required this.transactions,
+    this.allowedCategories = const [],
+    this.confirmAction,
   });
 
+  // confirmAction is intentionally outside props: it is a closure created
+  // fresh on every build, so including it would make two otherwise identical
+  // events compare unequal.
   @override
-  List<Object?> get props => [message, transactions];
+  List<Object?> get props => [message, transactions, allowedCategories];
 }
 
 class LoadSessionsRequested extends ChatEvent {}

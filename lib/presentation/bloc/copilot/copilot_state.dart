@@ -24,6 +24,12 @@ class CopilotLoaded extends CopilotState {
   final List<double> actualDailySpend; // Day-by-day spend this month
   final double projectedMonthEnd;
 
+  /// Set when accepting or completing a challenge was refused by the server,
+  /// so the page can tell the user instead of showing a transition that did
+  /// not happen. The bloc clears it on the next emit, so a listener that
+  /// watches this field fires once per failure.
+  final String? challengeActionError;
+
   const CopilotLoaded({
     required this.healthScore,
     this.purchases = const [],
@@ -34,6 +40,7 @@ class CopilotLoaded extends CopilotState {
     this.totalFixedCosts = 0,
     this.actualDailySpend = const [],
     this.projectedMonthEnd = 0,
+    this.challengeActionError,
   });
 
   CopilotLoaded copyWith({
@@ -47,6 +54,7 @@ class CopilotLoaded extends CopilotState {
     double? totalFixedCosts,
     List<double>? actualDailySpend,
     double? projectedMonthEnd,
+    String? challengeActionError,
   }) {
     return CopilotLoaded(
       healthScore: healthScore ?? this.healthScore,
@@ -58,6 +66,9 @@ class CopilotLoaded extends CopilotState {
       totalFixedCosts: totalFixedCosts ?? this.totalFixedCosts,
       actualDailySpend: actualDailySpend ?? this.actualDailySpend,
       projectedMonthEnd: projectedMonthEnd ?? this.projectedMonthEnd,
+      // Deliberately NOT `?? this.challengeActionError`: an error belongs to
+      // the one action that raised it, and must not survive the next emit.
+      challengeActionError: challengeActionError,
     );
   }
 
@@ -65,6 +76,7 @@ class CopilotLoaded extends CopilotState {
   List<Object?> get props => [
     healthScore, purchases, challenges, activeChallenge, isChallengeLoading,
     subscriptions, totalFixedCosts, actualDailySpend, projectedMonthEnd,
+    challengeActionError,
   ];
 }
 

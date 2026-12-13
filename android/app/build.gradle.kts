@@ -7,27 +7,62 @@ plugins {
     id("com.google.gms.google-services")
 }
 
-// Release signing config, loaded from app/keystore.properties (gitignored —
-// never commit real credentials). Falls back to debug signing when the
-// properties file is missing/still a placeholder, or the keystore file it
-// points to doesn't exist yet, so a fresh checkout without a keystore set up
-// can still `flutter run --release` / `flutter build appbundle --release`
-// without failing — it just won't be Play-Store-uploadable until configured.
-val keystorePropertiesFile = project.file("keystore.properties")
+// Release signing config, loaded from android/key.properties (gitignored —
+// never commit real credentials; see RELEASE.md for the file format).
+//
+// There is deliberately NO fallback to the debug key. A debug-signed
+// release build looks like a successful build, installs fine, and is then
+// rejected by the Play Store — or worse, ships to testers under a key you
+// cannot rotate. Missing or incomplete credentials fail the build instead.
+//
+// The check runs from `gradle.taskGraph.whenReady` rather than at
+// configuration time so that `flutter run` and `flutter test` still work on
+// a fresh checkout with no keystore; only a task that actually produces a
+// release artifact is blocked.
+val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
-var hasReleaseKeystore = false
+val requiredKeystoreKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-    val storeFilePath = keystoreProperties.getProperty("storeFile")
-    hasReleaseKeystore = storeFilePath != null &&
-        storeFilePath != "CHANGE_ME" &&
-        project.file(storeFilePath).exists()
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
-if (!hasReleaseKeystore) {
-    logger.warn(
-        "⚠️  No release keystore configured (android/app/keystore.properties) — " +
-            "release builds will be signed with the DEBUG key and are NOT uploadable to Play Store."
-    )
+
+/** Null when the keystore is usable, otherwise the reason it is not. */
+val keystoreProblem: String? = run {
+    if (!keystorePropertiesFile.exists()) {
+        return@run "android/key.properties does not exist."
+    }
+    val missing = requiredKeystoreKeys.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+    if (missing.isNotEmpty()) {
+        return@run "android/key.properties is missing: ${missing.joinToString(", ")}."
+    }
+    val storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+    if (!storeFile.exists()) {
+        return@run "Keystore file not found at ${storeFile.absolutePath} " +
+            "(storeFile in android/key.properties)."
+    }
+    null
+}
+val hasReleaseKeystore = keystoreProblem == null
+
+gradle.taskGraph.whenReady {
+    val producesReleaseArtifact = allTasks.any { task ->
+        task.name.contains("Release") && task.project.path == ":app"
+    }
+    if (producesReleaseArtifact && !hasReleaseKeystore) {
+        throw GradleException(
+            """
+
+            Cannot build a release artifact: no usable upload key.
+
+              $keystoreProblem
+
+            Release builds are never signed with the debug key, so this is a
+            hard failure rather than a warning. See RELEASE.md for how to
+            create the keystore and write android/key.properties.
+            """.trimIndent()
+        )
+    }
 }
 
 android {
@@ -58,9 +93,13 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
-            create("release") {
-                storeFile = project.file(keystoreProperties.getProperty("storeFile"))
+        // Always declared so `buildTypes.release` can reference it at
+        // configuration time; only populated when the credentials are
+        // actually usable. An unpopulated config is never reached, because
+        // the taskGraph check above fails the build first.
+        create("release") {
+            if (hasReleaseKeystore) {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -70,14 +109,15 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                // No real keystore yet — see the warning above. Replace with
-                // signingConfigs.getByName("release") once keystore.properties
-                // has real values (this branch becomes unreachable at that point).
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
+
+            // R8: shrink, optimize and obfuscate the Java/Kotlin side. These
+            // were off before, which also made the proguardFiles below dead
+            // config (audit C4). Dart-side obfuscation is separate — pass
+            // --obfuscate --split-debug-info to `flutter build` (RELEASE.md).
+            isMinifyEnabled = true
+            isShrinkResources = true
+
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

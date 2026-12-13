@@ -1,13 +1,12 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 import 'package:uuid/uuid.dart';
 
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/voice_category_matcher.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../data/models/voice/extracted_transaction.dart';
+import '../../../data/services/supabase_functions_client.dart';
 import '../../../data/services/voice_extraction_service.dart';
 import '../../../domain/entities/category.dart';
 import '../../../domain/entities/transaction.dart';
@@ -111,13 +110,17 @@ class _ReviewExtractedTransactionScreenState
     // to write a real policy against). Failure here must never block the
     // save above — Firestore is the source of truth the app actually reads
     // from.
-    final firebaseUid = FirebaseAuth.instance.currentUser?.uid;
-    if (VoiceExtractionService.isConfigured && firebaseUid != null) {
+    //
+    // Goes through SupabaseFunctionsClient so the request carries this
+    // user's Firebase ID token. The function takes the uid from that
+    // verified token and ignores the body (audit H1) — it used to trust a
+    // `firebase_uid` field, which anyone holding the app's public anon key
+    // could set to someone else's uid.
+    if (VoiceExtractionService.isConfigured) {
       try {
-        await Supabase.instance.client.functions.invoke(
+        await SupabaseFunctionsClient.invoke(
           'log-voice-transaction',
           body: {
-            'firebase_uid': firebaseUid,
             'amount': amount,
             'merchant_or_payee': merchant,
             'category': _category,

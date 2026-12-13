@@ -18,6 +18,13 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   final AuthRepository authRepository;
   StreamSubscription? _txSub;
 
+  /// Guards the accept/complete round trip. Bloc processes events
+  /// concurrently by default, so a double-tap would otherwise fire two
+  /// award calls: the server rejects the second with a 409 (the reward is
+  /// still paid exactly once), but the user would see a failure toast for an
+  /// action that in fact succeeded.
+  bool _challengeActionInFlight = false;
+
   CopilotBloc({
     required this.transactionBloc,
     required this.chatRepository,
@@ -174,53 +181,71 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   Future<void> _onAcceptChallenge(AcceptChallenge event, Emitter<CopilotState> emit) async {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
-    if (s.activeChallenge == null) return;
-    
-    final updatedChallenge = s.activeChallenge!.copyWith(isAccepted: true);
-    await copilotRepository.saveChallenge(updatedChallenge);
-    
-    // Reward: +10 Onyx for accepting (amount is fixed server-side and
-    // validated against this challenge's own `isAccepted` state — see
-    // functions/index.js:awardOnyxPoints).
+    final challenge = s.activeChallenge;
+    if (challenge == null || challenge.isAccepted) return;
+    if (_challengeActionInFlight) return;
+    _challengeActionInFlight = true;
+
+    // The server owns this transition. award-onyx-points sets `isAccepted`
+    // and credits the fixed +10 in one Firestore transaction, and
+    // firestore.rules rejects any client write to that field (audit H9), so
+    // there is nothing to save from here. It also means a failed call left
+    // the challenge genuinely un-accepted — the UI must say so rather than
+    // show a state the server does not have.
     try {
       await authRepository.awardOnyxPoints(
         reason: 'challenge_accepted',
-        challengeId: updatedChallenge.id,
+        challengeId: challenge.id,
       );
-      debugPrint('Onyx: +10 awarded for acceptance');
     } catch (e) {
-      debugPrint('Onyx reward failed: $e');
+      _challengeActionInFlight = false;
+      debugPrint('Challenge accept failed: $e');
+      emit(s.copyWith(
+        challengeActionError: "Couldn't accept the challenge. Please try again.",
+      ));
+      emit(s);
+      return;
     }
 
+    _challengeActionInFlight = false;
+    final updatedChallenge = challenge.copyWith(isAccepted: true);
     final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
     emit(s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList));
   }
 
   Future<void> _onCompleteChallenge(CompleteChallenge event, Emitter<CopilotState> emit) async {
-
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
-    if (s.activeChallenge == null) return;
-    
-    final updatedChallenge = s.activeChallenge!.copyWith(
-      isCompleted: true,
-      completedAt: DateTime.now(),
-    );
-    await copilotRepository.saveChallenge(updatedChallenge);
-    
-    // Reward: +100 Onyx for completion (amount is fixed server-side and
-    // validated against this challenge's own `isCompleted` state — see
-    // functions/index.js:awardOnyxPoints).
+    final challenge = s.activeChallenge;
+    if (challenge == null || !challenge.isAccepted || challenge.isCompleted) return;
+    if (_challengeActionInFlight) return;
+    _challengeActionInFlight = true;
+
+    // Same as accept: the server sets `isCompleted` and `completedAt` and
+    // credits the fixed +100 in one transaction (audit H9). It also enforces
+    // accept-before-complete, so this is not the only guard.
     try {
       await authRepository.awardOnyxPoints(
         reason: 'challenge_completed',
-        challengeId: updatedChallenge.id,
+        challengeId: challenge.id,
       );
-      debugPrint('Onyx: +100 awarded for completion');
     } catch (e) {
-      debugPrint('Onyx reward failed: $e');
+      _challengeActionInFlight = false;
+      debugPrint('Challenge completion failed: $e');
+      emit(s.copyWith(
+        challengeActionError: "Couldn't mark the challenge complete. Please try again.",
+      ));
+      emit(s);
+      return;
     }
 
+    _challengeActionInFlight = false;
+    // `completedAt` is set server-side; this local value is only for the
+    // current frame and is replaced by the stored one on the next load.
+    final updatedChallenge = challenge.copyWith(
+      isCompleted: true,
+      completedAt: DateTime.now(),
+    );
     final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
     emit(s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList));
   }

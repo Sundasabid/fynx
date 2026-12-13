@@ -265,6 +265,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         history: updatedMessages,
         message: event.message,
         transactions: event.transactions,
+        allowedCategories: event.allowedCategories,
+        confirmAction: event.confirmAction,
       );
 
       // Save model response to Firestore
