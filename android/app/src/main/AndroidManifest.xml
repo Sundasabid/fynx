@@ -17,9 +17,6 @@
          autostart settings deep link in settings_page.dart. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
 
-    <!-- App Lock (biometric prompt on cold start / resume) -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-
     <!-- Local Notifications -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>

@@ -7,8 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'data/repositories/auth_repository_impl.dart';
 import 'data/repositories/receipt_repository_impl.dart';
-import 'domain/entities/transaction.dart';
-import 'domain/repositories/transaction_repository.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/repositories/receipt_repository.dart';
 import 'domain/usecases/transaction/add_transaction.dart';
@@ -301,31 +299,6 @@ class InitializationErrorApp extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// ------------------------------------------------------------
-/// TEST-ONLY In-Memory Transaction Repository
-/// (manual + receipt transactions will both be stored here)
-/// ------------------------------------------------------------
-class InMemoryTransactionRepository implements TransactionRepository {
-  final List<TransactionEntity> _store = [];
-
-  @override
-  Future<void> addTransaction(TransactionEntity tx) async {
-    _store.add(tx);
-  }
-
-  @override
-  Future<List<TransactionEntity>> getTransactions() async {
-    final list = List<TransactionEntity>.from(_store);
-    list.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-    return list;
-  }
-
-  @override
-  Future<void> deleteTransaction(String id) async {
-    _store.removeWhere((tx) => tx.id == id);
   }
 }
 
