@@ -83,6 +83,7 @@ import 'data/repositories/firestore_subscription_repository.dart';
 import 'domain/repositories/subscription_repository.dart';
 import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
+import 'core/error/error_reporting.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -103,7 +104,16 @@ import 'presentation/pages/sms/add_sms_transaction_page.dart';
 // Global Navigator Key for 'Clean Escape' Logout
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-void main() async {
+/// Entry point. All real startup work lives in [_startFynx], which runs
+/// inside the guarded zone [ErrorReporting.bootstrap] sets up — see
+/// lib/core/error/error_reporting.dart (audit C3). Keeping this function a
+/// one-liner is deliberate: anything above the guard is unprotected.
+void main() => ErrorReporting.bootstrap(_startFynx);
+
+Future<void> _startFynx() async {
+  // The binding is already initialised by bootstrap(), inside this same
+  // zone. This call is idempotent and kept only so _startFynx is safe to
+  // call directly from a test.
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
 

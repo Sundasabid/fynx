@@ -50,6 +50,7 @@ dependencies:
   safepay_checkout: ^1.0.6
   another_telephony: ^0.4.1
   android_intent_plus: ^6.1.0
+  sentry_flutter: ^10.8.0
 
 dev_dependencies:
   flutter_test:
