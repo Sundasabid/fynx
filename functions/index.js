@@ -269,23 +269,42 @@ exports.revokeSessionsForPasswordReset = onCall(async (request) => {
 // it (arbitrary amount, unlimited repeat calls). Firestore rules now block
 // direct client writes to `onyxPoints` entirely (see firestore.rules); this
 // function is the only path left. It (1) uses a fixed, non-client-supplied
-// amount per `reason`, (2) requires the referenced challenge doc to already
-// show the matching accepted/completed state, and (3) sets a reward flag on
-// that same challenge inside the same transaction so the same challenge
-// can't be claimed twice.
+// amount per `reason`, (2) performs the challenge's accept/complete
+// transition itself rather than trusting one the client wrote, and (3) sets
+// a reward flag on that same challenge inside the same transaction so the
+// same action can't be claimed twice.
 //
-// Note: `isAccepted`/`isCompleted` on the challenge doc are still ordinary
-// client-writable fields (see firestore.rules' open `/users/{uid}/**` rule),
-// so this closes the "arbitrary amount / unlimited repeat" hole the audit
-// flagged, but a client that sets `isCompleted: true` on its own challenge
-// without genuinely completing it can still claim that challenge's points
-// once. Fully closing that would mean generating/validating challenge
-// completion from real spending data server-side — a larger change to the
-// challenges feature itself, not just the points system.
+// Audit H9: (2) used to be the other way round — the client wrote
+// `isAccepted`/`isCompleted` and this function only checked them. The
+// reward flags capped each challenge document at one payout, but a client
+// could create a fresh challenge with both flags already set and claim 110
+// points, repeatedly. firestore.rules now rejects any client write to
+// `isAccepted`, `isCompleted`, `completedAt`, `rewardedAccept` and
+// `rewardedComplete`, and lets a challenge be created only in the
+// un-started state, so this function is the only writer of them.
+//
+// What is still not proven is that the user genuinely did the challenge:
+// completion is self-reported by tapping a button and there is no objective
+// signal to check it against. Enforced here is the state machine only —
+// accept before complete, one payout each, fixed amounts, no client-authored
+// state. Grounding completion in real spending data would be a change to the
+// challenges feature itself, not to the points system.
 // ---------------------------------------------------------------------------
 const ONYX_POINT_AWARDS = {
-  challenge_accepted: { amount: 10, requires: "isAccepted", flag: "rewardedAccept" },
-  challenge_completed: { amount: 100, requires: "isCompleted", flag: "rewardedComplete" },
+  challenge_accepted: {
+    amount: 10,
+    requires: null,
+    sets: "isAccepted",
+    flag: "rewardedAccept",
+  },
+  challenge_completed: {
+    // Must be accepted first, or a single call could collect the 100
+    // without ever collecting the 10.
+    amount: 100,
+    requires: "isAccepted",
+    sets: "isCompleted",
+    flag: "rewardedComplete",
+  },
 };
 
 exports.awardOnyxPoints = onCall(async (request) => {
@@ -316,11 +335,14 @@ exports.awardOnyxPoints = onCall(async (request) => {
     }
     const challenge = challengeSnap.data();
 
-    if (!challenge[award.requires]) {
+    if (award.requires && !challenge[award.requires]) {
       throw new HttpsError(
         "failed-precondition",
         `Challenge is not in the required state (${award.requires}).`
       );
+    }
+    if (challenge[award.sets]) {
+      throw new HttpsError("already-exists", "Challenge is already in that state.");
     }
     if (challenge[award.flag]) {
       throw new HttpsError(
@@ -329,7 +351,14 @@ exports.awardOnyxPoints = onCall(async (request) => {
       );
     }
 
-    tx.update(challengeRef, { [award.flag]: true });
+    // State transition, one-time claim marker and balance change commit
+    // together, or not at all.
+    const fields = { [award.sets]: true, [award.flag]: true };
+    if (award.sets === "isCompleted") {
+      fields.completedAt = admin.firestore.FieldValue.serverTimestamp();
+    }
+
+    tx.update(challengeRef, fields);
     tx.update(userRef, { onyxPoints: admin.firestore.FieldValue.increment(award.amount) });
     return award.amount;
   });

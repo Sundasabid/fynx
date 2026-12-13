@@ -46,8 +46,50 @@ service cloud.firestore {
     // with this unrestricted one, since Firestore allows a request if ANY
     // matching rule block allows it. This pattern scopes it to genuine
     // subcollections only (receipts, transactions, _rateLimits, etc.).
+    // `challenges` is excluded here and handled by its own block below. For
+    // the same any-block-may-allow reason, a stricter block for challenges
+    // would be useless on its own -- this unrestricted one would still
+    // permit the write -- so the exclusion has to live here.
     match /users/{userId}/{subcollection}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if request.auth != null
+        && request.auth.uid == userId
+        && subcollection != 'challenges';
+    }
+
+    // Weekly challenges carry the state that decides an Onyx reward, so the
+    // reward-bearing fields are locked against client writes exactly the way
+    // `onyxPoints` is on the user doc above.
+    //
+    // `isAccepted` and `isCompleted` are what the `award-onyx-points` Edge
+    // Function checks before paying out (+10 and +100). While the client
+    // could set them, the one-time `rewardedAccept`/`rewardedComplete` flags
+    // only capped each challenge at one payout -- nothing stopped a client
+    // from writing a fresh challenge doc with both flags already true and
+    // claiming 110 points, over and over. That is an unlimited mint.
+    //
+    // So: the client may create a challenge only in the un-started state,
+    // and may never change these fields afterwards. The accept and complete
+    // transitions are performed by award-onyx-points itself, inside the same
+    // Firestore transaction that sets the reward flag and increments the
+    // balance (it runs with a service account and bypasses these rules).
+    // Reads and deletes stay open -- deleting a challenge forfeits it, and
+    // the app deletes un-accepted ones when generating a new one.
+    match /users/{userId}/challenges/{challengeId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.isAccepted == false
+        && request.resource.data.isCompleted == false
+        && request.resource.data.completedAt == null
+        && !('rewardedAccept' in request.resource.data)
+        && !('rewardedComplete' in request.resource.data);
+
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['isAccepted', 'isCompleted', 'completedAt',
+                       'rewardedAccept', 'rewardedComplete']);
     }
 
     // Deny everything else by default.

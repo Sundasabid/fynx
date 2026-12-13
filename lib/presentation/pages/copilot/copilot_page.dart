@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_event.dart';
 import '../../bloc/copilot/copilot_state.dart';
@@ -34,7 +35,21 @@ class _CopilotPageState extends State<CopilotPage> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
-        child: BlocBuilder<CopilotBloc, CopilotState>(
+        // BlocConsumer, not BlocBuilder: accepting or completing a challenge
+        // is applied by the server now, not written locally (audit H9), so a
+        // refused call has to be reported rather than silently shown as
+        // done. The bloc clears the message on the emit that follows, so
+        // this fires once per failure.
+        child: BlocConsumer<CopilotBloc, CopilotState>(
+          listenWhen: (p, c) =>
+              c is CopilotLoaded &&
+              c.challengeActionError != null &&
+              (p is! CopilotLoaded ||
+                  p.challengeActionError != c.challengeActionError),
+          listener: (context, state) => AppToast.error(
+            context,
+            (state as CopilotLoaded).challengeActionError!,
+          ),
           builder: (context, state) {
             if (state is CopilotInitial || state is CopilotLoading) {
               return const Center(
