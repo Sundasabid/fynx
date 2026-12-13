@@ -5,11 +5,14 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import '../../../domain/entities/ai_action.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../bloc/chat/chat_bloc.dart';
 import '../../bloc/chat/chat_event.dart';
 import '../../bloc/chat/chat_state.dart';
+import '../../bloc/category/category_bloc.dart';
 import '../../bloc/transaction_bloc.dart';
+import 'widgets/ai_action_confirm_sheet.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -584,11 +587,34 @@ class _ChatPageState extends State<ChatPage> {
 
     final transactions = context.read<TransactionBloc>().state.transactions;
 
+    // The assistant's category argument is matched against this list and
+    // refused if it is not in it, so a category the user never created can
+    // never be written (audit C2).
+    final allowedCategories = context
+        .read<CategoryBloc>()
+        .state
+        .categories
+        .map((c) => c.name)
+        .toList(growable: false);
+
     context.read<ChatBloc>().add(
-      SendMessageRequested(message: text, transactions: transactions),
+      SendMessageRequested(
+        message: text,
+        transactions: transactions,
+        allowedCategories: allowedCategories,
+        confirmAction: _confirmAiAction,
+      ),
     );
 
     _controller.clear();
+  }
+
+  /// Puts an AI-requested change to the user before it runs. Returns false if
+  /// this page has gone away in the meantime — an unattended prompt must
+  /// never be treated as approval.
+  Future<bool> _confirmAiAction(AiAction action) async {
+    if (!mounted) return false;
+    return showAiActionConfirmSheet(context, action);
   }
 }
 

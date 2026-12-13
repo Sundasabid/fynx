@@ -1,3 +1,4 @@
+import '../../domain/entities/ai_action.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/chat_session.dart';
@@ -10,10 +11,18 @@ abstract class ChatRepository {
   Future<void> updateSessionTitle(String sessionId, String title);
   Future<void> updateSessionPinStatus(String sessionId, bool isPinned);
   Future<void> deleteSession(String sessionId);
+  /// Sends [message] and returns the assistant's reply.
+  ///
+  /// If the model asks to change the user's data, the call is validated
+  /// against [allowedCategories] and [transactions] and then put to
+  /// [confirmAction]; it runs only on explicit approval (audit C2). With no
+  /// [confirmAction] supplied, every such request is refused.
   Future<ChatMessage> getChatResponse({
     required List<ChatMessage> history,
     required String message,
     required List<TransactionEntity> transactions,
+    required List<String> allowedCategories,
+    AiActionConfirmer? confirmAction,
   });
 
   /// Generates a concise, supportive coaching note based on rule-based insights
