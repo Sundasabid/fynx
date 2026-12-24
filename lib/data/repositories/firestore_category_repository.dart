@@ -1,89 +1,99 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
+import '../../core/error/failures.dart';
+import '../../core/error/result.dart';
 import '../../domain/entities/category.dart';
 import '../../domain/repositories/category_repository.dart';
+import '../error/firebase_error_mapper.dart';
 import '../models/category_model.dart';
 
 class FirestoreCategoryRepository implements CategoryRepository {
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
-
   FirestoreCategoryRepository({
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance;
 
-  String get _userId => _auth.currentUser?.uid ?? '';
+  final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
 
-  CollectionReference get _categoriesCollection {
-    if (_userId.isEmpty) throw Exception('User not authenticated');
-    return _firestore.collection('users').doc(_userId).collection('categories');
+  /// Throws [UnauthorizedFailure], which `guard` returns as an `Err` and the
+  /// category stream surfaces as a stream error.
+  String _requireUid() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty) throw const UnauthorizedFailure();
+    return uid;
   }
 
+  CollectionReference<Map<String, dynamic>> get _categoriesCollection =>
+      _firestore.collection('users').doc(_requireUid()).collection('categories');
+
+  /// Emits the live category list, erroring rather than yielding `[]` when
+  /// nobody is signed in — `CategoryBloc` maps that error to a `Failure`.
   @override
   Stream<List<CategoryEntity>> getCategories() async* {
-    if (_userId.isEmpty) {
-      yield [];
-      return;
-    }
+    final collection = _categoriesCollection;
 
+    // Seed the defaults the first time this user opens the app. A failure
+    // here is not fatal: the stream below still reports whatever is there.
     try {
-      // Check if categories exist, if not seed defaults
-      final snapshot = await _categoriesCollection.limit(1).get();
-      if (snapshot.docs.isEmpty) {
-        await _seedDefaultCategories();
-      }
-    } catch (e) {
-      // Ignore error and proceed to stream
+      final existing = await collection.limit(1).get();
+      if (existing.docs.isEmpty) await _seedDefaultCategories();
+    } catch (_) {
+      // Fall through to the stream.
     }
 
-    yield* _categoriesCollection.snapshots().map((snapshot) {
-      return snapshot.docs
-          .map((doc) => CategoryModel.fromSnapshot(doc))
-          .toList();
-    });
-  }
-
-  Future<void> _seedDefaultCategories() async {
-    final batch = _firestore.batch();
-    for (final category in CategoryEntity.defaultCategories) {
-      final docRef = _categoriesCollection.doc(); // Generate new ID
-      // Or use defined IDs from entity if we want strict control
-      final data = CategoryModel.fromEntity(category).toDocument();
-      // remove id from data if it was part of it, but model toDocument doesn't include ID
-      batch.set(docRef, data);
-    }
-    await batch.commit();
-  }
-
-  @override
-  Future<void> addCategory(CategoryEntity category) async {
-    await _categoriesCollection.add(
-      CategoryModel.fromEntity(category).toDocument(),
+    yield* collection.snapshots().map(
+      (snapshot) =>
+          snapshot.docs.map(CategoryModel.fromSnapshot).toList(growable: false),
     );
   }
 
-  @override
-  Future<void> updateCategory(CategoryEntity category) async {
-    await _categoriesCollection
-        .doc(category.id)
-        .update(CategoryModel.fromEntity(category).toDocument());
-  }
-
-  @override
-  Future<void> deleteCategory(String id) async {
-    await _categoriesCollection.doc(id).delete();
-  }
-
-  @override
-  Future<void> resetToDefaults() async {
-    final snapshot = await _categoriesCollection.get();
+  Future<void> _seedDefaultCategories() async {
+    final collection = _categoriesCollection;
     final batch = _firestore.batch();
-    for (final doc in snapshot.docs) {
-      batch.delete(doc.reference);
+    for (final category in CategoryEntity.defaultCategories) {
+      batch.set(
+        collection.doc(),
+        CategoryModel.fromEntity(category).toDocument(),
+      );
     }
     await batch.commit();
-    await _seedDefaultCategories();
   }
+
+  @override
+  Future<Result<void>> addCategory(CategoryEntity category) =>
+      FirebaseErrorMapper.guard(() async {
+        await _categoriesCollection.add(
+          CategoryModel.fromEntity(category).toDocument(),
+        );
+      });
+
+  @override
+  Future<Result<void>> updateCategory(CategoryEntity category) =>
+      FirebaseErrorMapper.guard(() async {
+        await _categoriesCollection
+            .doc(category.id)
+            .update(CategoryModel.fromEntity(category).toDocument());
+      });
+
+  @override
+  Future<Result<void>> deleteCategory(String id) =>
+      FirebaseErrorMapper.guard(() async {
+        await _categoriesCollection.doc(id).delete();
+      });
+
+  @override
+  Future<Result<void>> resetToDefaults() =>
+      FirebaseErrorMapper.guard(() async {
+        final collection = _categoriesCollection;
+        final snapshot = await collection.get();
+        final batch = _firestore.batch();
+        for (final doc in snapshot.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        await _seedDefaultCategories();
+      });
 }

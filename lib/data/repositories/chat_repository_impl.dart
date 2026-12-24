@@ -7,7 +7,11 @@ import '../../domain/entities/ai_action.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/chat_session.dart';
+import '../../core/error/failures.dart';
+import '../../core/error/result.dart';
+import '../../core/utils/app_logger.dart';
 import '../../domain/repositories/chat_repository.dart';
+import '../error/firebase_error_mapper.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/chat/validate_ai_action.dart';
@@ -96,7 +100,8 @@ class ChatRepositoryImpl implements ChatRepository {
   String get _userId => _auth.currentUser?.uid ?? "anonymous";
 
   @override
-  Future<List<ChatSession>> getSessions() async {
+  Future<Result<List<ChatSession>>> getSessions() =>
+      FirebaseErrorMapper.guard(() async {
     final snapshot = await _firestore
         .collection('users')
         .doc(_userId)
@@ -123,10 +128,11 @@ class ChatRepositoryImpl implements ChatRepository {
     });
 
     return sessions;
-  }
+  });
 
   @override
-  Future<List<ChatMessage>> getMessages(String sessionId) async {
+  Future<Result<List<ChatMessage>>> getMessages(String sessionId) =>
+      FirebaseErrorMapper.guard(() async {
     final snapshot = await _firestore
         .collection('users')
         .doc(_userId)
@@ -149,14 +155,15 @@ class ChatRepositoryImpl implements ChatRepository {
           timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
         ));
       } catch (e) {
-        debugPrint("Skipping malformed chat message doc ${doc.id}: $e");
+        AppLogger.error('chat', 'skipping malformed message doc', e);
       }
     }
     return results;
-  }
+  });
 
   @override
-  Future<void> saveMessage(String sessionId, ChatMessage message) async {
+  Future<Result<void>> saveMessage(String sessionId, ChatMessage message) =>
+      FirebaseErrorMapper.guard(() async {
     final sessionRef = _firestore
         .collection('users')
         .doc(_userId)
@@ -173,10 +180,11 @@ class ChatRepositoryImpl implements ChatRepository {
       'updatedAt': FieldValue.serverTimestamp(),
       'lastMessage': message.text,
     });
-  }
+  });
 
   @override
-  Future<ChatSession> createSession(String title) async {
+  Future<Result<ChatSession>> createSession(String title) =>
+      FirebaseErrorMapper.guard(() async {
     final docRef = await _firestore
         .collection('users')
         .doc(_userId)
@@ -194,30 +202,35 @@ class ChatRepositoryImpl implements ChatRepository {
       messages: [],
       updatedAt: DateTime.now(),
     );
-  }
+  });
 
   @override
-  Future<void> updateSessionTitle(String sessionId, String title) async {
+  Future<Result<void>> updateSessionTitle(String sessionId, String title) =>
+      FirebaseErrorMapper.guard(() async {
     await _firestore
         .collection('users')
         .doc(_userId)
         .collection('chat_sessions')
         .doc(sessionId)
         .update({'title': title});
-  }
+  });
 
   @override
-  Future<void> updateSessionPinStatus(String sessionId, bool isPinned) async {
+  Future<Result<void>> updateSessionPinStatus(
+    String sessionId,
+    bool isPinned,
+  ) => FirebaseErrorMapper.guard(() async {
     await _firestore
         .collection('users')
         .doc(_userId)
         .collection('chat_sessions')
         .doc(sessionId)
         .update({'isPinned': isPinned});
-  }
+  });
 
   @override
-  Future<void> deleteSession(String sessionId) async {
+  Future<Result<void>> deleteSession(String sessionId) =>
+      FirebaseErrorMapper.guard(() async {
     final sessionRef = _firestore
         .collection('users')
         .doc(_userId)
@@ -232,10 +245,10 @@ class ChatRepositoryImpl implements ChatRepository {
 
     // Delete the session document itself
     await sessionRef.delete();
-  }
+  });
 
   @override
-  Future<ChatMessage> getChatResponse({
+  Future<Result<ChatMessage>> getChatResponse({
     required List<ChatMessage> history,
     required String message,
     required List<TransactionEntity> transactions,
@@ -383,10 +396,12 @@ class ChatRepositoryImpl implements ChatRepository {
         final text =
             (response != null ? GeminiClient.extractText(response) : null) ?? "I'm sorry, I couldn't generate a response.";
 
-        return ChatMessage(
-          text: text,
-          role: MessageRole.model,
-          timestamp: DateTime.now(),
+        return Ok(
+          ChatMessage(
+            text: text,
+            role: MessageRole.model,
+            timestamp: DateTime.now(),
+          ),
         );
       } catch (e) {
         lastError = e;
@@ -399,24 +414,29 @@ class ChatRepositoryImpl implements ChatRepository {
       }
     }
 
-    // If all models across all retries fail
-    String userFriendlyMessage = "Fynx AI Assistant is currently unavailable.";
+    // Every model failed. The upstream status codes, provider name and
+    // quota details stay in debugDetail: a user can act on "try again in a
+    // moment", not on a link to the Google AI Studio dashboard (audit H2).
     final errorStr = lastError.toString();
+    final busy =
+        errorStr.contains('503') ||
+        errorStr.contains('overloaded') ||
+        errorStr.contains('429') ||
+        errorStr.contains('quota');
 
-    if (errorStr.contains("503") || errorStr.contains("overloaded")) {
-      userFriendlyMessage =
-          "Google's AI servers are currently overloaded due to extremely high demand. This is temporary—please wait a few moments and try again.";
-    } else if (errorStr.contains("429") || errorStr.contains("quota")) {
-      userFriendlyMessage =
-          "You have reached your Gemini API quota limit. Please check your usage on the Google AI Studio dashboard or try again later.";
-    }
-
-    debugPrint("Fynx AI: All models exhausted, final error: $lastError");
-    throw Exception(userFriendlyMessage);
+    AppLogger.error('chat', 'all models exhausted', lastError);
+    return Err(
+      ServerFailure(
+        message: busy
+            ? 'Fynx AI is busy right now. Please try again in a moment.'
+            : 'Fynx AI is unavailable right now. Please try again later.',
+        debugDetail: errorStr,
+      ),
+    );
   }
 
   @override
-  Future<String> getInsightCoachNote({
+  Future<Result<String>> getInsightCoachNote({
     required String insightSummary,
   }) async {
     final modelName = 'gemini-flash-latest';
@@ -431,15 +451,19 @@ class ChatRepositoryImpl implements ChatRepository {
         model: modelName,
         contents: [GeminiClient.textContent('user', prompt)],
       );
-      return GeminiClient.extractText(response) ?? "Keep tracking your expenses to stay on top of your goals!";
+      return Ok(
+        GeminiClient.extractText(response) ??
+            'Keep tracking your expenses to stay on top of your goals!',
+      );
     } catch (e) {
-      debugPrint("Fynx AI: Failed to get coach note: $e");
-      return "You're making progress! Keep up the good work.";
+      // A missing coach note is not worth an error state on screen.
+      AppLogger.error('chat', 'coach note failed', e);
+      return const Ok("You're making progress! Keep up the good work.");
     }
   }
 
   @override
-  Future<String> getDailyFinancialTip() async {
+  Future<Result<String>> getDailyFinancialTip() async {
     try {
       final prompt =
           "You are Fynx, a financial coach. Provide one unique, inspiring daily tip OR a financial quote (under 20 words) focused strictly on MANAGING or LOWERING expenses. It should feel like a 'Daily Wisdom'. Make it punchy and actionable.";
@@ -448,10 +472,13 @@ class ChatRepositoryImpl implements ChatRepository {
         model: 'gemini-flash-latest',
         contents: [GeminiClient.textContent('user', prompt)],
       );
-      return GeminiClient.extractText(response)?.trim() ?? "Small savings today lead to big freedom tomorrow.";
+      return Ok(
+        GeminiClient.extractText(response)?.trim() ??
+            'Small savings today lead to big freedom tomorrow.',
+      );
     } catch (e) {
-      debugPrint("Fynx AI: Failed to get daily tip: $e");
-      return "Every small saving counts towards your big goals.";
+      AppLogger.error('chat', 'daily tip failed', e);
+      return const Ok('Every small saving counts towards your big goals.');
     }
   }
 
@@ -628,7 +655,7 @@ $recentTx
   }
 
   @override
-  Future<String> getPurchasePlan({
+  Future<Result<String>> getPurchasePlan({
     required String purchaseName,
     required double amount,
     required DateTime targetDate,
@@ -671,18 +698,25 @@ $recentTx
           }
         }
 
-        final text = response != null ? GeminiClient.extractText(response) : null;
-        if (text != null) return text.trim();
+        final text = response != null
+            ? GeminiClient.extractText(response)
+            : null;
+        if (text != null) return Ok(text.trim());
       } catch (e) {
-        debugPrint("Fynx AI: Purchase Plan Model $modelName failed: $e");
+        AppLogger.error('chat', 'purchase plan model failed', e);
       }
     }
 
-    return "Fynx is currently thinking hard! Try again in a moment. In the meantime, look at cutting your top spending category to save for this goal.";
+    return const Ok(
+      'Fynx is busy right now — try again in a moment. In the meantime, look '
+      'at cutting your top spending category to save for this goal.',
+    );
   }
 
   @override
-  Future<String> generateWeeklyChallenge({required String spendingSummary}) async {
+  Future<Result<String>> generateWeeklyChallenge({
+    required String spendingSummary,
+  }) async {
     final modelsToTry = [
       'gemini-flash-latest',
       'gemini-3.8-flash',
@@ -717,10 +751,12 @@ $recentTx
           }
         }
 
-        final text = response != null ? GeminiClient.extractText(response) : null;
-        if (text != null) return text.trim();
+        final text = response != null
+            ? GeminiClient.extractText(response)
+            : null;
+        if (text != null) return Ok(text.trim());
       } catch (e) {
-        debugPrint("Fynx AI: Challenge Model $modelName failed: $e");
+        AppLogger.error('chat', 'challenge model failed', e);
       }
     }
 
@@ -734,6 +770,6 @@ $recentTx
       "Digital Detox | Avoid paid digital entertainment for one evening and read a book instead.",
       "The Beverage Challenge | Drink only water for the next 48 hours to save on sodas/coffees."
     ];
-    return fallbacks[DateTime.now().second % fallbacks.length];
+    return Ok(fallbacks[DateTime.now().second % fallbacks.length]);
   }
 }

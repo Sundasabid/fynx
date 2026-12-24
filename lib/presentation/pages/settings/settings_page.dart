@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/error/result.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:android_intent_plus/flag.dart';
@@ -213,18 +214,19 @@ class _SettingsPageState extends State<SettingsPage> {
             text: 'Send Reset Link',
             fullWidth: false,
             onPressed: () async {
-              try {
-                final authRepo = context.read<AuthRepository>();
-                await authRepo.sendPasswordResetEmail(userEmail);
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  AppToast.success(context, 'Reset link sent! (Check spam folder)');
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  AppToast.error(context, e.toString().replaceAll('Exception: ', ''));
-                }
+              final authRepo = context.read<AuthRepository>();
+              final result = await authRepo.sendPasswordResetEmail(userEmail);
+              if (!context.mounted) return;
+
+              // Only the mapped message reaches the user, never exception
+              // text (audit H2).
+              if (result case Err(:final failure)) {
+                AppToast.error(context, failure.userMessage);
+                return;
               }
+
+              Navigator.pop(context);
+              AppToast.success(context, 'Reset link sent! (Check spam folder)');
             },
           ),
         ],
@@ -454,13 +456,11 @@ class _SettingsPageState extends State<SettingsPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              try {
-                await authRepo.revokeAllSessions();
-              } catch (e) {
+              if (await authRepo.revokeAllSessions() case Err(:final failure)) {
                 if (context.mounted) {
                   AppToast.show(
                     context,
-                    'Could not reach the server. Try again.',
+                    failure.userMessage,
                     type: AppToastType.error,
                   );
                 }

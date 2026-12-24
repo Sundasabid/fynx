@@ -1,11 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../domain/repositories/vault_repository.dart';
+
+import '../../../core/error/result.dart';
+import '../../../domain/entities/vault.dart';
+import '../../../domain/repositories/vault_repository.dart';
 import 'vault_event.dart';
 import 'vault_state.dart';
 
 class VaultBloc extends Bloc<VaultEvent, VaultState> {
-  final VaultRepository repository;
-
   VaultBloc({required this.repository}) : super(VaultState.initial()) {
     on<LoadVaultsRequested>(_onLoadVaultsRequested);
     on<AddVaultRequested>(_onAddVaultRequested);
@@ -13,65 +14,54 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
     on<DeleteVaultRequested>(_onDeleteVaultRequested);
   }
 
+  final VaultRepository repository;
+
   Future<void> _onLoadVaultsRequested(
     LoadVaultsRequested event,
     Emitter<VaultState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
-    try {
-      final vaults = await repository.getVaults();
-      
-      double total = 0;
-      for (var v in vaults) {
-        total += v.savedAmount;
-      }
-      
-      emit(state.copyWith(
-        isLoading: false,
-        vaults: vaults,
-        totalSavedInVaults: total,
-      ));
-    } catch (e) {
-      emit(state.copyWith(
-        isLoading: false,
-        errorMessage: e.toString(),
-      ));
+    emit(state.copyWith(isLoading: true));
+    switch (await repository.getVaults()) {
+      case Ok(:final List<VaultEntity> value):
+        emit(
+          state.copyWith(
+            isLoading: false,
+            vaults: value,
+            totalSavedInVaults: value.fold<double>(
+              0,
+              (total, vault) => total + vault.savedAmount,
+            ),
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 
   Future<void> _onAddVaultRequested(
     AddVaultRequested event,
     Emitter<VaultState> emit,
-  ) async {
-    try {
-      await repository.addVault(event.vault);
-      add(LoadVaultsRequested()); // Reload to sync
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
-    }
-  }
+  ) => _mutate(emit, () => repository.addVault(event.vault));
 
   Future<void> _onUpdateVaultRequested(
     UpdateVaultRequested event,
     Emitter<VaultState> emit,
-  ) async {
-    try {
-      await repository.updateVault(event.vault);
-      add(LoadVaultsRequested()); // Reload to sync
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
-    }
-  }
+  ) => _mutate(emit, () => repository.updateVault(event.vault));
 
   Future<void> _onDeleteVaultRequested(
     DeleteVaultRequested event,
     Emitter<VaultState> emit,
+  ) => _mutate(emit, () => repository.deleteVault(event.id));
+
+  /// Runs a write, then re-reads the list so totals stay in step.
+  Future<void> _mutate(
+    Emitter<VaultState> emit,
+    Future<Result<void>> Function() write,
   ) async {
-    try {
-      await repository.deleteVault(event.id);
-      add(LoadVaultsRequested()); // Reload to sync
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
+    if (await write() case Err(:final failure)) {
+      emit(state.copyWith(failure: failure));
+      return;
     }
+    add(LoadVaultsRequested());
   }
 }

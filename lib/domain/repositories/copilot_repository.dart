@@ -1,13 +1,13 @@
-import '../../domain/entities/planned_purchase.dart';
-import '../../domain/entities/penny_challenge.dart';
+import '../../core/error/result.dart';
+import '../entities/penny_challenge.dart';
+import '../entities/planned_purchase.dart';
 
 abstract class CopilotRepository {
-  Future<List<PlannedPurchase>> getPlannedPurchases();
-  Future<void> savePlannedPurchase(PlannedPurchase purchase);
-  Future<void> deletePlannedPurchase(String id);
-  
-  Future<List<PennyChallenge>> getChallenges();
-  Future<void> saveChallenge(PennyChallenge challenge);
-  Future<void> deleteChallenge(String id);
-}
+  Future<Result<List<PlannedPurchase>>> getPlannedPurchases();
+  Future<Result<void>> savePlannedPurchase(PlannedPurchase purchase);
+  Future<Result<void>> deletePlannedPurchase(String id);
 
+  Future<Result<List<PennyChallenge>>> getChallenges();
+  Future<Result<void>> saveChallenge(PennyChallenge challenge);
+  Future<Result<void>> deleteChallenge(String id);
+}

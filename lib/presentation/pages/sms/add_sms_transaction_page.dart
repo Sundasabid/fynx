@@ -3,9 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/error/result.dart';
 import '../../../domain/repositories/forwarded_sms_repository.dart';
 import '../../../domain/entities/forwarded_sms.dart';
-import '../../../data/services/sms_parsing_service.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
 import '../../bloc/forwarded_sms/forwarded_sms_bloc.dart';
@@ -66,48 +66,44 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
         .map((c) => c.name)
         .toList();
 
-    try {
-      final data = await repo.parseWithAI(
-        rawText,
-        categoryNames.isEmpty ? ['Others'] : categoryNames,
-      );
+    final parsed = await repo.parseWithAI(
+      rawText,
+      categoryNames.isEmpty ? ['Others'] : categoryNames,
+    );
 
-      if (!mounted) return;
+    if (!mounted) return;
 
-      if (data == null) {
-        _saveHistoryRecord(rawText, ForwardedSmsStatus.notTransaction);
-        setState(() {
-          _stage = _SmsStage.error;
-          _error = "This message doesn't look like a transaction (it may be an OTP or marketing message).";
-        });
-        return;
-      }
-
-      _merchantController.text = (data['merchantName'] as String?) ?? 'Unknown Merchant';
-      _amountController.text = ((data['amount'] as num?)?.toDouble() ?? 0.0).toString();
-      _selectedCategory = (data['category'] as String?) ?? 'Others';
-      _isIncome = data['isIncome'] == true;
-      final dateStr = data['date'] as String?;
-      _selectedDate = dateStr != null
-          ? (DateTime.tryParse(dateStr) ?? DateTime.now())
-          : DateTime.now();
-
-      setState(() => _stage = _SmsStage.review);
-    } on SmsParsingException catch (e) {
-      if (!mounted) return;
+    // The repository already turned any provider error into a Failure, so
+    // the screen shows its short message and never the raw text (audit H2).
+    if (parsed case Err(:final failure)) {
       _saveHistoryRecord(rawText, ForwardedSmsStatus.failed);
       setState(() {
         _stage = _SmsStage.error;
-        _error = e.message;
+        _error = failure.userMessage;
       });
-    } catch (e) {
-      if (!mounted) return;
-      _saveHistoryRecord(rawText, ForwardedSmsStatus.failed);
-      setState(() {
-        _stage = _SmsStage.error;
-        _error = "Couldn't parse the message: $e";
-      });
+      return;
     }
+
+    final data = parsed.valueOrNull;
+    if (data == null) {
+      _saveHistoryRecord(rawText, ForwardedSmsStatus.notTransaction);
+      setState(() {
+        _stage = _SmsStage.error;
+        _error = "This message doesn't look like a transaction (it may be an OTP or marketing message).";
+      });
+      return;
+    }
+
+    _merchantController.text = (data['merchantName'] as String?) ?? 'Unknown Merchant';
+    _amountController.text = ((data['amount'] as num?)?.toDouble() ?? 0.0).toString();
+    _selectedCategory = (data['category'] as String?) ?? 'Others';
+    _isIncome = data['isIncome'] == true;
+    final dateStr = data['date'] as String?;
+    _selectedDate = dateStr != null
+        ? (DateTime.tryParse(dateStr) ?? DateTime.now())
+        : DateTime.now();
+
+    setState(() => _stage = _SmsStage.review);
   }
 
   void _saveHistoryRecord(String rawText, ForwardedSmsStatus status) {

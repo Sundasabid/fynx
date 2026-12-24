@@ -1,4 +1,6 @@
 import 'package:equatable/equatable.dart';
+
+import '../../../core/error/failures.dart';
 import '../../../domain/entities/planned_purchase.dart';
 import '../../../domain/entities/penny_challenge.dart';
 
@@ -82,11 +84,17 @@ class CopilotLoaded extends CopilotState {
 
 
 class CopilotError extends CopilotState {
-  final String message;
-  const CopilotError(this.message);
+  const CopilotError(this.failure);
+
+  /// What went wrong, as a typed [Failure] rather than exception text.
+  final Failure failure;
+
+  /// The only error text the UI may show: short, friendly and free of any
+  /// backend detail (audit H2).
+  String get message => failure.userMessage;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [failure];
 }
 
 /// A detected recurring expense

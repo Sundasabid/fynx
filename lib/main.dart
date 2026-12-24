@@ -82,6 +82,7 @@ import 'domain/repositories/subscription_repository.dart';
 import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
 import 'core/error/error_reporting.dart';
+import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -181,8 +182,11 @@ Future<void> _startFynx() async {
       await auth.setPersistence(Persistence.LOCAL);
     }
   } catch (e) {
-    debugPrint("Firebase Initialization Error: $e");
-    runApp(InitializationErrorApp(error: e.toString()));
+    // The detail goes to the log and to crash reporting; the screen gets a
+    // sentence a user can act on (audit H2).
+    AppLogger.error('startup', 'Firebase initialization failed', e);
+    ErrorReporting.recordError(e, StackTrace.current);
+    runApp(const InitializationErrorApp());
     return;
   }
 
@@ -280,20 +284,20 @@ void _initSmsAutoCaptureIfEnabled(SettingsService settingsService) {
 }
 
 class InitializationErrorApp extends StatelessWidget {
-  final Object error;
-  const InitializationErrorApp({super.key, required this.error});
+  const InitializationErrorApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       home: Scaffold(
         body: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: EdgeInsets.all(24.0),
             child: Text(
-              "Initialization Error:\n$error",
+              "Fynx couldn't start up.\n\n"
+              "Check your internet connection and open the app again.",
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, color: Colors.red),
+              style: TextStyle(fontSize: 18),
             ),
           ),
         ),

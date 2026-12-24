@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'gemini_client.dart';
-
+import '../../core/error/failures.dart';
 class GeminiReceiptProcessor {
   Future<Map<String, dynamic>> extractReceiptData(String imagePath, List<String> availableCategories) async {
     final imageFile = File(imagePath);
@@ -83,17 +83,16 @@ class GeminiReceiptProcessor {
       }
     }
 
-    // If all models fail
-    String userFriendlyMessage = "Receipt extraction is temporarily unavailable due to high AI demand.";
-    final errorStr = lastError.toString().toLowerCase();
-
-    if (errorStr.contains("429") || errorStr.contains("quota")) {
-      userFriendlyMessage = "API Quota exceeded. Please try again in a few minutes.";
-    } else if (errorStr.contains("503") || errorStr.contains("overloaded")) {
-      userFriendlyMessage = "Google AI servers are currently overloaded. Retrying shortly...";
-    }
-
-    throw Exception("$userFriendlyMessage (Details: $lastError)");
+    // Every model failed. The upstream text names the provider, its quota
+    // pages and its status codes, so it goes to debugDetail for logs and
+    // crash reports only — this used to be appended to the user's message
+    // as "(Details: $lastError)" (audit H2).
+    throw ServerFailure(
+      message:
+          "Receipt scanning is busy right now. Please try again in a moment, "
+          "or enter the receipt by hand.",
+      debugDetail: 'all models failed: $lastError',
+    );
   }
 
   String _cleanJson(String text) {

@@ -1,11 +1,12 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/error/result.dart';
+import '../../../domain/entities/debt.dart';
+import '../../../domain/repositories/debt_repository.dart';
 import 'debt_event.dart';
 import 'debt_state.dart';
-import '../../../domain/repositories/debt_repository.dart';
 
 class DebtBloc extends Bloc<DebtEvent, DebtState> {
-  final DebtRepository repository;
-
   DebtBloc({required this.repository}) : super(DebtState.initial()) {
     on<LoadDebtsRequested>(_onLoadDebts);
     on<AddDebtRequested>(_onAddDebt);
@@ -13,49 +14,65 @@ class DebtBloc extends Bloc<DebtEvent, DebtState> {
     on<DeleteDebtRequested>(_onDeleteDebt);
   }
 
+  final DebtRepository repository;
+
   Future<void> _onLoadDebts(
-      LoadDebtsRequested event, Emitter<DebtState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null, addSuccess: false));
-    try {
-      final items = await repository.getDebts();
-      emit(state.copyWith(isLoading: false, debts: items));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
-    }
+    LoadDebtsRequested event,
+    Emitter<DebtState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true, addSuccess: false));
+    await _reload(emit);
   }
 
-  Future<void> _onAddDebt(AddDebtRequested event, Emitter<DebtState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null, addSuccess: false));
-    try {
-      await repository.addDebt(event.debt);
-      final items = await repository.getDebts();
-      emit(state.copyWith(isLoading: false, debts: items, addSuccess: true));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
-    }
+  Future<void> _onAddDebt(
+    AddDebtRequested event,
+    Emitter<DebtState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true, addSuccess: false));
+    await _mutate(emit, () => repository.addDebt(event.debt), addSuccess: true);
   }
 
   Future<void> _onUpdateDebt(
-      UpdateDebtRequested event, Emitter<DebtState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
-    try {
-      await repository.updateDebt(event.debt);
-      final items = await repository.getDebts();
-      emit(state.copyWith(isLoading: false, debts: items));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
-    }
+    UpdateDebtRequested event,
+    Emitter<DebtState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true));
+    await _mutate(emit, () => repository.updateDebt(event.debt));
   }
 
   Future<void> _onDeleteDebt(
-      DeleteDebtRequested event, Emitter<DebtState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
-    try {
-      await repository.deleteDebt(event.id);
-      final items = await repository.getDebts();
-      emit(state.copyWith(isLoading: false, debts: items));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    DeleteDebtRequested event,
+    Emitter<DebtState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true));
+    await _mutate(emit, () => repository.deleteDebt(event.id));
+  }
+
+  /// Runs a write, then refreshes the list, stopping at the first failure.
+  Future<void> _mutate(
+    Emitter<DebtState> emit,
+    Future<Result<void>> Function() write, {
+    bool addSuccess = false,
+  }) async {
+    if (await write() case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
+    }
+    await _reload(emit, addSuccess: addSuccess);
+  }
+
+  Future<void> _reload(Emitter<DebtState> emit, {bool addSuccess = false}) async {
+    switch (await repository.getDebts()) {
+      case Ok(:final List<DebtEntity> value):
+        emit(
+          state.copyWith(
+            isLoading: false,
+            debts: value,
+            addSuccess: addSuccess,
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 }

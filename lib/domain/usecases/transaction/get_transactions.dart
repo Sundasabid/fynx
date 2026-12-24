@@ -1,12 +1,11 @@
+import '../../../core/error/result.dart';
 import '../../entities/transaction.dart';
 import '../../repositories/transaction_repository.dart';
 
 class GetTransactionsUseCase {
-  final TransactionRepository repository;
-
   GetTransactionsUseCase(this.repository);
 
-  Future<List<TransactionEntity>> call() async {
-    return repository.getTransactions();
-  }
+  final TransactionRepository repository;
+
+  Future<Result<List<TransactionEntity>>> call() => repository.getTransactions();
 }

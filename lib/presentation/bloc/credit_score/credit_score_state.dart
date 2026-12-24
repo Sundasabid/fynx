@@ -1,4 +1,6 @@
 import 'package:equatable/equatable.dart';
+
+import '../../../core/error/failures.dart';
 import '../../../domain/entities/credit_score.dart';
 
 abstract class CreditScoreState extends Equatable {
@@ -39,9 +41,15 @@ class CreditScoreLoaded extends CreditScoreState {
 }
 
 class CreditScoreError extends CreditScoreState {
-  final String message;
-  const CreditScoreError(this.message);
+  const CreditScoreError(this.failure);
+
+  /// What went wrong, as a typed [Failure] rather than exception text.
+  final Failure failure;
+
+  /// The only error text the UI may show: short, friendly and free of any
+  /// backend detail (audit H2).
+  String get message => failure.userMessage;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [failure];
 }

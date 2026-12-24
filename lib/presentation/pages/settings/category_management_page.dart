@@ -85,7 +85,9 @@ class CategoryManagementPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           if (state.status == CategoryStatus.error) {
-            return Center(child: Text("Error: ${state.errorMessage}"));
+            return Center(
+              child: Text(state.errorMessage ?? 'Something went wrong.'),
+            );
           }
 
           final categories = state.categories

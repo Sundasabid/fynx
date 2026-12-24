@@ -70,10 +70,11 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
               return const Center(child: CircularProgressIndicator());
             }
 
-            if (state.errorMessage != null) {
+            final error = state.errorMessage;
+            if (error != null) {
               return Center(
                 child: Text(
-                  'Error: ${state.errorMessage}',
+                  error,
                   style: const TextStyle(color: Colors.red),
                 ),
               );

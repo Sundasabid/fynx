@@ -5,30 +5,31 @@ import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../services/gemini_receipt_processor.dart';
+import '../../core/error/failures.dart';
+import '../../core/error/result.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/repositories/receipt_repository.dart';
+import '../error/firebase_error_mapper.dart';
+import '../services/gemini_receipt_processor.dart';
 
 class ReceiptRepositoryImpl implements ReceiptRepository {
+  ReceiptRepositoryImpl({required this.aiProcessor});
+
   final GeminiReceiptProcessor aiProcessor;
-  
+
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
   FirebaseAuth get _auth => FirebaseAuth.instance;
 
-  ReceiptRepositoryImpl({required this.aiProcessor});
-
-  String get _userId => _auth.currentUser?.uid ?? "anonymous";
+  CollectionReference<Map<String, dynamic>> _receipts(String uid) =>
+      _firestore.collection('users').doc(uid).collection('receipts');
 
   @override
-  Future<void> saveReceipt(ReceiptEntity receipt) async {
-    if (_userId == "anonymous") return;
-    
-    await _firestore
-        .collection('users')
-        .doc(_userId)
-        .collection('receipts')
-        .doc(receipt.id)
-        .set({
+  Future<Result<void>> saveReceipt(ReceiptEntity receipt) =>
+      FirebaseErrorMapper.guard(() async {
+        final uid = _auth.currentUser?.uid;
+        if (uid == null) return;
+
+        await _receipts(uid).doc(receipt.id).set({
           'id': receipt.id,
           'imagePath': receipt.imagePath,
           'merchantName': receipt.merchantName,
@@ -36,125 +37,162 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
           'category': receipt.category,
           'dateTime': Timestamp.fromDate(receipt.dateTime),
         });
-  }
+      });
 
   @override
-  Future<List<ReceiptEntity>> getReceipts() async {
-    if (_userId == "anonymous") return [];
+  Future<Result<List<ReceiptEntity>>> getReceipts() =>
+      FirebaseErrorMapper.guard(() async {
+        final uid = _auth.currentUser?.uid;
+        if (uid == null) return const <ReceiptEntity>[];
 
-    final snapshot = await _firestore
-        .collection('users')
-        .doc(_userId)
-        .collection('receipts')
-        .orderBy('dateTime', descending: true)
-        .get();
+        final snapshot =
+            await _receipts(uid).orderBy('dateTime', descending: true).get();
 
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      return ReceiptEntity(
-        id: data['id'] ?? doc.id,
-        imagePath: data['imagePath'] ?? '',
-        merchantName: data['merchantName'] ?? 'Unknown',
-        amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
-        category: data['category'] ?? 'others',
-        dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      );
-    }).toList();
-  }
-
-  @override
-  Future<void> deleteReceipt(String id) async {
-    if (_userId == "anonymous") return;
-    
-    await _firestore
-        .collection('users')
-        .doc(_userId)
-        .collection('receipts')
-        .doc(id)
-        .delete();
-  }
+        final results = <ReceiptEntity>[];
+        for (final doc in snapshot.docs) {
+          try {
+            final data = doc.data();
+            results.add(
+              ReceiptEntity(
+                id: data['id'] ?? doc.id,
+                imagePath: data['imagePath'] ?? '',
+                merchantName: data['merchantName'] ?? 'Unknown',
+                amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+                category: data['category'] ?? 'others',
+                dateTime:
+                    (data['dateTime'] as Timestamp?)?.toDate() ??
+                    DateTime.now(),
+              ),
+            );
+          } catch (_) {
+            // Skip a malformed doc rather than fail the whole list.
+          }
+        }
+        return results;
+      });
 
   @override
-  Future<Map<String, dynamic>> extractDetailsWithAI(String imagePath, List<String> availableCategories) async {
+  Future<Result<void>> deleteReceipt(String id) =>
+      FirebaseErrorMapper.guard(() async {
+        final uid = _auth.currentUser?.uid;
+        if (uid == null) return;
+        await _receipts(uid).doc(id).delete();
+      });
+
+  // ---------------------------------------------------------------------------
+  // Extraction: Gemini first, on-device ML Kit as a fallback
+  // ---------------------------------------------------------------------------
+
+  @override
+  Future<Result<Map<String, dynamic>>> extractDetailsWithAI(
+    String imagePath,
+    List<String> availableCategories,
+  ) async {
     try {
-      debugPrint("Fynx Scanner: Attempting AI extraction...");
-      return await aiProcessor.extractReceiptData(imagePath, availableCategories);
-    } catch (e) {
-      debugPrint("Fynx Scanner: AI extraction failed ($e). Falling back to on-device Scanner API...");
-      
-      // Fallback Strategy: Best Effort using ML Kit locally
-      try {
-        final rawText = await extractTextFromReceipt(imagePath);
-        if (rawText.isEmpty) rethrow;
+      return Ok(
+        await aiProcessor.extractReceiptData(imagePath, availableCategories),
+      );
+    } catch (aiError) {
+      // Best effort on-device, so a failed network call still produces
+      // something the user can correct by hand.
+      final fallback = await _extractOnDevice(imagePath);
+      if (fallback != null) return Ok(fallback);
 
-        // --- Smart On-Device Parsing ---
-        final lines = rawText.split('\n');
-        
-        // 1. Merchant Detection: Look for common business indicators in the first 5 lines
-        String merchant = "Unknown Merchant";
-        final merchantSuffixes = ['LTD', 'INC', 'MART', 'STORE', 'SHOP', 'BAKERY', 'PHARMACY', 'SUPERVISOR', 'TEL', 'MALL'];
-        for (int i = 0; i < lines.length && i < 5; i++) {
-          final line = lines[i].trim().toUpperCase();
-          if (line.length > 3) {
-            bool hasSuffix = merchantSuffixes.any((s) => line.contains(s));
-            if (hasSuffix || i == 0) {
-              merchant = lines[i].trim();
-              if (hasSuffix) break; 
-            }
-          }
-        }
-        
-        // 2. Amount Detection: Use prioritized regex
-        // We look for numbers near keywords like 'TOTAL', 'NET', 'PKR', 'RS'
-        double maxAmount = 0.0;
-        final totalKeywords = ['TOTAL', 'NET', 'PAYABLE', 'AMOUNT', 'RS', 'PKR', 'SUBTOTAL'];
-        
-        for (var line in lines) {
-          final upLine = line.toUpperCase();
-          if (totalKeywords.any((k) => upLine.contains(k))) {
-            // Found a line with a keyword - extract numbers from IT specifically
-            final numRegex = RegExp(r"(\d+[\.,]\d{2})|(\d{3,})"); 
-            final matches = numRegex.allMatches(line);
-            for (final m in matches) {
-              final amtStr = (m.group(1) ?? m.group(2) ?? "0")
-                  .replaceAll(',', ''); // Handle PKR thousands
-              final amt = double.tryParse(amtStr) ?? 0.0;
-              if (amt > maxAmount) maxAmount = amt;
-            }
-          }
-        }
-        
-        // Final fallback: just find the largest number anywhere
-        if (maxAmount == 0.0) {
-          final generalNumRegex = RegExp(r"(\d+[\.,]\d{2})");
-          final matches = generalNumRegex.allMatches(rawText);
-          for (final m in matches) {
-             final amtStr = m.group(1)?.replaceAll(',', '') ?? "0";
-             final amt = double.tryParse(amtStr) ?? 0.0;
-             if (amt > maxAmount) maxAmount = amt;
-          }
-        }
+      // Both paths failed. The upstream text goes to debugDetail, never to
+      // the user: this used to read "(Details: $e)" on screen (audit H2).
+      return Err(
+        ServerFailure(
+          message: "We couldn't read that receipt. Please enter it manually.",
+          debugDetail: 'ai=$aiError',
+        ),
+      );
+    }
+  }
 
-        return {
-          "merchantName": merchant,
-          "totalAmount": maxAmount,
-          "category": "others",
-          "date": DateTime.now().toIso8601String().split('T')[0],
-          "isFallback": true,
-        };
-      } catch (fallbackError) {
-        throw Exception("Both AI and Scanner API failed. (Details: $e)");
+  /// Parses whatever ML Kit can read off the image, or null if that fails.
+  Future<Map<String, dynamic>?> _extractOnDevice(String imagePath) async {
+    try {
+      final textResult = await extractTextFromReceipt(imagePath);
+      final rawText = textResult.valueOrNull;
+      if (rawText == null || rawText.isEmpty) return null;
+
+      final lines = rawText.split('\n');
+
+      // 1. Merchant: look for a business indicator in the first few lines.
+      var merchant = 'Unknown Merchant';
+      const merchantSuffixes = [
+        'LTD',
+        'INC',
+        'MART',
+        'STORE',
+        'SHOP',
+        'BAKERY',
+        'PHARMACY',
+        'SUPERVISOR',
+        'TEL',
+        'MALL',
+      ];
+      for (var i = 0; i < lines.length && i < 5; i++) {
+        final line = lines[i].trim().toUpperCase();
+        if (line.length > 3) {
+          final hasSuffix = merchantSuffixes.any(line.contains);
+          if (hasSuffix || i == 0) {
+            merchant = lines[i].trim();
+            if (hasSuffix) break;
+          }
+        }
       }
+
+      // 2. Amount: prefer numbers on a line that names a total.
+      var maxAmount = 0.0;
+      const totalKeywords = [
+        'TOTAL',
+        'NET',
+        'PAYABLE',
+        'AMOUNT',
+        'RS',
+        'PKR',
+        'SUBTOTAL',
+      ];
+      final keyedNumber = RegExp(r'(\d+[\.,]\d{2})|(\d{3,})');
+      for (final line in lines) {
+        if (!totalKeywords.any(line.toUpperCase().contains)) continue;
+        for (final m in keyedNumber.allMatches(line)) {
+          final amtStr = (m.group(1) ?? m.group(2) ?? '0').replaceAll(',', '');
+          final amt = double.tryParse(amtStr) ?? 0.0;
+          if (amt > maxAmount) maxAmount = amt;
+        }
+      }
+
+      // 3. Last resort: the largest decimal anywhere on the receipt.
+      if (maxAmount == 0.0) {
+        for (final m in RegExp(r'(\d+[\.,]\d{2})').allMatches(rawText)) {
+          final amt =
+              double.tryParse(m.group(1)?.replaceAll(',', '') ?? '0') ?? 0.0;
+          if (amt > maxAmount) maxAmount = amt;
+        }
+      }
+
+      return {
+        'merchantName': merchant,
+        'totalAmount': maxAmount,
+        'category': 'others',
+        'date': DateTime.now().toIso8601String().split('T')[0],
+        'isFallback': true,
+      };
+    } catch (_) {
+      return null;
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Google ML Kit Implementation (Scanner API)
+  // Google ML Kit (Scanner API)
   // ---------------------------------------------------------------------------
 
+  /// An [Ok] holding null means the user cancelled, which is not a failure.
   @override
-  Future<String> pickReceiptImage() async {
-    // Try Google ML Kit Document Scanner only on Android (not web/desktop)
+  Future<Result<String?>> pickReceiptImage() async {
+    // The ML Kit document scanner exists on Android only.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
         final scanner = DocumentScanner(
@@ -165,41 +203,41 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
           ),
         );
         final result = await scanner.scanDocument();
-        if (result.images.isNotEmpty) {
-          return result.images.first;
-        }
-        // User cancelled — fall through to image_picker
-      } catch (e) {
-        debugPrint("DocumentScanner failed ($e). Falling back to image_picker.");
-        // Fall through to image_picker below
+        if (result.images.isNotEmpty) return Ok(result.images.first);
+        // Cancelled — fall through to image_picker.
+      } catch (_) {
+        // Scanner unavailable — fall through to image_picker.
       }
     }
 
-    // Fallback: Use image_picker (works on all platforms)
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
+      final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         imageQuality: 90,
       );
-      if (picked == null) return "";
-      return picked.path;
-    } catch (e) {
-      throw Exception("Could not pick image: $e");
+      return Ok(picked?.path);
+    } catch (error) {
+      return Err(
+        UnknownFailure(debugDetail: 'pickReceiptImage: $error'),
+      );
     }
   }
 
   @override
-  Future<String> extractTextFromReceipt(String imageRef) async {
+  Future<Result<String>> extractTextFromReceipt(String imageRef) async {
     final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
-      final inputImage = InputImage.fromFilePath(imageRef);
-      final RecognizedText recognizedText = await textRecognizer.processImage(
-        inputImage,
+      final recognized = await textRecognizer.processImage(
+        InputImage.fromFilePath(imageRef),
       );
-      return recognizedText.text;
-    } catch (e) {
-      throw Exception("Failed to extract text: $e");
+      return Ok(recognized.text);
+    } catch (error) {
+      return Err(
+        ServerFailure(
+          message: "We couldn't read that image. Please try another photo.",
+          debugDetail: 'extractTextFromReceipt: $error',
+        ),
+      );
     } finally {
       await textRecognizer.close();
     }

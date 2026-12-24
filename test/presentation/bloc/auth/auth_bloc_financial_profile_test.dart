@@ -5,74 +5,47 @@
 // AuthBloc.state.user.currency kept showing the stale value. Fixed in
 // auth_bloc.dart's _onFinancialProfileUpdated by patching local state
 // immediately after a successful write.
-import 'dart:async';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:penny/core/error/failures.dart';
+import 'package:penny/core/error/result.dart';
 import 'package:penny/core/services/settings_service.dart';
 import 'package:penny/domain/entities/user.dart';
-import 'package:penny/domain/repositories/auth_repository.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
 
+import '../../../fakes/fake_auth_repository.dart';
+
 class MockSettingsService extends Mock implements SettingsService {}
 
-class FakeAuthRepository implements AuthRepository {
-  final _controller = StreamController<UserEntity>.broadcast();
+class FakeAuthRepository extends FakeAuthRepositoryBase {
   UserEntity currentUser = const UserEntity(
     id: 'uid-1',
     email: 'user@example.com',
     currency: 'PKR',
   );
 
-  void emitUser(UserEntity u) => _controller.add(u);
+  /// Set to make the next write fail, so the bloc's error path can be checked.
+  Failure? failWith;
 
   @override
-  Stream<UserEntity> get user => _controller.stream;
+  Future<Result<void>> updateFinancialProfile({
+    double? monthlyIncome,
+    String? currency,
+  }) async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
 
-  @override
-  Future<void> updateFinancialProfile({double? monthlyIncome, String? currency}) async {
     // Simulates the real repo: writes "to Firestore" but does NOT push
     // anything onto the `user` stream — that's the whole point of the bug.
-    currentUser = currentUser.copyWith(monthlyIncome: monthlyIncome, currency: currency);
+    currentUser = currentUser.copyWith(
+      monthlyIncome: monthlyIncome,
+      currency: currency,
+    );
+    return const Ok(null);
   }
-
-  @override
-  Future<void> signIn({required String email, required String password}) => throw UnimplementedError();
-
-  @override
-  Future<void> signOut() => throw UnimplementedError();
-
-  @override
-  Future<UserEntity> signUp({
-    required String email,
-    required String password,
-    required String fullName,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<void> awardOnyxPoints({required String reason, required String challengeId}) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> revokeAllSessions() => throw UnimplementedError();
-
-  @override
-  Future<void> updateEmail({required String newEmail, required String password}) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> sendPasswordResetEmail(String email) => throw UnimplementedError();
-
-  @override
-  Future<void> resendVerificationEmail({
-    required String email,
-    required String password,
-  }) => throw UnimplementedError();
-
-  void dispose() => _controller.close();
 }
 
 void main() {
@@ -95,6 +68,26 @@ void main() {
       isA<AuthState>()
           .having((s) => s.status, 'status', AuthStatus.authenticated)
           .having((s) => s.user.currency, 'user.currency', 'USD'),
+    ],
+  );
+
+  blocTest<AuthBloc, AuthState>(
+    'a failed currency change surfaces a typed failure and a friendly '
+    'message, never exception text (audit H2)',
+    build: () {
+      fakeRepo.failWith = const NetworkFailure(debugDetail: 'SocketException: ...');
+      return AuthBloc(authRepository: fakeRepo, settingsService: mockSettings);
+    },
+    seed: () => AuthState.authenticated(fakeRepo.currentUser),
+    act: (bloc) => bloc.add(const AuthFinancialProfileUpdated(currency: 'USD')),
+    expect: () => [
+      isA<AuthState>()
+          .having((s) => s.failure, 'failure', isA<NetworkFailure>())
+          .having(
+            (s) => s.errorMessage,
+            'errorMessage',
+            'No internet connection. Please try again.',
+          ),
     ],
   );
 }

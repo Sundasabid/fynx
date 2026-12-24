@@ -1,8 +1,9 @@
+import '../../core/error/result.dart';
 import '../entities/debt.dart';
 
 abstract class DebtRepository {
-  Future<List<DebtEntity>> getDebts();
-  Future<void> addDebt(DebtEntity debt);
-  Future<void> updateDebt(DebtEntity debt);
-  Future<void> deleteDebt(String id);
+  Future<Result<List<DebtEntity>>> getDebts();
+  Future<Result<void>> addDebt(DebtEntity debt);
+  Future<Result<void>> updateDebt(DebtEntity debt);
+  Future<Result<void>> deleteDebt(String id);
 }

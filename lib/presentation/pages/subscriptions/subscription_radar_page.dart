@@ -49,10 +49,11 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
             );
           }
 
-          if (state.errorMessage != null) {
+          final error = state.errorMessage;
+          if (error != null) {
             return Center(
               child: Text(
-                'Error: \${state.errorMessage}',
+                error,
                 style: const TextStyle(color: Colors.red),
               ),
             );

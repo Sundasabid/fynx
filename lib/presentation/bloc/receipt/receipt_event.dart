@@ -1,3 +1,5 @@
+import '../../../domain/entities/receipt.dart';
+
 abstract class ReceiptEvent {}
 
 class GetReceiptsRequested extends ReceiptEvent {}
@@ -21,6 +23,7 @@ class SaveReceiptRequested extends ReceiptEvent {
 }
 
 class DeleteReceiptRequested extends ReceiptEvent {
-  final dynamic receipt; // Using dynamic to avoid ReceiptEntity import if not needed here, but usually it is. Actually, ReceiptEntity is better.
+  final ReceiptEntity receipt;
+
   DeleteReceiptRequested(this.receipt);
 }

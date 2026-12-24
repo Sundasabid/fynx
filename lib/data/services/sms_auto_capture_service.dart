@@ -12,8 +12,10 @@ import '../../domain/entities/transaction.dart';
 import '../repositories/firestore_category_repository.dart';
 import '../repositories/firestore_transaction_repository.dart';
 import '../repositories/forwarded_sms_repository_impl.dart';
-import '../services/sms_parsing_service.dart';
+import '../../core/error/failures.dart';
+import '../../core/error/result.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/utils/app_logger.dart';
 
 /// Automatic SMS-based transaction capture (Settings toggle, off by
 /// default). Reuses the exact same AI parser and validation the manual
@@ -125,16 +127,17 @@ class SmsAutoCaptureService {
       final categoryNames = categories.map((c) => c.name).toList();
 
       final forwardedSmsRepo = ForwardedSmsRepositoryImpl();
-      Map<String, dynamic>? parsed;
-      try {
-        parsed = await forwardedSmsRepo.parseWithAI(body, categoryNames);
-      } on SmsParsingException {
-        // Implausible amount or a genuine parse failure from the model
-        // itself — not a connectivity issue, so there's nothing a retry
-        // would fix. Treat as handled (don't requeue).
-        return true;
+      final result = await forwardedSmsRepo.parseWithAI(body, categoryNames);
+
+      if (result case Err(:final failure)) {
+        // A retryable failure (offline, timeout, provider busy, signed out)
+        // stays queued; an implausible amount or a message the parser
+        // rejected outright is as handled as it will ever be.
+        AppLogger.error('sms_capture', 'parse failed', failure);
+        return !_isRetryable(failure);
       }
 
+      final parsed = result.valueOrNull;
       if (parsed == null) {
         // The model looked at it and decided this isn't a transaction
         // (OTP-like wording from a bank sender, a balance-check reply,
@@ -149,7 +152,7 @@ class SmsAutoCaptureService {
       final category = parsed['category'] as String? ?? 'Uncategorized';
       final isIncome = parsed['isIncome'] == true;
 
-      await forwardedSmsRepo.saveForwardedSms(
+      final saved = await forwardedSmsRepo.saveForwardedSms(
         ForwardedSmsEntity(
           id: recordId,
           rawText: body,
@@ -162,8 +165,12 @@ class SmsAutoCaptureService {
           transactionId: transactionId,
         ),
       );
+      if (saved case Err(:final failure)) {
+        AppLogger.error('sms_capture', 'history record not saved', failure);
+        return !_isRetryable(failure);
+      }
 
-      await FirestoreTransactionRepository().addTransaction(
+      final logged = await FirestoreTransactionRepository().addTransaction(
         TransactionEntity(
           id: transactionId,
           merchant: merchantName,
@@ -176,6 +183,10 @@ class SmsAutoCaptureService {
           smsRecordId: recordId,
         ),
       );
+      if (logged case Err(:final failure)) {
+        AppLogger.error('sms_capture', 'transaction not logged', failure);
+        return !_isRetryable(failure);
+      }
 
       await NotificationService().showInstant(
         id: transactionId.hashCode,
@@ -185,10 +196,20 @@ class SmsAutoCaptureService {
 
       return true;
     } catch (e) {
-      debugPrint('SmsAutoCaptureService: capture failed, will retry later: $e');
+      // Nothing here reaches the user, so this is a log, not a message.
+      AppLogger.error('sms_capture', 'capture failed, will retry later', e);
       return false;
     }
   }
+
+  /// Whether leaving this SMS in the retry queue could still help.
+  ///
+  /// Bad input will fail the same way forever; a connectivity, server or
+  /// signed-out failure will not.
+  static bool _isRetryable(Failure failure) => switch (failure) {
+    ValidationFailure() || NotFoundFailure() => false,
+    _ => true,
+  };
 
   /// Entry point shared by the foreground and background handlers.
   static Future<void> handleIncomingSms(String? sender, String? body) async {

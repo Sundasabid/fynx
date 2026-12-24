@@ -7,72 +7,37 @@
 // NOT cover the navigator-stack-clearing gap documented in the audit (see
 // the widget test in
 // test/presentation/pages/settings/logout_navigation_test.dart for that).
-import 'dart:async';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:penny/core/error/result.dart';
 import 'package:penny/core/services/settings_service.dart';
 import 'package:penny/domain/entities/user.dart';
-import 'package:penny/domain/repositories/auth_repository.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
+
+import '../../../fakes/fake_auth_repository.dart';
 
 class MockSettingsService extends Mock implements SettingsService {}
 
 /// Minimal hand-written fake so the test controls exactly when the user
 /// stream emits, without pulling in real Firebase/Firestore.
-class FakeAuthRepository implements AuthRepository {
-  final _controller = StreamController<UserEntity>.broadcast();
-
-  void emitUser(UserEntity u) => _controller.add(u);
-
+class FakeAuthRepository extends FakeAuthRepositoryBase {
   @override
-  Stream<UserEntity> get user => _controller.stream;
-
-  @override
-  Future<void> signIn({required String email, required String password}) async {
+  Future<Result<void>> signIn({
+    required String email,
+    required String password,
+  }) async {
     emitUser(const UserEntity(id: 'uid-1', email: 'user@example.com'));
+    return const Ok(null);
   }
 
   @override
-  Future<void> signOut() async {
+  Future<Result<void>> signOut() async {
     emitUser(UserEntity.empty);
+    return const Ok(null);
   }
-
-  @override
-  Future<UserEntity> signUp({
-    required String email,
-    required String password,
-    required String fullName,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<void> updateFinancialProfile({double? monthlyIncome, String? currency}) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> awardOnyxPoints({required String reason, required String challengeId}) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> revokeAllSessions() => throw UnimplementedError();
-
-  @override
-  Future<void> updateEmail({required String newEmail, required String password}) =>
-      throw UnimplementedError();
-
-  @override
-  Future<void> sendPasswordResetEmail(String email) => throw UnimplementedError();
-
-  @override
-  Future<void> resendVerificationEmail({
-    required String email,
-    required String password,
-  }) => throw UnimplementedError();
-
-  void dispose() => _controller.close();
 }
 
 void main() {

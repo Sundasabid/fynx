@@ -1,3 +1,4 @@
+import 'package:penny/core/error/result.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 
@@ -14,20 +15,22 @@ class InMemoryTransactionRepository implements TransactionRepository {
   List<TransactionEntity> get stored => List.unmodifiable(_store);
 
   @override
-  Future<void> addTransaction(TransactionEntity tx) async {
+  Future<Result<void>> addTransaction(TransactionEntity tx) async {
     _store.add(tx);
+    return const Ok(null);
   }
 
   /// Newest first, matching `FirestoreTransactionRepository`.
   @override
-  Future<List<TransactionEntity>> getTransactions() async {
+  Future<Result<List<TransactionEntity>>> getTransactions() async {
     final list = List<TransactionEntity>.from(_store);
     list.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-    return list;
+    return Ok(list);
   }
 
   @override
-  Future<void> deleteTransaction(String id) async {
+  Future<Result<void>> deleteTransaction(String id) async {
     _store.removeWhere((tx) => tx.id == id);
+    return const Ok(null);
   }
 }

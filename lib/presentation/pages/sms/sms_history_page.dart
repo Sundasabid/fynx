@@ -64,7 +64,7 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (state is ForwardedSmsFailure) {
-              return Center(child: Text('Error: ${state.message}'));
+              return Center(child: Text(state.message));
             }
             if (state is ForwardedSmsLoaded) {
               if (state.records.isEmpty) {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/error/result.dart';
 import '../../../domain/repositories/receipt_repository.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
@@ -54,56 +55,59 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
     final categoryBloc = context.read<CategoryBloc>();
 
     // 1. Pick/Scan Image
-    try {
-      final imagePath = await repo.pickReceiptImage();
-      if (imagePath.isEmpty) return;
+    final String imagePath;
+    switch (await repo.pickReceiptImage()) {
+      case Ok(:final value):
+        // A null path means the user backed out, which is not an error.
+        if (value == null || value.isEmpty) return;
+        imagePath = value;
+      case Err(:final failure):
+        if (!mounted) return;
+        setState(() {
+          _stage = ScanStage.error;
+          _error = failure.userMessage;
+        });
+        return;
+    }
 
-      _imagePath = imagePath;
-      setState(() {
-        _stage = ScanStage.processing;
-        _error = null;
-      });
-    } catch (e) {
+    _imagePath = imagePath;
+    if (!mounted) return;
+    setState(() {
+      _stage = ScanStage.processing;
+      _error = null;
+    });
+
+    // 2. AI Extraction
+    final categoryNames = categoryBloc.state.categories
+        .map((c) => c.name)
+        .toList();
+    final extracted = await repo.extractDetailsWithAI(imagePath, categoryNames);
+
+    if (!mounted) return;
+
+    // The repository already turned any provider error into a Failure, so
+    // the screen shows its short message and never the raw text (audit H2).
+    if (extracted case Err(:final failure)) {
       setState(() {
         _stage = ScanStage.error;
-        _error = e.toString();
+        _error = failure.userMessage;
       });
       return;
     }
 
-    // 2. AI Extraction
-    try {
-      final categories = categoryBloc.state.categories;
-      final categoryNames = categories.map((c) => c.name).toList();
+    // Map results to controllers for Review Stage
+    final data = extracted.valueOr(const {});
+    final rawAmount = data['amount'] ?? data['totalAmount'] ?? 0.0;
+    _merchantController.text = data['merchantName'] ?? 'Unknown';
+    _amountController.text = (rawAmount is num) ? rawAmount.toString() : '0.0';
+    _selectedCategory = data['category'] ?? 'other';
 
-      final data = await repo.extractDetailsWithAI(_imagePath!, categoryNames);
-
-      if (!mounted) return;
-
-      // Map results to controllers for Review Stage
-      final rawAmount = data['amount'] ?? data['totalAmount'] ?? 0.0;
-      _merchantController.text = data['merchantName'] ?? 'Unknown';
-      _amountController.text = (rawAmount is num)
-          ? rawAmount.toString()
-          : '0.0';
-      _selectedCategory = data['category'] ?? 'other';
-
-      if (data['date'] != null) {
-        try {
-          _selectedDate = DateTime.parse(data['date']);
-        } catch (_) {
-          _selectedDate = DateTime.now();
-        }
-      }
-
-      setState(() => _stage = ScanStage.review);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _stage = ScanStage.error;
-        _error = "Fynx couldn't read the receipt: $e";
-      });
+    final rawDate = data['date'];
+    if (rawDate is String) {
+      _selectedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
     }
+
+    setState(() => _stage = ScanStage.review);
   }
 
   void _onConfirm() {

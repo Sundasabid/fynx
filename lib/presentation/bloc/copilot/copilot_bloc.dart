@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/error/result.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../domain/entities/planned_purchase.dart';
 import '../../../domain/entities/penny_challenge.dart';
 import '../../../domain/entities/transaction.dart';
@@ -59,8 +60,18 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     // Load persisted data
     final purchases = await copilotRepository.getPlannedPurchases();
+    if (purchases case Err(:final failure)) {
+      emit(CopilotError(failure));
+      return;
+    }
     final allChallenges = await copilotRepository.getChallenges();
-    final activeChallenge = _detectActiveChallenge(allChallenges);
+    if (allChallenges case Err(:final failure)) {
+      emit(CopilotError(failure));
+      return;
+    }
+
+    final challenges = allChallenges.valueOr(const []);
+    final activeChallenge = _detectActiveChallenge(challenges);
 
     final score = _calculateHealthScore(transactions);
     final subs = _detectSubscriptions(transactions);
@@ -70,8 +81,8 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     emit(CopilotLoaded(
       healthScore: score,
-      purchases: purchases,
-      challenges: allChallenges,
+      purchases: purchases.valueOr(const []),
+      challenges: challenges,
       activeChallenge: activeChallenge,
       isChallengeLoading: false,
       subscriptions: subs,
@@ -128,42 +139,40 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final daysUntil = event.targetDate.difference(DateTime.now()).inDays;
 
     // Save initial purchase to Firestore
-    await copilotRepository.savePlannedPurchase(newPurchase);
+    await _save(newPurchase, 'planned purchase not saved');
 
-    try {
-      final advice = await chatRepository.getPurchasePlan(
-        purchaseName: event.name,
-        amount: event.amount,
-        targetDate: event.targetDate,
-        financialSummary: 'Balance: ${balance.round()} PKR. '
-            'Monthly categories: $topCats. '
-            'Days until target: $daysUntil.',
-      );
+    final plan = await chatRepository.getPurchasePlan(
+      purchaseName: event.name,
+      amount: event.amount,
+      targetDate: event.targetDate,
+      financialSummary: 'Balance: ${balance.round()} PKR. '
+          'Monthly categories: $topCats. '
+          'Days until target: $daysUntil.',
+    );
 
-      if (state is CopilotLoaded) {
-        final current = state as CopilotLoaded;
-        final updatedPurchase = newPurchase.copyWith(aiAdvice: advice, isAiLoading: false);
-        
-        // Update purchase in Firestore with AI advice
-        await copilotRepository.savePlannedPurchase(updatedPurchase);
+    // A failed plan shows an apology on the card, never the upstream error
+    // text (audit H2).
+    final advised = newPurchase.copyWith(
+      aiAdvice:
+          plan.valueOrNull ?? 'Fynx couldn\'t generate a plan right now.',
+      isAiLoading: false,
+    );
+    await _save(advised, 'purchase plan not saved');
 
-        final updatedList = current.purchases.map((p) => p.id == newPurchase.id ? updatedPurchase : p).toList();
-        emit(current.copyWith(purchases: updatedList));
-      }
-    } catch (e) {
-      debugPrint('Co-Pilot: Failed to get purchase plan: $e');
-      if (state is CopilotLoaded) {
-        final current = state as CopilotLoaded;
-        final failedPurchase = newPurchase.copyWith(
-          aiAdvice: 'Fynx couldn\'t generate a plan right now.',
-          isAiLoading: false,
-        );
-        
-        await copilotRepository.savePlannedPurchase(failedPurchase);
+    if (state case final CopilotLoaded current) {
+      final updatedList = current.purchases
+          .map((p) => p.id == newPurchase.id ? advised : p)
+          .toList();
+      emit(current.copyWith(purchases: updatedList));
+    }
+  }
 
-        final updatedList = current.purchases.map((p) => p.id == newPurchase.id ? failedPurchase : p).toList();
-        emit(current.copyWith(purchases: updatedList));
-      }
+  /// Writes a planned purchase, logging rather than hiding a storage error:
+  /// the card is already on screen and the next load re-reads the truth.
+  Future<void> _save(PlannedPurchase purchase, String context) async {
+    if (await copilotRepository.savePlannedPurchase(purchase)
+        case Err(:final failure)) {
+      AppLogger.error('copilot', context, failure);
     }
   }
 
@@ -171,8 +180,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
     
-    await copilotRepository.deletePlannedPurchase(event.purchaseId);
-    
+    // The card stays put when the delete fails, so a second tap retries it
+    // instead of the list and the backend drifting apart.
+    if (await copilotRepository.deletePlannedPurchase(event.purchaseId)
+        case Err(:final failure)) {
+      AppLogger.error('copilot', 'planned purchase not deleted', failure);
+      return;
+    }
+
     emit(s.copyWith(
       purchases: s.purchases.where((p) => p.id != event.purchaseId).toList(),
     ));
@@ -192,14 +207,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     // there is nothing to save from here. It also means a failed call left
     // the challenge genuinely un-accepted — the UI must say so rather than
     // show a state the server does not have.
-    try {
-      await authRepository.awardOnyxPoints(
-        reason: 'challenge_accepted',
-        challengeId: challenge.id,
-      );
-    } catch (e) {
-      _challengeActionInFlight = false;
-      debugPrint('Challenge accept failed: $e');
+    final awarded = await authRepository.awardOnyxPoints(
+      reason: 'challenge_accepted',
+      challengeId: challenge.id,
+    );
+    _challengeActionInFlight = false;
+
+    if (awarded case Err(:final failure)) {
+      AppLogger.error('copilot', 'challenge accept failed', failure);
       emit(s.copyWith(
         challengeActionError: "Couldn't accept the challenge. Please try again.",
       ));
@@ -207,7 +222,6 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       return;
     }
 
-    _challengeActionInFlight = false;
     final updatedChallenge = challenge.copyWith(isAccepted: true);
     final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
     emit(s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList));
@@ -224,14 +238,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     // Same as accept: the server sets `isCompleted` and `completedAt` and
     // credits the fixed +100 in one transaction (audit H9). It also enforces
     // accept-before-complete, so this is not the only guard.
-    try {
-      await authRepository.awardOnyxPoints(
-        reason: 'challenge_completed',
-        challengeId: challenge.id,
-      );
-    } catch (e) {
-      _challengeActionInFlight = false;
-      debugPrint('Challenge completion failed: $e');
+    final awarded = await authRepository.awardOnyxPoints(
+      reason: 'challenge_completed',
+      challengeId: challenge.id,
+    );
+    _challengeActionInFlight = false;
+
+    if (awarded case Err(:final failure)) {
+      AppLogger.error('copilot', 'challenge completion failed', failure);
       emit(s.copyWith(
         challengeActionError: "Couldn't mark the challenge complete. Please try again.",
       ));
@@ -239,7 +253,6 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       return;
     }
 
-    _challengeActionInFlight = false;
     // `completedAt` is set server-side; this local value is only for the
     // current frame and is replaced by the stored one on the next load.
     final updatedChallenge = challenge.copyWith(
@@ -256,88 +269,99 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final s = state as CopilotLoaded;
 
     // IF refreshing and current isn't accepted, delete it to keep history clean
-    if (s.activeChallenge != null && !s.activeChallenge!.isAccepted) {
-      await copilotRepository.deleteChallenge(s.activeChallenge!.id);
+    final previous = s.activeChallenge;
+    if (previous != null && !previous.isAccepted) {
+      if (await copilotRepository.deleteChallenge(previous.id)
+          case Err(:final failure)) {
+        AppLogger.error('copilot', 'old challenge not removed', failure);
+      }
     }
 
     emit(s.copyWith(isChallengeLoading: true, clearChallenge: true));
 
-    try {
-      final transactions = transactionBloc.state.transactions;
-      final expenses = transactions.where((t) => !t.isIncome).toList();
-      final catSpend = <String, double>{};
-      for (final tx in expenses) {
-        catSpend[tx.category] = (catSpend[tx.category] ?? 0) + tx.amount;
-      }
-      final summary = catSpend.entries.take(5).map((e) => '${e.key}: ${e.value.round()} PKR').join(', ');
+    final transactions = transactionBloc.state.transactions;
+    final expenses = transactions.where((t) => !t.isIncome).toList();
+    final catSpend = <String, double>{};
+    for (final tx in expenses) {
+      catSpend[tx.category] = (catSpend[tx.category] ?? 0) + tx.amount;
+    }
+    final summary = catSpend.entries.take(5).map((e) => '${e.key}: ${e.value.round()} PKR').join(', ');
 
-      final challengeText = await chatRepository.generateWeeklyChallenge(
-        spendingSummary: summary,
-      );
+    final generated = await chatRepository.generateWeeklyChallenge(
+      spendingSummary: summary,
+    );
 
-      // Parse the AI response — expect "Title | Description" format
-      final parts = challengeText.split('|');
-      final title = parts[0].trim();
-      final desc = parts.length > 1 ? parts[1].trim() : 'Complete this challenge to boost your Health Score!';
-
-      final challenge = PennyChallenge(
-        id: DateTime.now().microsecondsSinceEpoch.toString(), // Use micro for uniqueness
-        title: title,
-        description: desc,
-        weekStart: DateTime.now(),
-      );
-
-      await copilotRepository.saveChallenge(challenge);
-
-      if (state is CopilotLoaded) {
-        final current = state as CopilotLoaded;
-        // Also remove the deleted challenge from the local list if it was there
-        final filteredChallenges = current.challenges.where((c) => c.id != (s.activeChallenge?.id ?? '')).toList();
-        
-        emit(current.copyWith(
-          activeChallenge: challenge,
-          challenges: [challenge, ...filteredChallenges],
-          isChallengeLoading: false,
-        ));
-      }
-    } catch (e) {
-      debugPrint('Co-Pilot: Failed to generate challenge: $e');
-      
-      final fallbacks = [
-        PennyChallenge(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          title: 'The 500 PKR Rule',
-          description: 'Wait 24 hours before any non-essential purchase over 500 PKR this week.',
-          weekStart: DateTime.now(),
-        ),
-        PennyChallenge(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          title: 'Subscription Review',
-          description: 'Find and cancel one recurring service you no longer truly need.',
-          weekStart: DateTime.now(),
-        ),
-        PennyChallenge(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          title: 'Meatless Monday',
-          description: 'Try cooking a vegetarian meal this Monday to save on grocery costs.',
-          weekStart: DateTime.now(),
-        ),
-      ];
-      
-      final fallback = fallbacks[DateTime.now().second % fallbacks.length];
-      
-      await copilotRepository.saveChallenge(fallback);
-
-      if (state is CopilotLoaded) {
-        final current = state as CopilotLoaded;
-        emit(current.copyWith(
-          activeChallenge: fallback,
-          challenges: [fallback, ...current.challenges],
-          isChallengeLoading: false,
-        ));
-      }
+    // A canned challenge beats an error message: the user still has
+    // something to do this week (audit H2).
+    final PennyChallenge challenge;
+    switch (generated) {
+      case Ok(:final value):
+        challenge = _parseChallenge(value);
+      case Err(:final failure):
+        AppLogger.error('copilot', 'challenge not generated', failure);
+        challenge = _fallbackChallenge();
     }
 
+    if (await copilotRepository.saveChallenge(challenge)
+        case Err(:final failure)) {
+      AppLogger.error('copilot', 'challenge not saved', failure);
+    }
+
+    if (state case final CopilotLoaded current) {
+      // Also remove the deleted challenge from the local list if it was there
+      final filteredChallenges = current.challenges
+          .where((c) => c.id != (previous?.id ?? ''))
+          .toList();
+
+      emit(current.copyWith(
+        activeChallenge: challenge,
+        challenges: [challenge, ...filteredChallenges],
+        isChallengeLoading: false,
+      ));
+    }
+  }
+
+  /// Reads the AI's "Title | Description" reply.
+  PennyChallenge _parseChallenge(String text) {
+    final parts = text.split('|');
+    return PennyChallenge(
+      id: DateTime.now().microsecondsSinceEpoch.toString(), // micro for uniqueness
+      title: parts[0].trim(),
+      description: parts.length > 1
+          ? parts[1].trim()
+          : 'Complete this challenge to boost your Health Score!',
+      weekStart: DateTime.now(),
+    );
+  }
+
+  /// One of a few hand-written challenges, for when the AI is unreachable.
+  PennyChallenge _fallbackChallenge() {
+    const fallbacks = [
+      (
+        title: 'The 500 PKR Rule',
+        description:
+            'Wait 24 hours before any non-essential purchase over 500 PKR this week.',
+      ),
+      (
+        title: 'Subscription Review',
+        description:
+            'Find and cancel one recurring service you no longer truly need.',
+      ),
+      (
+        title: 'Meatless Monday',
+        description:
+            'Try cooking a vegetarian meal this Monday to save on grocery costs.',
+      ),
+    ];
+
+    final now = DateTime.now();
+    final pick = fallbacks[now.second % fallbacks.length];
+    return PennyChallenge(
+      id: now.microsecondsSinceEpoch.toString(),
+      title: pick.title,
+      description: pick.description,
+      weekStart: now,
+    );
   }
 
 

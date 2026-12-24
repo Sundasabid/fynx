@@ -1,21 +1,17 @@
-// lib/src/presentation/pages/bloc/transaction_bloc.dart
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter/foundation.dart';
 
-import '../../config/constants/app_constants.dart';
+import '../../core/error/failures.dart';
+import '../../core/error/result.dart';
+import '../../domain/entities/transaction.dart';
 import '../../domain/usecases/transaction/add_transaction.dart';
-import '../../domain/usecases/transaction/get_transactions.dart';
 import '../../domain/usecases/transaction/delete_transaction.dart';
+import '../../domain/usecases/transaction/get_transactions.dart';
 import 'transaction_event.dart';
 import 'transaction_state.dart';
 
 class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
-  final AddTransactionUseCase addTransaction;
-  final GetTransactionsUseCase getTransactions;
-  final DeleteTransactionUseCase deleteTransaction;
-
   TransactionBloc({
     required this.addTransaction,
     required this.getTransactions,
@@ -26,95 +22,66 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     on<DeleteTransactionRequested>(_onDeleteTransaction);
   }
 
+  final AddTransactionUseCase addTransaction;
+  final GetTransactionsUseCase getTransactions;
+  final DeleteTransactionUseCase deleteTransaction;
+
   Future<void> _onLoadTransactions(
     LoadTransactionsRequested event,
     Emitter<TransactionState> emit,
   ) async {
-    emit(
-      state.copyWith(isLoading: true, errorMessage: null, addSuccess: false),
-    );
-
-    try {
-      final items = await getTransactions().timeout(AppConstants.networkTimeout);
-      emit(state.copyWith(isLoading: false, transactions: items));
-    } on TimeoutException {
-      emit(state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
-    }
+    emit(state.copyWith(isLoading: true, addSuccess: false));
+    await _reload(emit);
   }
 
   Future<void> _onAddTransaction(
     AddTransactionRequested event,
     Emitter<TransactionState> emit,
   ) async {
-    emit(
-      state.copyWith(isLoading: true, errorMessage: null, addSuccess: false),
-    );
+    emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    try {
-      await addTransaction(event.transaction).timeout(AppConstants.networkTimeout);
-      final items = await getTransactions().timeout(AppConstants.networkTimeout);
-
-      emit(
-        state.copyWith(isLoading: false, transactions: items, addSuccess: true),
-      );
-    } on TimeoutException {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: AppConstants.timeoutMessage,
-          addSuccess: false,
-        ),
-      );
-    } catch (e, stackTrace) {
-      debugPrint("TransactionBloc Error: $e");
-      debugPrint("Stacktrace: $stackTrace");
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: e.toString(),
-          addSuccess: false,
-        ),
-      );
+    if (await addTransaction(event.transaction) case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
     }
+    await _reload(emit, addSuccess: true);
   }
 
   Future<void> _onDeleteTransaction(
     DeleteTransactionRequested event,
     Emitter<TransactionState> emit,
   ) async {
-    emit(
-      state.copyWith(isLoading: true, errorMessage: null, addSuccess: false),
-    );
+    emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    try {
-      await deleteTransaction(event.transaction).timeout(AppConstants.networkTimeout);
-      final items = await getTransactions().timeout(AppConstants.networkTimeout);
+    if (await deleteTransaction(event.transaction) case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
+    }
+    await _reload(emit, deleteSuccess: true);
+  }
 
-      emit(
-        state.copyWith(
-          isLoading: false,
-          transactions: items,
-          deleteSuccess: true,
-        ),
-      );
-    } on TimeoutException {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: AppConstants.timeoutMessage,
-          deleteSuccess: false,
-        ),
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: e.toString(),
-          deleteSuccess: false,
-        ),
-      );
+  /// Re-reads the list after any change.
+  ///
+  /// The repository already converts timeouts and backend errors into a
+  /// `Failure`, so there is nothing to catch here and nothing to stringify:
+  /// this used to store `e.toString()` straight into state (audit H2).
+  Future<void> _reload(
+    Emitter<TransactionState> emit, {
+    bool addSuccess = false,
+    bool deleteSuccess = false,
+  }) async {
+    switch (await getTransactions()) {
+      case Ok(:final List<TransactionEntity> value):
+        emit(
+          state.copyWith(
+            isLoading: false,
+            transactions: value,
+            addSuccess: addSuccess,
+            deleteSuccess: deleteSuccess,
+          ),
+        );
+      case Err(:final Failure failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 }

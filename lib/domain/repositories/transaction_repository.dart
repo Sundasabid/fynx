@@ -1,19 +1,18 @@
+import '../../core/error/result.dart';
 import '../entities/transaction.dart';
 
 /// Contract for transaction data operations.
 ///
-/// Domain layer depends ONLY on this interface.
-/// Data layer provides the implementation.
+/// The domain layer depends ONLY on this interface. Every method returns a
+/// [Result], never throws: the data layer maps backend exceptions to
+/// `Failure` so nothing above it has to know what a `FirebaseException` is.
 abstract class TransactionRepository {
-  /// Add a new transaction
-  /// - manual (now)
-  /// - receipt / sms (later)
-  Future<void> addTransaction(TransactionEntity transaction);
+  /// Adds a transaction (manual, receipt, SMS or voice).
+  Future<Result<void>> addTransaction(TransactionEntity transaction);
 
-  /// Fetch all transactions
-  /// Used by History & Analytics
-  Future<List<TransactionEntity>> getTransactions();
+  /// Fetches transactions, newest first.
+  Future<Result<List<TransactionEntity>>> getTransactions();
 
-  /// Delete a transaction by ID
-  Future<void> deleteTransaction(String id);
+  /// Deletes a transaction by its id.
+  Future<Result<void>> deleteTransaction(String id);
 }

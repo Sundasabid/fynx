@@ -1,14 +1,16 @@
 import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../domain/repositories/category_repository.dart';
+
+import '../../../core/error/failures.dart';
+import '../../../core/error/result.dart';
+import '../../../data/error/firebase_error_mapper.dart';
 import '../../../domain/entities/category.dart';
+import '../../../domain/repositories/category_repository.dart';
 import 'category_event.dart';
 import 'category_state.dart';
 
 class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
-  final CategoryRepository _categoryRepository;
-  StreamSubscription<List<CategoryEntity>>? _categorySubscription;
-
   CategoryBloc({required CategoryRepository categoryRepository})
     : _categoryRepository = categoryRepository,
       super(const CategoryState()) {
@@ -21,6 +23,17 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
     on<CategoriesError>(_onCategoriesError);
   }
 
+  final CategoryRepository _categoryRepository;
+  StreamSubscription<List<CategoryEntity>>? _categorySubscription;
+
+  /// Cancels the Firestore snapshot listener (audit M1). Without this the
+  /// subscription outlives the bloc and keeps delivering.
+  @override
+  Future<void> close() async {
+    await _categorySubscription?.cancel();
+    return super.close();
+  }
+
   Future<void> _onLoadCategories(
     LoadCategoriesRequested event,
     Emitter<CategoryState> emit,
@@ -29,7 +42,10 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
     await _categorySubscription?.cancel();
     _categorySubscription = _categoryRepository.getCategories().listen(
       (categories) => add(CategoriesUpdated(categories)),
-      onError: (error) => add(CategoriesError(error.toString())),
+      // The stream carries a raw backend error; map it here so state only
+      // ever holds a Failure.
+      onError: (Object error) =>
+          add(CategoriesError(FirebaseErrorMapper.map(error))),
     );
   }
 
@@ -47,67 +63,38 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
 
   void _onCategoriesError(CategoriesError event, Emitter<CategoryState> emit) {
     emit(
-      state.copyWith(status: CategoryStatus.error, errorMessage: event.message),
+      state.copyWith(status: CategoryStatus.error, failure: event.failure),
     );
   }
 
   Future<void> _onAddCategory(
     AddCategoryRequested event,
     Emitter<CategoryState> emit,
-  ) async {
-    try {
-      await _categoryRepository.addCategory(event.category);
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
-    }
-  }
+  ) => _write(emit, () => _categoryRepository.addCategory(event.category));
 
   Future<void> _onUpdateCategory(
     UpdateCategoryRequested event,
     Emitter<CategoryState> emit,
-  ) async {
-    try {
-      await _categoryRepository.updateCategory(event.category);
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
-    }
-  }
+  ) => _write(emit, () => _categoryRepository.updateCategory(event.category));
 
   Future<void> _onDeleteCategory(
     DeleteCategoryRequested event,
     Emitter<CategoryState> emit,
-  ) async {
-    try {
-      await _categoryRepository.deleteCategory(event.id);
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
-    }
-  }
+  ) => _write(emit, () => _categoryRepository.deleteCategory(event.id));
 
   Future<void> _onResetCategories(
     ResetCategoriesRequested event,
     Emitter<CategoryState> emit,
+  ) => _write(emit, _categoryRepository.resetToDefaults);
+
+  /// The live stream delivers the new list, so a successful write emits
+  /// nothing here; only a failure changes state.
+  Future<void> _write(
+    Emitter<CategoryState> emit,
+    Future<Result<void>> Function() write,
   ) async {
-    try {
-      await _categoryRepository.resetToDefaults();
-    } catch (e) {
-      emit(state.copyWith(errorMessage: e.toString()));
+    if (await write() case Err(:final Failure failure)) {
+      emit(state.copyWith(status: CategoryStatus.error, failure: failure));
     }
   }
-
-  // Internal events
-  @override
-  void onEvent(CategoryEvent event) {
-    super.onEvent(event);
-  }
-
-  // Need to register handlers for internal events if I use them,
-  // but better to just use a custom event or make them public if valid.
-  // Actually, I should add these internal events to the event file or make them private classes here if I want to use `add`.
-  // For simplicity and cleaner bloc pattern let's add them to the main event class but hide them if possible, or just public.
-  // Wait, I can't add private classes to public standard blocs easily without casting.
-  // Let's just make `_CategoriesUpdated` a public event `CategoriesUpdated` in the event file but keep it internal to logic.
 }
-
-// Add these to category_event.dart (I will perform a multi-file edit or just fix it now)
-// Actually I will just fix category_event.dart to include these, or handle subscription differently.

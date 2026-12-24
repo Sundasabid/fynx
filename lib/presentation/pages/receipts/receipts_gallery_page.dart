@@ -105,7 +105,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
                         count: receipts.length,
                         total: receipts.fold<double>(
                           0,
-                          (sum, r) => sum + (r.amount as num).toDouble(),
+                          (sum, r) => sum + r.amount.toDouble(),
                         ),
                       ),
                     ),

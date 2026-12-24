@@ -1,8 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../config/constants/app_constants.dart';
+import '../../../core/error/result.dart';
 import '../../../domain/entities/receipt.dart';
 import 'receipt_event.dart';
 import 'receipt_state.dart';
@@ -31,14 +29,7 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
     Emitter<ReceiptState> emit,
   ) async {
     emit(ReceiptLoading());
-    try {
-      final receipts = await getReceipts().timeout(AppConstants.networkTimeout); // NO PARAMS
-      emit(ReceiptsLoaded(receipts));
-    } on TimeoutException {
-      emit(ReceiptFailure(AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(ReceiptFailure(e.toString()));
-    }
+    await _emitGallery(emit);
   }
 
   Future<void> _onSaveReceipt(
@@ -46,26 +37,25 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
     Emitter<ReceiptState> emit,
   ) async {
     emit(ReceiptLoading());
-    try {
-      await saveReceipt(
-        ReceiptEntity(
-          id: event.receiptId,
-          imagePath: event.imagePath,
-          merchantName: event.merchantName,
-          amount: event.amount,
-          category: event.category,
-          dateTime: event.dateTime,
-        ),
-      ).timeout(AppConstants.networkTimeout);
 
-      // reload gallery immediately
-      final receipts = await getReceipts().timeout(AppConstants.networkTimeout); // NO PARAMS
-      emit(ReceiptsLoaded(receipts));
-    } on TimeoutException {
-      emit(ReceiptFailure(AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(ReceiptFailure(e.toString()));
+    final saved = await saveReceipt(
+      ReceiptEntity(
+        id: event.receiptId,
+        imagePath: event.imagePath,
+        merchantName: event.merchantName,
+        amount: event.amount,
+        category: event.category,
+        dateTime: event.dateTime,
+      ),
+    );
+
+    if (saved case Err(:final failure)) {
+      emit(ReceiptFailure(failure));
+      return;
     }
+
+    // Reload the gallery so the new receipt shows up immediately.
+    await _emitGallery(emit);
   }
 
   Future<void> _onDeleteReceipt(
@@ -73,14 +63,26 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
     Emitter<ReceiptState> emit,
   ) async {
     emit(ReceiptLoading());
-    try {
-      await deleteReceipt(event.receipt).timeout(AppConstants.networkTimeout);
-      final receipts = await getReceipts().timeout(AppConstants.networkTimeout);
-      emit(ReceiptsLoaded(receipts));
-    } on TimeoutException {
-      emit(ReceiptFailure(AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(ReceiptFailure(e.toString()));
+
+    if (await deleteReceipt(event.receipt) case Err(:final failure)) {
+      emit(ReceiptFailure(failure));
+      return;
+    }
+
+    await _emitGallery(emit);
+  }
+
+  /// Re-reads the gallery after any change.
+  ///
+  /// The repository already turns timeouts and backend errors into a
+  /// `Failure`, so there is nothing to catch here and nothing to stringify:
+  /// this used to emit `e.toString()` straight to the screen (audit H2).
+  Future<void> _emitGallery(Emitter<ReceiptState> emit) async {
+    switch (await getReceipts()) {
+      case Ok(:final value):
+        emit(ReceiptsLoaded(value));
+      case Err(:final failure):
+        emit(ReceiptFailure(failure));
     }
   }
 }

@@ -1,4 +1,6 @@
 import 'package:equatable/equatable.dart';
+
+import '../../../core/error/failures.dart';
 import '../../../domain/entities/category.dart';
 
 abstract class CategoryEvent extends Equatable {
@@ -40,9 +42,11 @@ class CategoriesUpdated extends CategoryEvent {
   List<Object?> get props => [categories];
 }
 
+/// A failure arriving from the category stream, already mapped by the data
+/// layer — never raw exception text (audit H2).
 class CategoriesError extends CategoryEvent {
-  final String message;
-  const CategoriesError(this.message);
+  final Failure failure;
+  const CategoriesError(this.failure);
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [failure];
 }

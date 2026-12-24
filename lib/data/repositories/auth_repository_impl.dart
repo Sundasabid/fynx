@@ -2,58 +2,46 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:flutter/foundation.dart';
+
 import '../../config/constants/app_constants.dart';
+import '../../core/error/failures.dart';
+import '../../core/error/result.dart';
+import '../../core/utils/app_logger.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../error/firebase_error_mapper.dart';
 import '../services/supabase_functions_client.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  final firebase_auth.FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
-
   AuthRepositoryImpl({
     firebase_auth.FirebaseAuth? firebaseAuth,
     FirebaseFirestore? firestore,
-  })  : _auth = firebaseAuth ?? firebase_auth.FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  }) : _auth = firebaseAuth ?? firebase_auth.FirebaseAuth.instance,
+       _firestore = firestore ?? FirebaseFirestore.instance;
 
-  /// Private helper to map Firebase errors to user-friendly messages.
-  ///
-  /// `user-not-found` deliberately maps to the same generic message as
-  /// `wrong-password`/`invalid-credential` — surfacing a distinct "no such
-  /// user" message lets an attacker enumerate which emails are registered.
-  String _mapFirebaseError(firebase_auth.FirebaseAuthException e) {
-    switch (e.code) {
-      case 'user-not-found':
-      case 'wrong-password':
-      case 'invalid-credential':
-        return 'Incorrect email or password.';
-      case 'email-already-in-use':
-        return 'An account already exists for this email.';
-      case 'invalid-email':
-        return 'The email address is badly formatted.';
-      case 'weak-password':
-        return 'The password is too weak.';
-      case 'too-many-requests':
-        return 'Too many login attempts. Please try again later.';
-      default:
-        return e.message ?? 'An unknown error occurred.';
-    }
+  final firebase_auth.FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+
+  DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
+      _firestore.collection('users').doc(uid);
+
+  /// Throws [UnauthorizedFailure], which `guard` returns as an `Err`.
+  firebase_auth.User _requireUser() {
+    final user = _auth.currentUser;
+    if (user == null) throw const UnauthorizedFailure();
+    return user;
   }
 
-  /// Combine FirebaseAuth stream with Firestore user document
+  /// Auth state combined with the Firestore profile document.
   @override
   Stream<UserEntity> get user {
     return _auth.authStateChanges().asyncMap((firebaseUser) async {
-      if (firebaseUser == null) {
-        return UserEntity.empty;
-      }
-      
+      if (firebaseUser == null) return UserEntity.empty;
+
       try {
-        final doc = await _firestore.collection('users').doc(firebaseUser.uid).get();
-        if (doc.exists) {
-          final data = doc.data()!;
+        final doc = await _userDoc(firebaseUser.uid).get();
+        final data = doc.data();
+        if (doc.exists && data != null) {
           return UserEntity(
             id: firebaseUser.uid,
             email: firebaseUser.email ?? '',
@@ -63,11 +51,11 @@ class AuthRepositoryImpl implements AuthRepository {
             onyxPoints: data['onyxPoints'] ?? 0,
           );
         }
-      } catch (e) {
-        debugPrint("Error fetching user document: $e");
+      } catch (error) {
+        AppLogger.error('auth', 'profile fetch failed', error);
       }
 
-      // Fallback if Firestore doc is missing or errors out
+      // The auth account exists but the profile document does not.
       return UserEntity(
         id: firebaseUser.uid,
         email: firebaseUser.email ?? '',
@@ -77,174 +65,171 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<UserEntity> signUp({
+  Future<Result<UserEntity>> signUp({
     required String email,
     required String password,
     required String fullName,
   }) async {
     try {
-      // Note: if createUserWithEmailAndPassword throws 'email-already-in-use',
-      // we deliberately do NOT try to sign in with the submitted password to
-      // "resume" a possibly-interrupted signup — doing so would mean the
-      // signup form performs a real login attempt against an arbitrary
-      // existing account using attacker-supplied credentials, i.e. a
-      // password-guessing oracle hidden behind "Create Account". A
-      // genuinely interrupted signup (Auth account created, Firestore
-      // profile never written) should be resumed server-side (e.g. a Cloud
-      // Function using the Admin SDK to look up the account by email
-      // without needing its password) rather than from the client.
-      final userCredential = await _auth
-          .createUserWithEmailAndPassword(email: email.trim(), password: password)
+      // If createUserWithEmailAndPassword throws 'email-already-in-use' we
+      // deliberately do NOT try to sign in with the submitted password to
+      // "resume" a possibly-interrupted signup: that would make the signup
+      // form perform a real login attempt against an arbitrary existing
+      // account with attacker-supplied credentials — a password-guessing
+      // oracle behind "Create Account". A genuinely interrupted signup is
+      // resumed server-side with the Admin SDK, not from the client.
+      final credential = await _auth
+          .createUserWithEmailAndPassword(
+            email: email.trim(),
+            password: password,
+          )
           .timeout(AppConstants.networkTimeout);
-      final firebaseUser = userCredential.user;
 
-      if (firebaseUser == null) throw Exception("Signup failed: User is null");
+      final firebaseUser = credential.user;
+      if (firebaseUser == null) {
+        return const Err(UnknownFailure(debugDetail: 'signUp: user was null'));
+      }
 
-      // Set Display Name
-      await firebaseUser.updateDisplayName(fullName).timeout(AppConstants.networkTimeout);
+      await firebaseUser
+          .updateDisplayName(fullName)
+          .timeout(AppConstants.networkTimeout);
 
-      // Create Firestore User Document. merge:true makes this safe to re-run
-      // without clobbering anything already written.
+      // merge:true makes the profile write safe to re-run.
       try {
-        await _firestore.collection('users').doc(firebaseUser.uid).set({
-          'email': email.trim(),
-          'fullName': fullName.trim(),
-          'createdAt': FieldValue.serverTimestamp(),
-          'monthlyIncome': 0.0,
-          'currency': 'USD',
-          'onyxPoints': 0,
-          'requiresEmailVerification': true, // Strict verification for new users
-        }, SetOptions(merge: true)).timeout(AppConstants.networkTimeout);
+        await _userDoc(firebaseUser.uid)
+            .set({
+              'email': email.trim(),
+              'fullName': fullName.trim(),
+              'createdAt': FieldValue.serverTimestamp(),
+              'monthlyIncome': 0.0,
+              'currency': 'USD',
+              'onyxPoints': 0,
+              'requiresEmailVerification': true,
+            }, SetOptions(merge: true))
+            .timeout(AppConstants.networkTimeout);
       } on TimeoutException {
-        // The Auth account exists but we don't know if the profile write
-        // landed. We deliberately don't delete the account or retry the
-        // write from here — see the note on the client-side "resume" logic
-        // that used to live in this file for why that's handled server-side
-        // (a Cloud Function) instead.
-        throw Exception(
-          "Your account was created, but we couldn't confirm your profile was "
-          "saved (connection timed out). Please contact support or try "
-          "resetting your password to regain access.",
+        // The auth account exists but we cannot tell whether the profile
+        // write landed. Deleting the account or retrying from here is worse
+        // than saying so: recovery belongs server-side.
+        return const Err(
+          ServerFailure(
+            message:
+                'Your account was created, but we could not confirm your '
+                'profile was saved. Try signing in, or reset your password.',
+            debugDetail: 'signUp: profile write timed out',
+          ),
         );
       }
 
-      // Send Verification Email
       try {
-        await firebaseUser.sendEmailVerification().timeout(AppConstants.networkTimeout);
-        if (kDebugMode) {
-          debugPrint('Verification email sent to $email');
-        }
-      } catch (e) {
-        debugPrint('Failed to send verification email: $e');
-        // Delete user if we couldn't send the verification email to prevent orphaned unverified accounts
+        await firebaseUser.sendEmailVerification().timeout(
+          AppConstants.networkTimeout,
+        );
+      } catch (error) {
+        // Remove the account rather than leave one that can never verify.
         await firebaseUser.delete();
-        throw Exception("Failed to send verification email. Please try signing up again.");
+        return Err(
+          ServerFailure(
+            message:
+                "We couldn't send your verification email. "
+                'Please try signing up again.',
+            debugDetail: 'sendEmailVerification: $error',
+          ),
+        );
       }
 
-      // Instantly sign out to force user to verify email first
+      // Sign straight back out so the address must be confirmed first.
       await _auth.signOut();
 
-      return UserEntity(
-        id: firebaseUser.uid,
-        email: email.trim(),
-        displayName: fullName.trim(),
+      return Ok(
+        UserEntity(
+          id: firebaseUser.uid,
+          email: email.trim(),
+          displayName: fullName.trim(),
+        ),
       );
-    } on firebase_auth.FirebaseAuthException catch (e) {
-      throw Exception(_mapFirebaseError(e));
-    } on TimeoutException {
-      throw Exception(AppConstants.timeoutMessage);
-    } catch (e) {
-      if (e is Exception) rethrow; // preserve our own clear messages above
-      throw Exception("An unexpected error occurred during sign up.");
+    } catch (error) {
+      return Err(FirebaseErrorMapper.map(error));
     }
   }
 
   @override
-  Future<void> signIn({
+  Future<Result<void>> signIn({
     required String email,
     required String password,
   }) async {
     try {
-      final userCredential = await _auth
+      final credential = await _auth
           .signInWithEmailAndPassword(email: email.trim(), password: password)
           .timeout(AppConstants.networkTimeout);
 
-      final firebaseUser = userCredential.user;
-      if (firebaseUser == null) throw Exception("User is null after sign in.");
+      if (credential.user == null) {
+        return const Err(UnknownFailure(debugDetail: 'signIn: user was null'));
+      }
 
-      // Reload user to get latest emailVerified status
-      await firebaseUser.reload().timeout(AppConstants.networkTimeout);
-      final updatedUser = _auth.currentUser;
-      if (updatedUser == null) throw Exception("User not found after reload.");
+      // Reload to pick up the latest emailVerified value.
+      await credential.user!.reload().timeout(AppConstants.networkTimeout);
+      final current = _auth.currentUser;
+      if (current == null) {
+        return const Err(
+          UnknownFailure(debugDetail: 'signIn: user gone after reload'),
+        );
+      }
 
-      // Check legacy vs new
-      bool requiresVerification = false;
+      var requiresVerification = false;
       try {
-        final doc = await _firestore
-            .collection('users')
-            .doc(updatedUser.uid)
-            .get()
-            .timeout(AppConstants.networkTimeout);
-        if (doc.exists && doc.data()!.containsKey('requiresEmailVerification')) {
-          requiresVerification = doc.data()!['requiresEmailVerification'] == true;
-        }
-      } catch (e) {
-        debugPrint("Error checking verification requirement: $e");
+        final doc = await _userDoc(
+          current.uid,
+        ).get().timeout(AppConstants.networkTimeout);
+        requiresVerification = doc.data()?['requiresEmailVerification'] == true;
+      } catch (error) {
+        AppLogger.error('auth', 'verification flag check failed', error);
       }
 
-      // Strict Verification Check for users who require it
-      if (requiresVerification && !updatedUser.emailVerified) {
+      if (requiresVerification && !current.emailVerified) {
         await _auth.signOut();
-        throw Exception('unverified_email');
+        // Its own failure type, so the login screen can offer to resend
+        // instead of string-matching the message (audit H2).
+        return Err(EmailNotVerifiedFailure(email: email.trim()));
       }
-    } on firebase_auth.FirebaseAuthException catch (e) {
-      throw Exception(_mapFirebaseError(e));
-    } on TimeoutException {
-      throw Exception(AppConstants.timeoutMessage);
-    } catch (e) {
-      if (e.toString().contains('unverified_email')) rethrow;
-      throw Exception("An unexpected error occurred during sign in.");
+
+      return const Ok(null);
+    } catch (error) {
+      return Err(FirebaseErrorMapper.map(error));
     }
   }
 
   @override
-  Future<void> signOut() async {
-    try {
-      await _auth.signOut();
-    } catch (e) {
-      throw Exception("Logout failed.");
-    }
-  }
+  Future<Result<void>> signOut() =>
+      FirebaseErrorMapper.guard(() => _auth.signOut());
 
+  /// Reports success for any well-formed address, whether or not an account
+  /// exists: a distinct "no such user" reply would let an attacker enumerate
+  /// which emails are registered.
   @override
-  Future<void> sendPasswordResetEmail(String email) async {
+  Future<Result<void>> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
     } on firebase_auth.FirebaseAuthException catch (e) {
-      // Deliberately swallow "account doesn't exist" style errors — the UI
-      // must show the same "check your inbox" outcome whether or not the
-      // email is registered, otherwise this becomes an enumeration oracle.
       if (e.code == 'user-not-found' || e.code == 'invalid-email') {
         _revokeSessionsForPasswordResetBestEffort(email);
-        return;
+        return const Ok(null);
       }
-      throw Exception("Failed to send reset email.");
-    } catch (e) {
-      throw Exception("Failed to send reset email.");
+      return Err(FirebaseErrorMapper.map(e));
+    } catch (error) {
+      return Err(FirebaseErrorMapper.map(error));
     }
 
-    // Firebase's own reset page (outside this app) doesn't revoke the
-    // user's existing sessions when the reset completes, so a stolen
-    // session would otherwise survive a password reset indefinitely.
-    // Revoking now, at request time, closes that — see
-    // functions/index.js:revokeSessionsForPasswordReset for the trade-off.
+    // Firebase's own reset page does not revoke existing sessions when the
+    // reset completes, so a stolen session would otherwise survive a
+    // password reset indefinitely. Revoking at request time closes that.
     _revokeSessionsForPasswordResetBestEffort(email);
+    return const Ok(null);
   }
 
   void _revokeSessionsForPasswordResetBestEffort(String email) {
-    // Fire-and-forget: this is a defense-in-depth side effect, not the
-    // primary reset flow — a network hiccup here must never surface as a
-    // "reset failed" error to the user.
+    // Fire-and-forget: defence in depth, not the primary reset flow. A
+    // network hiccup here must never surface as "reset failed".
     unawaited(() async {
       try {
         await SupabaseFunctionsClient.invoke(
@@ -253,95 +238,97 @@ class AuthRepositoryImpl implements AuthRepository {
           body: {'email': email.trim()},
         );
       } catch (_) {
-        // Best-effort only — swallow.
+        // Best effort only.
       }
     }());
   }
 
   @override
-  Future<void> resendVerificationEmail({
+  Future<Result<void>> resendVerificationEmail({
     required String email,
     required String password,
-  }) async {
-    try {
-      final userCredential = await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      final user = userCredential.user;
-      if (user != null && !user.emailVerified) {
-        await user.sendEmailVerification();
-      }
-      await _auth.signOut();
-    } on firebase_auth.FirebaseAuthException catch (e) {
-      throw Exception(_mapFirebaseError(e));
-    } catch (e) {
-      throw Exception("Failed to resend verification email.");
+  }) => FirebaseErrorMapper.guard(() async {
+    final credential = await _auth.signInWithEmailAndPassword(
+      email: email.trim(),
+      password: password,
+    );
+    final user = credential.user;
+    if (user != null && !user.emailVerified) {
+      await user.sendEmailVerification();
     }
-  }
+    await _auth.signOut();
+  });
 
   @override
-  Future<void> updateFinancialProfile({
+  Future<Result<void>> updateFinancialProfile({
     double? monthlyIncome,
     String? currency,
-  }) async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception("User not authenticated.");
+  }) => FirebaseErrorMapper.guard(() async {
+    final updates = <String, dynamic>{
+      if (monthlyIncome != null) 'monthlyIncome': monthlyIncome,
+      if (currency != null) 'currency': currency,
+    };
+    if (updates.isEmpty) return;
+    await _userDoc(_requireUser().uid).update(updates);
+  });
 
-    final updates = <String, dynamic>{};
-    if (monthlyIncome != null) updates['monthlyIncome'] = monthlyIncome;
-    if (currency != null) updates['currency'] = currency;
+  /// Stores the user's name once, as `fullName` (audit H3).
+  @override
+  Future<Result<void>> updateProfile({String? fullName}) =>
+      FirebaseErrorMapper.guard(() async {
+        final trimmed = fullName?.trim();
+        if (trimmed == null || trimmed.isEmpty) return;
 
-    if (updates.isNotEmpty) {
-      await _firestore.collection('users').doc(user.uid).update(updates);
-    }
-  }
+        final user = _requireUser();
+        await _userDoc(user.uid).update({'fullName': trimmed});
+        // Keep the Auth display name in step so a missing profile document
+        // still falls back to the right name.
+        await user.updateDisplayName(trimmed);
+      });
 
   @override
-  Future<void> awardOnyxPoints({
+  Future<Result<void>> updatePreferences({String? currency}) =>
+      FirebaseErrorMapper.guard(() async {
+        if (currency == null || currency.isEmpty) return;
+        await _userDoc(_requireUser().uid).update({'currency': currency});
+      });
+
+  @override
+  Future<Result<void>> awardOnyxPoints({
     required String reason,
     required String challengeId,
-  }) async {
-    if (_auth.currentUser == null) throw Exception("User not authenticated.");
-
+  }) => FirebaseErrorMapper.guard(() async {
+    _requireUser();
     await SupabaseFunctionsClient.invoke(
       'award-onyx-points',
       body: {'reason': reason, 'challengeId': challengeId},
     );
-  }
+  });
 
   @override
-  Future<void> revokeAllSessions() async {
-    if (_auth.currentUser == null) throw Exception("User not authenticated.");
-    await SupabaseFunctionsClient.invoke('revoke-sessions');
-  }
+  Future<Result<void>> revokeAllSessions() =>
+      FirebaseErrorMapper.guard(() async {
+        _requireUser();
+        await SupabaseFunctionsClient.invoke('revoke-sessions');
+      });
 
   @override
-  Future<void> updateEmail({
+  Future<Result<void>> updateEmail({
     required String newEmail,
     required String password,
-  }) async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception("User not authenticated.");
+  }) => FirebaseErrorMapper.guard(() async {
+    final user = _requireUser();
+    final currentEmail = user.email;
+    if (currentEmail == null) throw const UnauthorizedFailure();
 
-    try {
-      // Re-authenticate before sensitive operation
-      final cred = firebase_auth.EmailAuthProvider.credential(
-        email: user.email!,
+    // Re-authenticate before a sensitive change.
+    await user.reauthenticateWithCredential(
+      firebase_auth.EmailAuthProvider.credential(
+        email: currentEmail,
         password: password,
-      );
-      await user.reauthenticateWithCredential(cred);
-      
-      await user.verifyBeforeUpdateEmail(newEmail.trim());
-      
-      // Also update in Firestore
-      await _firestore.collection('users').doc(user.uid).update({
-        'email': newEmail.trim(),
-      });
-    } on firebase_auth.FirebaseAuthException catch (e) {
-      throw Exception(_mapFirebaseError(e));
-    } catch (e) {
-      throw Exception("Failed to update email.");
-    }
-  }
+      ),
+    );
+    await user.verifyBeforeUpdateEmail(newEmail.trim());
+    await _userDoc(user.uid).update({'email': newEmail.trim()});
+  });
 }

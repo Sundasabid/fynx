@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/error/result.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../domain/entities/credit_score.dart';
 import '../../../domain/repositories/credit_score_repository.dart';
 import '../../../domain/usecases/credit_score/calculate_credit_score.dart';
@@ -64,22 +66,23 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
     LoadCreditScoreRequested event,
     Emitter<CreditScoreState> emit,
   ) async {
-    try {
-      final entity = CreditScoreCalculator.calculate(
-        transactions: transactionBloc.state.transactions,
-        budgets: budgetBloc.state.budgets,
-        debts: debtBloc.state.debts,
-        totalSavedInVaults: vaultBloc.state.totalSavedInVaults,
-      );
+    final entity = CreditScoreCalculator.calculate(
+      transactions: transactionBloc.state.transactions,
+      budgets: budgetBloc.state.budgets,
+      debts: debtBloc.state.debts,
+      totalSavedInVaults: vaultBloc.state.totalSavedInVaults,
+    );
 
-      var finalEntity = entity;
-      if (entity.hasEnoughData) {
-        finalEntity = await _withTrend(entity);
-      }
+    if (!entity.hasEnoughData) {
+      emit(CreditScoreLoaded(entity));
+      return;
+    }
 
-      emit(CreditScoreLoaded(finalEntity));
-    } catch (e) {
-      emit(CreditScoreError(e.toString()));
+    switch (await _withTrend(entity)) {
+      case Ok(:final value):
+        emit(CreditScoreLoaded(value));
+      case Err(:final failure):
+        emit(CreditScoreError(failure));
     }
   }
 
@@ -87,25 +90,28 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
   /// previous calendar month exists, attaches it as [previousMonthScore] —
   /// never a snapshot from further back, so the UI never mislabels an
   /// older score as "last month".
-  Future<CreditScoreEntity> _withTrend(CreditScoreEntity entity) async {
+  Future<Result<CreditScoreEntity>> _withTrend(CreditScoreEntity entity) async {
     final now = DateTime.now();
     final monthKey = _monthKey(now);
     final previousMonthKey = _monthKey(DateTime(now.year, now.month - 1));
 
-    await repository.saveSnapshot(
+    final saved = await repository.saveSnapshot(
       CreditScoreSnapshot(monthKey: monthKey, overallScore: entity.overallScore, savedAt: now),
     );
+    if (saved case Err(:final failure)) return Err(failure);
 
     final history = await repository.getRecentSnapshots(months: 3);
+    if (history case Err(:final failure)) return Err(failure);
+
     CreditScoreSnapshot? previous;
-    for (final s in history) {
+    for (final s in history.valueOr(const [])) {
       if (s.monthKey == previousMonthKey) {
         previous = s;
         break;
       }
     }
 
-    return entity.copyWith(previousMonthScore: previous?.overallScore);
+    return Ok(entity.copyWith(previousMonthScore: previous?.overallScore));
   }
 
   Future<void> _onSubmitReferral(
@@ -117,15 +123,20 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
     if (s.referralSubmitted || s.isSubmittingReferral) return;
 
     emit(s.copyWith(isSubmittingReferral: true));
-    try {
-      await repository.saveReferralConsent(
-        score: s.score.overallScore,
-        band: s.score.band,
-      );
-      emit(s.copyWith(referralSubmitted: true, isSubmittingReferral: false));
-    } catch (e) {
+
+    final consent = await repository.saveReferralConsent(
+      score: s.score.overallScore,
+      band: s.score.band,
+    );
+    if (consent case Err(:final failure)) {
+      // The score itself is still valid, so the screen stays as it is and
+      // the button simply becomes tappable again.
+      AppLogger.error('credit_score', 'referral consent not saved', failure);
       emit(s.copyWith(isSubmittingReferral: false));
+      return;
     }
+
+    emit(s.copyWith(referralSubmitted: true, isSubmittingReferral: false));
   }
 
   static String _monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';

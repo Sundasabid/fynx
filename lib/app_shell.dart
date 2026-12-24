@@ -35,8 +35,9 @@ class _AppShellState extends State<AppShell> {
           if (state.addSuccess) {
             AppToast.success(context, 'Transaction Logged!');
           }
-          if (state.errorMessage != null) {
-            AppToast.error(context, 'Error: ${state.errorMessage}');
+          final error = state.errorMessage;
+          if (error != null) {
+            AppToast.error(context, error);
           }
         },
         child: SafeArea(

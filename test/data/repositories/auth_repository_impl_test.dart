@@ -9,6 +9,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:penny/core/error/failures.dart';
 import 'package:penny/data/repositories/auth_repository_impl.dart';
 
 class MockFirebaseAuth extends Mock implements FirebaseAuth {}
@@ -37,12 +38,17 @@ void main() {
         ),
       ).thenThrow(FirebaseAuthException(code: code));
 
-      try {
-        await repo.signIn(email: 'victim@example.com', password: 'whatever');
-        fail('Expected signIn to throw for code "$code"');
-      } catch (e) {
-        return e.toString();
+      final result = await repo.signIn(
+        email: 'victim@example.com',
+        password: 'whatever',
+      );
+      final failure = result.failureOrNull;
+      if (failure == null) {
+        fail('Expected signIn to fail for code "$code"');
       }
+      // The user-facing message is what an attacker sees, so that is what
+      // has to be identical for both codes.
+      return failure.userMessage;
     }
 
     test(
@@ -93,10 +99,8 @@ void main() {
         () => mockAuth.sendPasswordResetEmail(email: any(named: 'email')),
       ).thenThrow(FirebaseAuthException(code: 'network-request-failed'));
 
-      expect(
-        () => repo.sendPasswordResetEmail('victim@example.com'),
-        throwsA(isA<Exception>()),
-      );
+      final result = await repo.sendPasswordResetEmail('victim@example.com');
+      expect(result.failureOrNull, isA<NetworkFailure>());
     });
   });
 
@@ -122,10 +126,13 @@ void main() {
         'requiresEmailVerification': true,
       });
 
-      await expectLater(
-        () => repo.signIn(email: 'unverified@example.com', password: 'whatever'),
-        throwsA(predicate((e) => e.toString().contains('unverified_email'))),
+      final result = await repo.signIn(
+        email: 'unverified@example.com',
+        password: 'whatever',
       );
+      // A typed failure, not a string the UI has to sniff for
+      // 'unverified_email' (audit H2).
+      expect(result.failureOrNull, isA<EmailNotVerifiedFailure>());
 
       // Must not leave an authenticated session behind for an unverified user.
       verify(() => mockAuth.signOut()).called(1);
@@ -165,14 +172,12 @@ void main() {
         ),
       ).thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
 
-      await expectLater(
-        () => repo.signUp(
-          email: 'existing@example.com',
-          password: 'GuessedPassword1',
-          fullName: 'Attacker',
-        ),
-        throwsA(isA<Exception>()),
+      final result = await repo.signUp(
+        email: 'existing@example.com',
+        password: 'GuessedPassword1',
+        fullName: 'Attacker',
       );
+      expect(result.failureOrNull, isA<ValidationFailure>());
 
       // The old vulnerable code path retried with signInWithEmailAndPassword
       // here to "resume" a signup — that would let this form probe passwords

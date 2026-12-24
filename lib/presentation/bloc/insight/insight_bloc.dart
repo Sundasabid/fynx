@@ -143,39 +143,31 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
 
     // Hybrid Part: Fetch Daily Wisdom & Coach Note
     if (isNewDay && localInsights.isNotEmpty) {
-      try {
-        _lastAiUpdateDate = now;
+      _lastAiUpdateDate = now;
 
-        // Fetch both AI components
-        final results = await Future.wait([
-          chatRepository.getDailyFinancialTip(),
-          chatRepository.getInsightCoachNote(
-            insightSummary: localInsights
-                .take(5)
-                .map((i) => i.title)
-                .join(", "),
-          ),
-        ]);
+      // Fetch both AI components. Each returns a Result, so a failure here
+      // is an encouraging default rather than error text on the dashboard
+      // (audit H2) — these are a nice-to-have on top of the local
+      // insights, which are already on screen.
+      final results = await Future.wait([
+        chatRepository.getDailyFinancialTip(),
+        chatRepository.getInsightCoachNote(
+          insightSummary: localInsights.take(5).map((i) => i.title).join(", "),
+        ),
+      ]);
 
+      if (state case final InsightLoaded loaded) {
         emit(
-          (state as InsightLoaded).copyWith(
-            dailyTip: results[0],
-            aiCoachNote: results[1],
+          loaded.copyWith(
+            dailyTip:
+                results[0].valueOrNull ??
+                "Every small step towards saving is a win for your future.",
+            aiCoachNote:
+                results[1].valueOrNull ??
+                "Fynx is analyzing your habits—keep up the great work!",
             isAiLoading: false,
           ),
         );
-      } catch (e) {
-        if (state is InsightLoaded) {
-          emit(
-            (state as InsightLoaded).copyWith(
-              aiCoachNote:
-                  "Fynx is analyzing your habits—keep up the great work!",
-              dailyTip:
-                  "Every small step towards saving is a win for your future.",
-              isAiLoading: false,
-            ),
-          );
-        }
       }
     }
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/error/result.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
@@ -155,26 +156,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   : () async {
                       if (!dFormKey.currentState!.validate()) return;
                       setDialogState(() => dLoading = true);
-                      try {
-                        final authRepo = context.read<AuthRepository>();
-                        await authRepo.updateEmail(
-                          newEmail: newEmailController.text.trim(),
-                          password: passwordController.text,
-                        );
-                        if (mounted) {
-                          Navigator.pop(context);
-                          AppToast.success(
-                            context,
-                            'Verification link sent to new email! (Check spam folder)',
-                          );
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          AppToast.error(context, e.toString().replaceAll('Exception: ', ''));
-                        }
-                      } finally {
-                        setDialogState(() => dLoading = false);
+                      final authRepo = context.read<AuthRepository>();
+                      final result = await authRepo.updateEmail(
+                        newEmail: newEmailController.text.trim(),
+                        password: passwordController.text,
+                      );
+
+                      if (!mounted) return;
+                      setDialogState(() => dLoading = false);
+
+                      // Only the mapped message reaches the user, never
+                      // exception text (audit H2).
+                      if (result case Err(:final failure)) {
+                        AppToast.error(context, failure.userMessage);
+                        return;
                       }
+
+                      Navigator.pop(context);
+                      AppToast.success(
+                        context,
+                        'Verification link sent to new email! (Check spam folder)',
+                      );
                     },
               child: Container(
                 padding: const EdgeInsets.symmetric(

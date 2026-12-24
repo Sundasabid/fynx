@@ -1,18 +1,16 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
-import 'subscription_event.dart';
-import 'subscription_state.dart';
+
+import '../../../core/error/result.dart';
+import '../../../core/services/notification_service.dart';
+import '../../../domain/entities/subscription.dart';
+import '../../../domain/entities/transaction.dart';
 import '../../../domain/repositories/subscription_repository.dart';
 import '../../../domain/usecases/transaction/add_transaction.dart';
-import '../../../domain/entities/transaction.dart';
-import '../../../domain/entities/subscription.dart';
-import '../../../core/services/notification_service.dart';
+import 'subscription_event.dart';
+import 'subscription_state.dart';
 
 class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
-  final SubscriptionRepository repository;
-  final AddTransactionUseCase addTransaction;
-  final NotificationService notificationService;
-
   SubscriptionBloc({
     required this.repository,
     required this.addTransaction,
@@ -24,110 +22,133 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     on<MarkSubscriptionPaidRequested>(_onMarkSubscriptionPaid);
   }
 
+  final SubscriptionRepository repository;
+  final AddTransactionUseCase addTransaction;
+  final NotificationService notificationService;
+
   Future<void> _onLoadSubscriptions(
-      LoadSubscriptionsRequested event, Emitter<SubscriptionState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
-    try {
-      final items = await repository.getSubscriptions();
-      
-      // Sort by soonest due date
-      items.sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
-      
-      emit(state.copyWith(isLoading: false, subscriptions: items));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
-    }
+    LoadSubscriptionsRequested event,
+    Emitter<SubscriptionState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true));
+    await _reload(emit);
   }
 
   Future<void> _onAddSubscription(
-      AddSubscriptionRequested event, Emitter<SubscriptionState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null, actionSuccess: false));
-    try {
-      await repository.addSubscription(event.subscription);
-      
-      // Schedule local notification 2 days before
-      await notificationService.scheduleBillReminder(
-        id: event.subscription.id.hashCode,
-        title: 'Upcoming Bill: ${event.subscription.name}',
-        body: 'Your \$${event.subscription.amount.toStringAsFixed(2)} bill is due soon.',
-        scheduledDate: event.subscription.nextDueDate,
-      );
+    AddSubscriptionRequested event,
+    Emitter<SubscriptionState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true, actionSuccess: false));
 
-      final items = await repository.getSubscriptions();
-      items.sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
-      
-      emit(state.copyWith(
-          isLoading: false, subscriptions: items, actionSuccess: true));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    if (await repository.addSubscription(event.subscription)
+        case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
     }
+
+    await notificationService.scheduleBillReminder(
+      id: event.subscription.id.hashCode,
+      title: 'Upcoming Bill: ${event.subscription.name}',
+      body: _dueSoonBody(event.subscription.amount),
+      scheduledDate: event.subscription.nextDueDate,
+    );
+
+    await _reload(emit, actionSuccess: true);
   }
 
   Future<void> _onDeleteSubscription(
-      DeleteSubscriptionRequested event, Emitter<SubscriptionState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
-    try {
-      await repository.deleteSubscription(event.id);
-      
-      // Cancel reminder
-      await notificationService.cancelReminder(event.id.hashCode);
+    DeleteSubscriptionRequested event,
+    Emitter<SubscriptionState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true));
 
-      final items = await repository.getSubscriptions();
-      items.sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
-      
-      emit(state.copyWith(isLoading: false, subscriptions: items));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    if (await repository.deleteSubscription(event.id)
+        case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
     }
+
+    await notificationService.cancelReminder(event.id.hashCode);
+    await _reload(emit);
   }
 
   Future<void> _onMarkSubscriptionPaid(
-      MarkSubscriptionPaidRequested event, Emitter<SubscriptionState> emit) async {
-    emit(state.copyWith(isLoading: true, errorMessage: null));
-    try {
-      final sub = event.subscription;
+    MarkSubscriptionPaidRequested event,
+    Emitter<SubscriptionState> emit,
+  ) async {
+    emit(state.copyWith(isLoading: true));
+    final sub = event.subscription;
 
-      // 1. Add Transaction automatically
-      final tx = TransactionEntity.manualExpense(
-        id: const Uuid().v4(),
-        merchant: '${sub.name} (Subscription)',
-        amount: sub.amount,
-        category: sub.category,
-        dateTime: DateTime.now(),
-        paymentMethod: 'Auto-Pay',
-      );
-      await addTransaction(tx);
+    // 1. Log the payment as a transaction.
+    final tx = TransactionEntity.manualExpense(
+      id: const Uuid().v4(),
+      merchant: '${sub.name} (Subscription)',
+      amount: sub.amount,
+      category: sub.category,
+      dateTime: DateTime.now(),
+      paymentMethod: 'Auto-Pay',
+    );
+    if (await addTransaction(tx) case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
+    }
 
-      // 2. Calculate next due date
-      DateTime nextDue;
-      if (sub.cycle == BillingCycle.monthly) {
-        nextDue = DateTime(sub.nextDueDate.year, sub.nextDueDate.month + 1, sub.nextDueDate.day);
-      } else if (sub.cycle == BillingCycle.yearly) {
-        nextDue = DateTime(sub.nextDueDate.year + 1, sub.nextDueDate.month, sub.nextDueDate.day);
-      } else {
-        // weekly
-        nextDue = sub.nextDueDate.add(const Duration(days: 7));
-      }
+    // 2. Roll the due date forward one cycle.
+    final nextDue = switch (sub.cycle) {
+      BillingCycle.monthly => DateTime(
+        sub.nextDueDate.year,
+        sub.nextDueDate.month + 1,
+        sub.nextDueDate.day,
+      ),
+      BillingCycle.yearly => DateTime(
+        sub.nextDueDate.year + 1,
+        sub.nextDueDate.month,
+        sub.nextDueDate.day,
+      ),
+      BillingCycle.weekly => sub.nextDueDate.add(const Duration(days: 7)),
+    };
 
-      // 3. Update subscription
-      final updatedSub = sub.copyWith(nextDueDate: nextDue);
-      await repository.updateSubscription(updatedSub);
+    // 3. Save it.
+    final updatedSub = sub.copyWith(nextDueDate: nextDue);
+    if (await repository.updateSubscription(updatedSub)
+        case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
+    }
 
-      // 4. Reschedule Notification
-      await notificationService.cancelReminder(sub.id.hashCode);
-      await notificationService.scheduleBillReminder(
-        id: updatedSub.id.hashCode,
-        title: 'Upcoming Bill: ${updatedSub.name}',
-        body: 'Your \$${updatedSub.amount.toStringAsFixed(2)} bill is due soon.',
-        scheduledDate: updatedSub.nextDueDate,
-      );
+    // 4. Move the reminder with it.
+    await notificationService.cancelReminder(sub.id.hashCode);
+    await notificationService.scheduleBillReminder(
+      id: updatedSub.id.hashCode,
+      title: 'Upcoming Bill: ${updatedSub.name}',
+      body: _dueSoonBody(updatedSub.amount),
+      scheduledDate: updatedSub.nextDueDate,
+    );
 
-      final items = await repository.getSubscriptions();
-      items.sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
-      
-      emit(state.copyWith(isLoading: false, subscriptions: items));
-    } catch (e) {
-      emit(state.copyWith(isLoading: false, errorMessage: e.toString()));
+    await _reload(emit);
+  }
+
+  String _dueSoonBody(double amount) =>
+      r'Your $' '${amount.toStringAsFixed(2)} bill is due soon.';
+
+  /// Re-reads the list, soonest due date first.
+  Future<void> _reload(
+    Emitter<SubscriptionState> emit, {
+    bool actionSuccess = false,
+  }) async {
+    switch (await repository.getSubscriptions()) {
+      case Ok(:final List<SubscriptionEntity> value):
+        final items = [...value]
+          ..sort((a, b) => a.nextDueDate.compareTo(b.nextDueDate));
+        emit(
+          state.copyWith(
+            isLoading: false,
+            subscriptions: items,
+            actionSuccess: actionSuccess,
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 }

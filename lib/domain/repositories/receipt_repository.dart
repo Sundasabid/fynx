@@ -1,17 +1,19 @@
+import '../../core/error/result.dart';
 import '../entities/receipt.dart';
 
 abstract class ReceiptRepository {
-  Future<void> saveReceipt(ReceiptEntity receipt);
-  Future<List<ReceiptEntity>> getReceipts();
+  Future<Result<void>> saveReceipt(ReceiptEntity receipt);
+  Future<Result<List<ReceiptEntity>>> getReceipts();
+  Future<Result<void>> deleteReceipt(String id);
 
-  // Scanner / picker
-  Future<String> pickReceiptImage();
+  /// Opens the camera or gallery. An [Ok] holding null means the user
+  /// cancelled, which is not a failure.
+  Future<Result<String?>> pickReceiptImage();
 
-  // OCR
-  Future<String> extractTextFromReceipt(String imageRef);
+  Future<Result<String>> extractTextFromReceipt(String imageRef);
 
-  Future<void> deleteReceipt(String id);
-
-  // AI-powered Extraction
-  Future<Map<String, dynamic>> extractDetailsWithAI(String imagePath, List<String> availableCategories);
+  Future<Result<Map<String, dynamic>>> extractDetailsWithAI(
+    String imagePath,
+    List<String> availableCategories,
+  );
 }

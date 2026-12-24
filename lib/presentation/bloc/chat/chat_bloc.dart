@@ -1,8 +1,8 @@
 // lib/presentation/bloc/chat/chat_bloc.dart
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../config/constants/app_constants.dart';
+
+import '../../../core/error/result.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../../domain/entities/chat_session.dart';
 import '../../../domain/repositories/chat_repository.dart';
@@ -35,13 +35,11 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     LoadSessionsRequested event,
     Emitter<ChatState> emit,
   ) async {
-    try {
-      final sessions = await chatRepository.getSessions().timeout(AppConstants.networkTimeout);
-      emit(state.copyWith(sessions: sessions));
-    } on TimeoutException {
-      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(state.copyWith(errorMessage: "Failed to load chat history: ${e.toString()}"));
+    switch (await chatRepository.getSessions()) {
+      case Ok(:final value):
+        emit(state.copyWith(sessions: value, failure: null));
+      case Err(:final failure):
+        emit(state.copyWith(failure: failure));
     }
   }
 
@@ -54,24 +52,15 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         isLoading: true,
         currentSessionId: event.sessionId,
         messages: [],
+        failure: null,
       ),
     );
-    try {
-      final messages = await chatRepository
-          .getMessages(event.sessionId)
-          .timeout(AppConstants.networkTimeout);
-      emit(state.copyWith(messages: messages, isLoading: false));
-    } on TimeoutException {
-      emit(
-        state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage),
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: "Failed to load messages.",
-        ),
-      );
+
+    switch (await chatRepository.getMessages(event.sessionId)) {
+      case Ok(:final value):
+        emit(state.copyWith(messages: value, isLoading: false));
+      case Err(:final failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 
@@ -79,33 +68,24 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     CreateNewSessionRequested event,
     Emitter<ChatState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true));
-    try {
-      final title =
-          event.title ??
-          "New Chat ${DateTime.now().hour}:${DateTime.now().minute}";
-      final session = await chatRepository
-          .createSession(title)
-          .timeout(AppConstants.networkTimeout);
-      final updatedSessions = List<ChatSession>.from(state.sessions)
-        ..insert(0, session);
-      emit(
-        state.copyWith(
-          sessions: updatedSessions,
-          currentSessionId: session.id,
-          messages: [],
-          isLoading: false,
-        ),
-      );
-    } on TimeoutException {
-      emit(state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: "Failed to create new chat: ${e.toString()}",
-        ),
-      );
+    emit(state.copyWith(isLoading: true, failure: null));
+
+    final title =
+        event.title ??
+        "New Chat ${DateTime.now().hour}:${DateTime.now().minute}";
+
+    switch (await chatRepository.createSession(title)) {
+      case Ok(:final value):
+        emit(
+          state.copyWith(
+            sessions: List<ChatSession>.from(state.sessions)..insert(0, value),
+            currentSessionId: value.id,
+            messages: [],
+            isLoading: false,
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 
@@ -113,82 +93,79 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     DeleteSessionRequested event,
     Emitter<ChatState> emit,
   ) async {
-    try {
-      await chatRepository.deleteSession(event.sessionId).timeout(AppConstants.networkTimeout);
-      final updatedSessions = state.sessions
-          .where((s) => s.id != event.sessionId)
-          .toList();
-      emit(
-        state.copyWith(
-          sessions: updatedSessions,
-          currentSessionId: state.currentSessionId == event.sessionId
-              ? null
-              : state.currentSessionId,
-          messages: state.currentSessionId == event.sessionId
-              ? []
-              : state.messages,
-        ),
-      );
-    } on TimeoutException {
-      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(state.copyWith(errorMessage: "Failed to delete session."));
+    if (await chatRepository.deleteSession(event.sessionId)
+        case Err(:final failure)) {
+      emit(state.copyWith(failure: failure));
+      return;
     }
+
+    final wasOpen = state.currentSessionId == event.sessionId;
+    emit(
+      state.copyWith(
+        sessions: state.sessions
+            .where((s) => s.id != event.sessionId)
+            .toList(),
+        currentSessionId: wasOpen ? null : state.currentSessionId,
+        messages: wasOpen ? [] : state.messages,
+        failure: null,
+      ),
+    );
   }
 
   Future<void> _onUpdateSessionTitle(
     UpdateSessionTitleRequested event,
     Emitter<ChatState> emit,
   ) async {
-    try {
-      await chatRepository
-          .updateSessionTitle(event.sessionId, event.title)
-          .timeout(AppConstants.networkTimeout);
-      final updatedSessions = state.sessions.map((s) {
-        if (s.id == event.sessionId) {
-          return s.copyWith(title: event.title);
-        }
-        return s;
-      }).toList();
-      emit(state.copyWith(sessions: updatedSessions));
-    } on TimeoutException {
-      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(state.copyWith(errorMessage: "Failed to update chat title."));
+    if (await chatRepository.updateSessionTitle(event.sessionId, event.title)
+        case Err(:final failure)) {
+      emit(state.copyWith(failure: failure));
+      return;
     }
+
+    emit(
+      state.copyWith(
+        sessions: state.sessions
+            .map(
+              (s) => s.id == event.sessionId
+                  ? s.copyWith(title: event.title)
+                  : s,
+            )
+            .toList(),
+        failure: null,
+      ),
+    );
   }
 
   Future<void> _onTogglePinSession(
     TogglePinSessionRequested event,
     Emitter<ChatState> emit,
   ) async {
-    try {
-      await chatRepository
-          .updateSessionPinStatus(event.sessionId, event.isPinned)
-          .timeout(AppConstants.networkTimeout);
-      // Instead of manual sorting here, we re-load sessions to ensure correct Firestore order
-      // OR we can manually sort if we want immediate UI update. 
-      // Manual sort:
-      final updatedSessions = state.sessions.map((s) {
-        if (s.id == event.sessionId) {
-          return s.copyWith(isPinned: event.isPinned);
-        }
-        return s;
-      }).toList();
-      
-      // Sort: pinned first, then by updatedAt
-      updatedSessions.sort((a, b) {
-        if (a.isPinned && !b.isPinned) return -1;
-        if (!a.isPinned && b.isPinned) return 1;
-        return b.updatedAt.compareTo(a.updatedAt);
-      });
-
-      emit(state.copyWith(sessions: updatedSessions));
-    } on TimeoutException {
-      emit(state.copyWith(errorMessage: AppConstants.timeoutMessage));
-    } catch (e) {
-      emit(state.copyWith(errorMessage: "Failed to update pin status."));
+    if (await chatRepository.updateSessionPinStatus(
+          event.sessionId,
+          event.isPinned,
+        )
+        case Err(:final failure)) {
+      emit(state.copyWith(failure: failure));
+      return;
     }
+
+    // Sorted here as well as in the repository, so the row moves in the same
+    // frame as the tap instead of after the next read.
+    final updatedSessions =
+        state.sessions
+            .map(
+              (s) => s.id == event.sessionId
+                  ? s.copyWith(isPinned: event.isPinned)
+                  : s,
+            )
+            .toList()
+          ..sort((a, b) {
+            if (a.isPinned && !b.isPinned) return -1;
+            if (!a.isPinned && b.isPinned) return 1;
+            return b.updatedAt.compareTo(a.updatedAt);
+          });
+
+    emit(state.copyWith(sessions: updatedSessions, failure: null));
   }
 
   Future<void> _onSendMessage(
@@ -197,101 +174,110 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ) async {
     if (event.message.trim().isEmpty) return;
 
-    // 1. Ensure we have a session
-    String? sessionId = state.currentSessionId;
-    try {
-      if (sessionId == null) {
-        final title = _generateTitle(event.message);
-        final newSession = await chatRepository
-            .createSession(title)
-            .timeout(AppConstants.networkTimeout);
-        sessionId = newSession.id;
-        final updatedSessions = List<ChatSession>.from(state.sessions)
-          ..insert(0, newSession);
-        emit(
-          state.copyWith(
-            currentSessionId: sessionId,
-            sessions: updatedSessions,
-          ),
-        );
-      } else {
-        // Check if we need to update the title (if it was a "New Chat" placeholder)
-        final session = state.sessions.firstWhere((s) => s.id == sessionId);
-        if (session.title.startsWith("New Chat") && state.messages.isEmpty) {
-          final newTitle = _generateTitle(event.message);
-          await chatRepository
-              .updateSessionTitle(sessionId, newTitle)
-              .timeout(AppConstants.networkTimeout);
+    // 1. Make sure there is a session to write to.
+    final String sessionId;
+    final openSessionId = state.currentSessionId;
 
-          final updatedSessions = state.sessions.map((s) {
-            if (s.id == sessionId) {
-              return ChatSession(
-                id: s.id,
-                title: newTitle,
-                messages: s.messages,
-                updatedAt: DateTime.now(),
-              );
-            }
-            return s;
-          }).toList();
+    if (openSessionId == null) {
+      switch (await chatRepository.createSession(
+        _generateTitle(event.message),
+      )) {
+        case Ok(:final value):
+          sessionId = value.id;
+          emit(
+            state.copyWith(
+              currentSessionId: value.id,
+              sessions: List<ChatSession>.from(state.sessions)
+                ..insert(0, value),
+              failure: null,
+            ),
+          );
+        case Err(:final failure):
+          emit(state.copyWith(isLoading: false, failure: failure));
+          return;
+      }
+    } else {
+      sessionId = openSessionId;
 
-          emit(state.copyWith(sessions: updatedSessions));
+      // Give a still-unnamed session a title from its first message. A
+      // rename that fails is logged, not shown: the message itself matters
+      // more than its title.
+      final session = _sessionById(sessionId);
+      if (session != null &&
+          session.title.startsWith("New Chat") &&
+          state.messages.isEmpty) {
+        final newTitle = _generateTitle(event.message);
+
+        if (await chatRepository.updateSessionTitle(sessionId, newTitle)
+            case Err(:final failure)) {
+          AppLogger.error('chat', 'session not renamed', failure);
+        } else {
+          emit(
+            state.copyWith(
+              sessions: state.sessions
+                  .map(
+                    (s) =>
+                        s.id == sessionId ? s.copyWith(title: newTitle) : s,
+                  )
+                  .toList(),
+            ),
+          );
         }
       }
-
-      final userMessage = ChatMessage(
-        text: event.message,
-        role: MessageRole.user,
-        timestamp: DateTime.now(),
-      );
-
-      final updatedMessages = List<ChatMessage>.from(state.messages)
-        ..add(userMessage);
-
-      emit(
-        state.copyWith(
-          messages: updatedMessages,
-          isLoading: true,
-          errorMessage: null,
-        ),
-      );
-
-      // Save user message to Firestore
-      await chatRepository
-          .saveMessage(sessionId, userMessage)
-          .timeout(AppConstants.networkTimeout);
-
-      final response = await chatRepository.getChatResponse(
-        history: updatedMessages,
-        message: event.message,
-        transactions: event.transactions,
-        allowedCategories: event.allowedCategories,
-        confirmAction: event.confirmAction,
-      );
-
-      // Save model response to Firestore
-      await chatRepository
-          .saveMessage(sessionId, response)
-          .timeout(AppConstants.networkTimeout);
-
-      emit(
-        state.copyWith(
-          messages: List<ChatMessage>.from(updatedMessages)..add(response),
-          isLoading: false,
-        ),
-      );
-    } on TimeoutException {
-      emit(
-        state.copyWith(isLoading: false, errorMessage: AppConstants.timeoutMessage),
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: e.toString().replaceFirst("Exception: ", ""),
-        ),
-      );
     }
+
+    // 2. Show the user's own message straight away.
+    final userMessage = ChatMessage(
+      text: event.message,
+      role: MessageRole.user,
+      timestamp: DateTime.now(),
+    );
+    final updatedMessages = List<ChatMessage>.from(state.messages)
+      ..add(userMessage);
+
+    emit(
+      state.copyWith(
+        messages: updatedMessages,
+        isLoading: true,
+        failure: null,
+      ),
+    );
+
+    if (await chatRepository.saveMessage(sessionId, userMessage)
+        case Err(:final failure)) {
+      AppLogger.error('chat', 'user message not saved', failure);
+    }
+
+    // 3. Ask the model. The repository turns a provider error into a
+    //    Failure, so nothing here stringifies an exception (audit H2).
+    switch (await chatRepository.getChatResponse(
+      history: updatedMessages,
+      message: event.message,
+      transactions: event.transactions,
+      allowedCategories: event.allowedCategories,
+      confirmAction: event.confirmAction,
+    )) {
+      case Ok(:final value):
+        if (await chatRepository.saveMessage(sessionId, value)
+            case Err(:final failure)) {
+          AppLogger.error('chat', 'reply not saved', failure);
+        }
+        emit(
+          state.copyWith(
+            messages: List<ChatMessage>.from(updatedMessages)..add(value),
+            isLoading: false,
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoading: false, failure: failure));
+    }
+  }
+
+  ChatSession? _sessionById(String id) {
+    for (final session in state.sessions) {
+      if (session.id == id) return session;
+    }
+    return null;
   }
 
   String _generateTitle(String firstMessage) {

@@ -70,3 +70,25 @@ class AuthFinancialProfileUpdated extends AuthEvent {
   @override
   List<Object?> get props => [monthlyIncome, currency];
 }
+
+/// Saves the user's own profile fields through the repository (audit H3/H11),
+/// replacing the direct Firestore write that `edit_profile_page` used to do.
+class AuthProfileUpdated extends AuthEvent {
+  final String fullName;
+
+  const AuthProfileUpdated({required this.fullName});
+
+  @override
+  List<Object?> get props => [fullName];
+}
+
+/// Saves app preferences through the repository (audit H11), replacing the
+/// direct Firestore write that `settings_page` used to do.
+class AuthPreferencesUpdated extends AuthEvent {
+  final String currency;
+
+  const AuthPreferencesUpdated({required this.currency});
+
+  @override
+  List<Object?> get props => [currency];
+}

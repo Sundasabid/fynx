@@ -10,6 +10,8 @@
 // on its own, leave state.transactions containing the new transaction.
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penny/core/error/failures.dart';
+import 'package:penny/core/error/result.dart';
 import 'package:penny/domain/entities/budget.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/repositories/budget_repository.dart';
@@ -24,37 +26,49 @@ import 'package:penny/presentation/bloc/transaction_state.dart';
 class FakeTransactionRepository implements TransactionRepository {
   final List<TransactionEntity> _store = [];
 
+  /// Set to make the next write fail, so a bloc's error path can be checked.
+  Failure? failWith;
+
   @override
-  Future<void> addTransaction(TransactionEntity transaction) async {
+  Future<Result<void>> addTransaction(TransactionEntity transaction) async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
     _store.add(transaction);
+    return const Ok(null);
   }
 
   @override
-  Future<List<TransactionEntity>> getTransactions() async {
-    return List.unmodifiable(_store);
+  Future<Result<List<TransactionEntity>>> getTransactions() async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
+    return Ok(List.unmodifiable(_store));
   }
 
   @override
-  Future<void> deleteTransaction(String id) async {
+  Future<Result<void>> deleteTransaction(String id) async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
     _store.removeWhere((t) => t.id == id);
+    return const Ok(null);
   }
 }
 
 class FakeBudgetRepository implements BudgetRepository {
   @override
-  Future<List<BudgetEntity>> getBudgets() async => [];
+  Future<Result<List<BudgetEntity>>> getBudgets() async => const Ok([]);
 
   @override
-  Future<void> saveBudget(BudgetEntity budget) async {}
+  Future<Result<void>> saveBudget(BudgetEntity budget) async => const Ok(null);
 
   @override
-  Future<void> updateSpentAmount(String category, double amount) async {
+  Future<Result<void>> updateSpentAmount(String category, double amount) async {
     // No matching budget for the category — mirrors FirestoreBudgetRepository,
     // which is a silent no-op in that case, not a thrown error.
+    return const Ok(null);
   }
 
   @override
-  Future<void> deleteBudget(String budgetId) async {}
+  Future<Result<void>> deleteBudget(String budgetId) async => const Ok(null);
 }
 
 void main() {
@@ -95,6 +109,28 @@ void main() {
           .having((s) => s.isLoading, 'isLoading', false)
           .having((s) => s.addSuccess, 'addSuccess', true)
           .having((s) => s.transactions, 'transactions', [receiptTx]),
+    ],
+  );
+
+  blocTest<TransactionBloc, TransactionState>(
+    'a failed add leaves a typed failure in state and a friendly message, '
+    'never exception text (audit H2)',
+    build: () {
+      txRepo.failWith = const NetworkFailure(debugDetail: 'SocketException: ...');
+      return buildBloc();
+    },
+    act: (bloc) => bloc.add(AddTransactionRequested(receiptTx)),
+    expect: () => [
+      isA<TransactionState>().having((s) => s.isLoading, 'isLoading', true),
+      isA<TransactionState>()
+          .having((s) => s.isLoading, 'isLoading', false)
+          .having((s) => s.addSuccess, 'addSuccess', false)
+          .having((s) => s.failure, 'failure', isA<NetworkFailure>())
+          .having(
+            (s) => s.errorMessage,
+            'errorMessage',
+            'No internet connection. Please try again.',
+          ),
     ],
   );
 }

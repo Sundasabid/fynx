@@ -1,27 +1,24 @@
 import 'package:equatable/equatable.dart';
+
+import '../../../core/error/failures.dart';
 import '../../../domain/entities/user.dart';
 
-enum AuthStatus { 
-  unknown, 
-  authenticated, 
-  unauthenticated, 
-  loading, 
+enum AuthStatus {
+  unknown,
+  authenticated,
+  unauthenticated,
+  loading,
   error,
   signupSuccess,
   passwordResetSuccess,
-  unverified
+  unverified,
 }
 
 class AuthState extends Equatable {
-  final AuthStatus status;
-  final UserEntity user;
-  final String? errorMessage;
-  final String? email; // Useful for passing email back to UI for success screens
-
   const AuthState._({
     this.status = AuthStatus.unknown,
     this.user = UserEntity.empty,
-    this.errorMessage,
+    this.failure,
     this.email,
   });
 
@@ -35,18 +32,38 @@ class AuthState extends Equatable {
 
   const AuthState.loading() : this._(status: AuthStatus.loading);
 
-  const AuthState.error(String message)
-    : this._(status: AuthStatus.error, errorMessage: message);
+  const AuthState.error(Failure failure)
+    : this._(status: AuthStatus.error, failure: failure);
 
   const AuthState.signupSuccess(String email)
     : this._(status: AuthStatus.signupSuccess, email: email);
-    
+
   const AuthState.passwordResetSuccess(String email)
     : this._(status: AuthStatus.passwordResetSuccess, email: email);
 
   const AuthState.unverified(String email)
     : this._(status: AuthStatus.unverified, email: email);
 
+  final AuthStatus status;
+  final UserEntity user;
+
+  /// What went wrong, as a typed [Failure] rather than exception text.
+  final Failure? failure;
+
+  /// Carries the address back to the UI for the success screens.
+  final String? email;
+
+  /// The only error text the UI may show: short, friendly and free of any
+  /// backend detail (audit H2). This used to be
+  /// `e.toString().replaceAll('Exception: ', '')`.
+  String? get errorMessage => failure?.userMessage;
+
+  /// Per-field messages for a form, when the failure carries them.
+  Map<String, List<String>> get fieldErrors => switch (failure) {
+    ValidationFailure(:final fieldErrors) => fieldErrors,
+    _ => const {},
+  };
+
   @override
-  List<Object?> get props => [status, user, errorMessage, email];
+  List<Object?> get props => [status, user, failure, email];
 }

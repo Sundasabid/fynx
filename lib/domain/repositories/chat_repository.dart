@@ -1,23 +1,25 @@
-import '../../domain/entities/ai_action.dart';
-import '../../domain/entities/chat_message.dart';
-import '../../domain/entities/transaction.dart';
-import '../../domain/entities/chat_session.dart';
+import '../../core/error/result.dart';
+import '../entities/ai_action.dart';
+import '../entities/chat_message.dart';
+import '../entities/chat_session.dart';
+import '../entities/transaction.dart';
 
 abstract class ChatRepository {
-  Future<List<ChatSession>> getSessions();
-  Future<List<ChatMessage>> getMessages(String sessionId);
-  Future<void> saveMessage(String sessionId, ChatMessage message);
-  Future<ChatSession> createSession(String title);
-  Future<void> updateSessionTitle(String sessionId, String title);
-  Future<void> updateSessionPinStatus(String sessionId, bool isPinned);
-  Future<void> deleteSession(String sessionId);
+  Future<Result<List<ChatSession>>> getSessions();
+  Future<Result<List<ChatMessage>>> getMessages(String sessionId);
+  Future<Result<void>> saveMessage(String sessionId, ChatMessage message);
+  Future<Result<ChatSession>> createSession(String title);
+  Future<Result<void>> updateSessionTitle(String sessionId, String title);
+  Future<Result<void>> updateSessionPinStatus(String sessionId, bool isPinned);
+  Future<Result<void>> deleteSession(String sessionId);
+
   /// Sends [message] and returns the assistant's reply.
   ///
   /// If the model asks to change the user's data, the call is validated
   /// against [allowedCategories] and [transactions] and then put to
   /// [confirmAction]; it runs only on explicit approval (audit C2). With no
   /// [confirmAction] supplied, every such request is refused.
-  Future<ChatMessage> getChatResponse({
+  Future<Result<ChatMessage>> getChatResponse({
     required List<ChatMessage> history,
     required String message,
     required List<TransactionEntity> transactions,
@@ -25,20 +27,23 @@ abstract class ChatRepository {
     AiActionConfirmer? confirmAction,
   });
 
-  /// Generates a concise, supportive coaching note based on rule-based insights
-  Future<String> getInsightCoachNote({required String insightSummary});
+  /// A short coaching note for the given rule-based insights. Falls back to
+  /// a canned note rather than failing, so this is always an `Ok`.
+  Future<Result<String>> getInsightCoachNote({required String insightSummary});
 
-  /// Generates a randomized, daily financial tip of the day
-  Future<String> getDailyFinancialTip();
+  /// The daily tip. Falls back to a canned tip, so this is always an `Ok`.
+  Future<Result<String>> getDailyFinancialTip();
 
-  /// Generates an AI "Path to Purchase" plan with category-wise reductions
-  Future<String> getPurchasePlan({
+  /// An AI "path to purchase" plan with category-wise reductions.
+  Future<Result<String>> getPurchasePlan({
     required String purchaseName,
     required double amount,
     required DateTime targetDate,
     required String financialSummary,
   });
 
-  /// Generates a personalized weekly savings challenge
-  Future<String> generateWeeklyChallenge({required String spendingSummary});
+  /// A personalised weekly savings challenge, as "Title | Description".
+  Future<Result<String>> generateWeeklyChallenge({
+    required String spendingSummary,
+  });
 }
