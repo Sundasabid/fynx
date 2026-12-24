@@ -34,8 +34,8 @@ class DashboardPage extends StatelessWidget {
         final tx = state.recentTransactions;
 
         final user = context.select((AuthBloc bloc) => bloc.state.user);
-        final displayName = user.displayName?.isNotEmpty == true
-            ? user.displayName!
+        final displayName = user.fullName?.isNotEmpty == true
+            ? user.fullName!
             : 'User';
 
         final isDark = Theme.of(context).brightness == Brightness.dark;

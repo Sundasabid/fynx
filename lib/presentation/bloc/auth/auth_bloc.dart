@@ -158,6 +158,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final result = await _authRepository.updateProfile(
       fullName: event.fullName,
+      phoneNumber: event.phoneNumber,
+      bio: event.bio,
     );
     if (result case Err(:final failure)) {
       emit(AuthState.error(failure));
@@ -165,7 +167,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     emit(
       AuthState.authenticated(
-        state.user.copyWith(displayName: event.fullName),
+        state.user.copyWith(
+          fullName: event.fullName,
+          phoneNumber: event.phoneNumber,
+          bio: event.bio,
+        ),
       ),
     );
   }
@@ -177,13 +183,25 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     final result = await _authRepository.updatePreferences(
       currency: event.currency,
+      autoScanReceipts: event.autoScanReceipts,
+      pushNotifications: event.pushNotifications,
+      emailReports: event.emailReports,
     );
     if (result case Err(:final failure)) {
       emit(AuthState.error(failure));
       return;
     }
     emit(
-      AuthState.authenticated(state.user.copyWith(currency: event.currency)),
+      AuthState.authenticated(
+        state.user.copyWith(
+          currency: event.currency,
+          preferences: state.user.preferences.copyWith(
+            autoScanReceipts: event.autoScanReceipts,
+            pushNotifications: event.pushNotifications,
+            emailReports: event.emailReports,
+          ),
+        ),
+      ),
     );
   }
 

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/error/result.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
+import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
 import '../../../config/themes/app_colors.dart';
@@ -27,30 +27,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
   @override
   void initState() {
     super.initState();
+    // Name, phone and bio all come from auth state: this screen used to
+    // fetch the user document itself (audit H11).
     final user = context.read<AuthBloc>().state.user;
-    _nameController = TextEditingController(text: user.displayName);
+    _nameController = TextEditingController(text: user.fullName);
     _phoneController = TextEditingController(text: user.phoneNumber);
-    _bioController = TextEditingController(
-      text: '',
-    ); // Default empty, load from Firestore
-    _loadUserBio();
-  }
-
-  Future<void> _loadUserBio() async {
-    final userId = context.read<AuthBloc>().state.user.id;
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .get();
-      if (doc.exists && mounted) {
-        setState(() {
-          _bioController.text = doc.data()?['bio'] ?? '';
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading bio: $e');
-    }
+    _bioController = TextEditingController(text: user.bio ?? '');
   }
 
   @override
@@ -61,40 +43,34 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
-  Future<void> _saveProfile() async {
+  /// Hands the change to the bloc, which goes through the repository. The
+  /// name is saved as `fullName`; this screen used to write `displayName`,
+  /// which the read never looked at, so the new name never came back
+  /// (audit H3, H11).
+  void _saveProfile() {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
+    context.read<AuthBloc>().add(
+      AuthProfileUpdated(
+        fullName: _nameController.text.trim(),
+        phoneNumber: _phoneController.text.trim(),
+        bio: _bioController.text.trim(),
+      ),
+    );
+  }
 
-    final userId = context.read<AuthBloc>().state.user.id;
-    final newName = _nameController.text.trim();
-    final newPhone = _phoneController.text.trim();
-    final newBio = _bioController.text.trim();
+  /// Closes the screen once the save lands, or shows what went wrong.
+  void _onAuthState(BuildContext context, AuthState state) {
+    if (!_isLoading) return;
 
-    try {
-      // 1. Update Firestore
-      await FirebaseFirestore.instance.collection('users').doc(userId).update({
-        'displayName': newName,
-        'phoneNumber': newPhone,
-        'bio': newBio,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-
-      // 2. Update Auth (Local State)
-      // Since our AuthBloc usually listens to Auth changes or has a specific update event:
-      // Assuming we have an event to update user data locally
-      // If not, we can trigger a re-fetch or just pop with success
-
-      if (mounted) {
-        AppToast.success(context, 'Profile updated successfully!');
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      if (mounted) {
-        AppToast.error(context, 'Failed to update profile: $e');
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    if (state.status == AuthStatus.authenticated) {
+      setState(() => _isLoading = false);
+      AppToast.success(context, 'Profile updated successfully!');
+      Navigator.pop(context);
+    } else if (state.errorMessage != null) {
+      setState(() => _isLoading = false);
+      AppToast.error(context, state.errorMessage!);
     }
   }
 
@@ -236,7 +212,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
         elevation: 0,
         leading: const PennyBackButton(),
       ),
-      body: BlocBuilder<AuthBloc, AuthState>(
+      body: BlocConsumer<AuthBloc, AuthState>(
+        listener: _onAuthState,
         builder: (context, state) {
           final user = state.user;
 
@@ -249,7 +226,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   // ELITE AVATAR EDIT
                   _EditableAvatar(
                     photoUrl: user.photoUrl,
-                    displayName: user.displayName,
+                    displayName: user.fullName,
                   ),
 
                   const SizedBox(height: 40),

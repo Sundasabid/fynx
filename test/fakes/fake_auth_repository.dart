@@ -41,12 +41,19 @@ class FakeAuthRepositoryBase implements AuthRepository {
   }) => throw UnimplementedError();
 
   @override
-  Future<Result<void>> updateProfile({String? fullName}) =>
-      throw UnimplementedError();
+  Future<Result<void>> updateProfile({
+    String? fullName,
+    String? phoneNumber,
+    String? bio,
+  }) => throw UnimplementedError();
 
   @override
-  Future<Result<void>> updatePreferences({String? currency}) =>
-      throw UnimplementedError();
+  Future<Result<void>> updatePreferences({
+    String? currency,
+    bool? autoScanReceipts,
+    bool? pushNotifications,
+    bool? emailReports,
+  }) => throw UnimplementedError();
 
   @override
   Future<Result<void>> awardOnyxPoints({

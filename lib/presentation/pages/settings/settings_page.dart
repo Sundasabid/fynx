@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/error/result.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:android_intent_plus/flag.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
@@ -39,17 +38,13 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-
-  bool autoScanReceipts = true;
-  bool pushNotifications = true;
-  bool emailReports = false;
+  // Server-backed switches live on the user, read from auth state; only
+  // the device-local one is held here (audit H11).
   bool smsAutoCaptureEnabled = false;
 
   @override
   void initState() {
     super.initState();
-    _loadUserPreferences();
     smsAutoCaptureEnabled = context.read<SettingsService>().isSmsAutoCaptureEnabled();
   }
 
@@ -130,43 +125,6 @@ class _SettingsPageState extends State<SettingsPage> {
     // No known OEM screen matched (stock Android, Samsung, Pixel, etc.) —
     // the app's own system settings page is the best fallback available.
     await openAppSettings();
-  }
-
-  Future<void> _loadUserPreferences() async {
-    final authState = context.read<AuthBloc>().state;
-    final userId = authState.user.id;
-    if (userId.isEmpty) return;
-
-    try {
-      final doc = await _firestore.collection('users').doc(userId).get();
-      if (doc.exists) {
-        final prefs = doc.data()?['preferences'] as Map<String, dynamic>?;
-        if (prefs != null && mounted) {
-          setState(() {
-            autoScanReceipts = prefs['autoScanReceipts'] ?? true;
-            pushNotifications = prefs['pushNotifications'] ?? true;
-            emailReports = prefs['emailReports'] ?? false;
-          });
-        }
-      }
-    } catch (e) {
-      debugPrint('Error loading preferences: $e');
-    }
-  }
-
-  Future<void> _updatePreference(String key, dynamic value) async {
-    final authState = context.read<AuthBloc>().state;
-    final userId = authState.user.id;
-    if (userId.isEmpty) return;
-
-    try {
-      await _firestore.collection('users').doc(userId).update({
-        'preferences.$key': value,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
-      debugPrint('Error updating preference: $e');
-    }
   }
 
   void _showChangePasswordDialog(BuildContext context) {
@@ -319,11 +277,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 ToggleSettingTile(
                   icon: Icons.camera_alt_rounded,
                   title: 'Auto-Scan Receipts',
-                  value: autoScanReceipts,
-                  onChanged: (val) {
-                    setState(() => autoScanReceipts = val);
-                    _updatePreference('autoScanReceipts', val);
-                  },
+                  value: user.preferences.autoScanReceipts,
+                  onChanged: (val) => context.read<AuthBloc>().add(
+                    AuthPreferencesUpdated(autoScanReceipts: val),
+                  ),
                 ),
                 ToggleSettingTile(
                   icon: Icons.sms_rounded,
@@ -366,10 +323,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   value:
                       context.watch<ThemeBloc>().state.themeMode ==
                       ThemeMode.dark,
-                  onChanged: (val) {
-                    context.read<ThemeBloc>().add(ToggleThemeRequested());
-                    _updatePreference('darkMode', val);
-                  },
+                  // ThemeBloc already persists this through SettingsService;
+                  // it was also written to the user document, which left the
+                  // same setting in two places (CLAUDE.md §3).
+                  onChanged: (_) =>
+                      context.read<ThemeBloc>().add(ToggleThemeRequested()),
                 ),
                 SettingTile(
                   icon: Icons.public_rounded,

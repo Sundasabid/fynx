@@ -42,13 +42,23 @@ class AuthRepositoryImpl implements AuthRepository {
         final doc = await _userDoc(firebaseUser.uid).get();
         final data = doc.data();
         if (doc.exists && data != null) {
+          final prefs = data['preferences'] as Map<String, dynamic>?;
           return UserEntity(
             id: firebaseUser.uid,
             email: firebaseUser.email ?? '',
-            displayName: data['fullName'] ?? '',
+            fullName: data['fullName'] ?? '',
+            phoneNumber: data['phoneNumber'] as String?,
+            bio: data['bio'] as String?,
             monthlyIncome: (data['monthlyIncome'] as num?)?.toDouble() ?? 0.0,
             currency: data['currency'] ?? 'USD',
             onyxPoints: data['onyxPoints'] ?? 0,
+            // Read here so the settings screen does not fetch the user
+            // document for itself (audit H11).
+            preferences: UserPreferences(
+              autoScanReceipts: prefs?['autoScanReceipts'] as bool? ?? true,
+              pushNotifications: prefs?['pushNotifications'] as bool? ?? true,
+              emailReports: prefs?['emailReports'] as bool? ?? false,
+            ),
           );
         }
       } catch (error) {
@@ -59,7 +69,7 @@ class AuthRepositoryImpl implements AuthRepository {
       return UserEntity(
         id: firebaseUser.uid,
         email: firebaseUser.email ?? '',
-        displayName: firebaseUser.displayName ?? '',
+        fullName: firebaseUser.displayName ?? '',
       );
     });
   }
@@ -145,7 +155,7 @@ class AuthRepositoryImpl implements AuthRepository {
         UserEntity(
           id: firebaseUser.uid,
           email: email.trim(),
-          displayName: fullName.trim(),
+          fullName: fullName.trim(),
         ),
       );
     } catch (error) {
@@ -274,24 +284,51 @@ class AuthRepositoryImpl implements AuthRepository {
 
   /// Stores the user's name once, as `fullName` (audit H3).
   @override
-  Future<Result<void>> updateProfile({String? fullName}) =>
-      FirebaseErrorMapper.guard(() async {
-        final trimmed = fullName?.trim();
-        if (trimmed == null || trimmed.isEmpty) return;
+  Future<Result<void>> updateProfile({
+    String? fullName,
+    String? phoneNumber,
+    String? bio,
+  }) => FirebaseErrorMapper.guard(() async {
+    final trimmedName = fullName?.trim();
+    final updates = <String, dynamic>{
+      if (trimmedName != null && trimmedName.isNotEmpty)
+        'fullName': trimmedName,
+      if (phoneNumber != null) 'phoneNumber': phoneNumber.trim(),
+      if (bio != null) 'bio': bio.trim(),
+    };
+    if (updates.isEmpty) return;
 
-        final user = _requireUser();
-        await _userDoc(user.uid).update({'fullName': trimmed});
-        // Keep the Auth display name in step so a missing profile document
-        // still falls back to the right name.
-        await user.updateDisplayName(trimmed);
-      });
+    final user = _requireUser();
+    updates['updatedAt'] = FieldValue.serverTimestamp();
+    await _userDoc(user.uid).update(updates);
+
+    // Keep the Auth display name in step so a missing profile document
+    // still falls back to the right name.
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      await user.updateDisplayName(trimmedName);
+    }
+  });
 
   @override
-  Future<Result<void>> updatePreferences({String? currency}) =>
-      FirebaseErrorMapper.guard(() async {
-        if (currency == null || currency.isEmpty) return;
-        await _userDoc(_requireUser().uid).update({'currency': currency});
-      });
+  Future<Result<void>> updatePreferences({
+    String? currency,
+    bool? autoScanReceipts,
+    bool? pushNotifications,
+    bool? emailReports,
+  }) => FirebaseErrorMapper.guard(() async {
+    final updates = <String, dynamic>{
+      if (currency != null && currency.isNotEmpty) 'currency': currency,
+      if (autoScanReceipts != null)
+        'preferences.autoScanReceipts': autoScanReceipts,
+      if (pushNotifications != null)
+        'preferences.pushNotifications': pushNotifications,
+      if (emailReports != null) 'preferences.emailReports': emailReports,
+    };
+    if (updates.isEmpty) return;
+
+    updates['updatedAt'] = FieldValue.serverTimestamp();
+    await _userDoc(_requireUser().uid).update(updates);
+  });
 
   @override
   Future<Result<void>> awardOnyxPoints({

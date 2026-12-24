@@ -34,12 +34,24 @@ abstract class AuthRepository {
 
   /// Updates the user's own profile fields (audit H3/H11).
   ///
-  /// The name is stored once, as `fullName`. Presentation code must go
-  /// through here rather than writing the user document itself.
-  Future<Result<void>> updateProfile({String? fullName});
+  /// The name is stored once, as `fullName`: the profile screen used to
+  /// write `displayName` while the read looked for `fullName`, so a saved
+  /// name never came back. Only the arguments given are written; the
+  /// presentation layer must go through here rather than touching the user
+  /// document itself.
+  Future<Result<void>> updateProfile({
+    String? fullName,
+    String? phoneNumber,
+    String? bio,
+  });
 
   /// Updates the user's app preferences (audit H11).
-  Future<Result<void>> updatePreferences({String? currency});
+  Future<Result<void>> updatePreferences({
+    String? currency,
+    bool? autoScanReceipts,
+    bool? pushNotifications,
+    bool? emailReports,
+  });
 
   /// Awards Onyx points for a server-validated challenge action
   /// (`challenge_accepted` or `challenge_completed`). The amount is fixed

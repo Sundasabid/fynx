@@ -54,7 +54,7 @@ class ProfilePage extends StatelessWidget {
                               : null,
                           child: user.photoUrl == null
                               ? Text(
-                                  _getInitials(user.displayName),
+                                  _getInitials(user.fullName),
                                   style: const TextStyle(
                                     fontSize: 32,
                                     fontWeight: FontWeight.bold,
@@ -68,7 +68,7 @@ class ProfilePage extends StatelessWidget {
 
                       // User Name
                       Text(
-                        user.displayName ?? 'User',
+                        user.fullName ?? 'User',
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
