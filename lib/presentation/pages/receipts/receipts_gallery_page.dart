@@ -18,8 +18,8 @@ import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/receipt.dart';
 import '../../../domain/repositories/receipt_repository.dart';
 
-import 'scan_receipt_page.dart';
-import 'receipt_detail_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class ReceiptsGalleryPage extends StatefulWidget {
   const ReceiptsGalleryPage({super.key});
@@ -47,8 +47,8 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
   }
 
   Future<void> _openScanner() async {
-    final result = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const ScanReceiptPage()),
+    final result = await context.push<Map<String, dynamic>>(
+      Routes.scanReceipt,
     );
     if (result != null && mounted) {
       ReceiptProcessHelper.processScanResult(context, result);
@@ -113,13 +113,9 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
             ),
             itemBuilder: (context, receipt, _) => _ReceiptCard(
               receipt: receipt,
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ReceiptDetailPage(receipt: receipt),
-                  ),
-                );
-              },
+              // By id: the detail screen loads the receipt itself, so the
+              // route works as a deep link (CLAUDE.md §11).
+              onTap: () => context.push(Routes.receipt(receipt.id)),
             ),
           ),
         ),

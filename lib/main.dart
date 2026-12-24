@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/repositories/receipt_repository.dart';
 import 'domain/repositories/transaction_repository.dart';
@@ -13,10 +14,6 @@ import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_event.dart';
 import 'presentation/bloc/auth/auth_bloc.dart';
 import 'presentation/bloc/auth/auth_state.dart';
-import 'presentation/pages/auth/login_page.dart';
-import 'presentation/pages/onboarding/onboarding_page.dart';
-import 'presentation/pages/splash/app_splash_screen.dart';
-import 'app_shell.dart';
 import 'package:firebase_auth/firebase_auth.dart'; // Added for debug check
 import 'firebase_options.dart'; // Uncomment if ensuring generated options
 
@@ -60,6 +57,7 @@ import 'domain/repositories/subscription_repository.dart';
 import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
 import 'app/di.dart';
+import 'app/router.dart';
 import 'core/error/error_reporting.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
@@ -73,7 +71,7 @@ import 'data/services/voice_extraction_service.dart';
 // Forwarded SMS (manual)
 import 'domain/repositories/forwarded_sms_repository.dart';
 import 'presentation/bloc/forwarded_sms/forwarded_sms_bloc.dart';
-import 'presentation/pages/sms/add_sms_transaction_page.dart';
+import 'package:penny/app/routes.dart';
 
 // Global Navigator Key for 'Clean Escape' Logout
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -194,7 +192,9 @@ Future<void> _initSupabaseIfConfigured() async {
     VoiceExtractionService.isConfigured = true;
     debugPrint("Supabase Initialized!");
   } catch (e) {
-    debugPrint("Supabase Initialization Error (voice feature will be unavailable): $e");
+    debugPrint(
+      "Supabase Initialization Error (voice feature will be unavailable): $e",
+    );
   }
 }
 
@@ -211,18 +211,17 @@ void _initShareIntentListener() {
 
     String? sharedText;
     for (final file in files) {
-      if (file.type == SharedMediaType.text || file.type == SharedMediaType.url) {
+      if (file.type == SharedMediaType.text ||
+          file.type == SharedMediaType.url) {
         sharedText = file.path;
         break;
       }
     }
     if (sharedText == null || sharedText.isEmpty) return;
 
-    navigatorKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (_) => AddSmsTransactionPage(prefillText: sharedText),
-      ),
-    );
+    // Routed by path: the guard then decides whether a signed-out user
+    // sees it at all.
+    navigatorKey.currentContext?.push(Routes.addSms, extra: sharedText);
   }
 
   // While the app is already running.
@@ -323,20 +322,21 @@ class FynxApp extends StatelessWidget {
                   ..add(LoadThemeRequested()),
           ),
           BlocProvider<CategoryBloc>(
-            create: (_) => CategoryBloc(categoryRepository: di())
-              ..add(LoadCategoriesRequested()),
+            create: (_) =>
+                CategoryBloc(categoryRepository: di())
+                  ..add(LoadCategoriesRequested()),
           ),
           BlocProvider<TransactionBloc>(
-            create: (_) => TransactionBloc(repository: di())
-              ..add(const LoadTransactionsRequested()),
+            create: (_) =>
+                TransactionBloc(repository: di())
+                  ..add(const LoadTransactionsRequested()),
           ),
           BlocProvider<BudgetBloc>(
             create: (_) =>
                 BudgetBloc(budgetRepository: di())..add(LoadBudgetsRequested()),
           ),
           BlocProvider<ReceiptBloc>(
-            create: (_) =>
-                ReceiptBloc(saveReceipt: di(), deleteReceipt: di()),
+            create: (_) => ReceiptBloc(saveReceipt: di(), deleteReceipt: di()),
           ),
           BlocProvider<ForwardedSmsBloc>(
             create: (_) => ForwardedSmsBloc(
@@ -348,9 +348,7 @@ class FynxApp extends StatelessWidget {
             create: (_) =>
                 AuthBloc(authRepository: di(), settingsService: di()),
           ),
-          BlocProvider<ChatBloc>(
-            create: (_) => ChatBloc(chatRepository: di()),
-          ),
+          BlocProvider<ChatBloc>(create: (_) => ChatBloc(chatRepository: di())),
           BlocProvider<InsightBloc>(
             create: (context) => InsightBloc(
               transactionBloc: context.read<TransactionBloc>(),
@@ -358,7 +356,8 @@ class FynxApp extends StatelessWidget {
             ),
           ),
           BlocProvider<DebtBloc>(
-            create: (_) => DebtBloc(repository: di())..add(LoadDebtsRequested()),
+            create: (_) =>
+                DebtBloc(repository: di())..add(LoadDebtsRequested()),
           ),
           BlocProvider<SubscriptionBloc>(
             create: (_) => SubscriptionBloc(
@@ -386,72 +385,27 @@ class AppView extends StatefulWidget {
 }
 
 class _AppViewState extends State<AppView> {
-  // Keeps the splash sequence (bg1 -> bg2) visible for a guaranteed minimum
-  // time on cold start, even if auth resolves almost instantly (e.g. a
-  // cached session) — otherwise a fast resolution could swap it away
-  // before bg1 has had a chance to actually register on screen.
-  bool _minSplashTimeElapsed = false;
+  late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 4200), () {
-      if (mounted) setState(() => _minSplashTimeElapsed = true);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<ThemeBloc, ThemeState>(
-      builder: (context, themeState) {
-        return MaterialApp(
-          navigatorKey: navigatorKey,
-          debugShowCheckedModeBanner: false,
-          title: 'FYNX',
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: themeState.themeMode,
-          home: BlocBuilder<AuthBloc, AuthState>(
-            buildWhen: (previous, current) => previous.status != current.status,
-            builder: (context, state) {
-              if (!_minSplashTimeElapsed) {
-                return const AppSplashScreen();
-              }
-              if (state.status == AuthStatus.authenticated) {
-                return const InitTransactionsWrapper(child: AppShell());
-              }
-              if (state.status == AuthStatus.unknown) {
-                return const AppSplashScreen();
-              }
-              // unauthenticated / loading / error all keep LoginScreen
-              // mounted so the user can see the error snackbar and retry.
-              final settings = context.read<SettingsService>();
-              if (!settings.hasSeenOnboarding()) {
-                return const OnboardingPage();
-              }
-              return const LoginScreen();
-            },
-          ),
-        );
-      },
+    // Built once, not in build(): a new GoRouter on every rebuild would
+    // throw away the navigation stack.
+    _router = buildRouter(
+      navigatorKey: navigatorKey,
+      authBloc: context.read<AuthBloc>(),
+      settingsService: context.read<SettingsService>(),
     );
+    // A cached session can resolve before this widget is listening, so the
+    // first load is kicked off here too rather than only on the transition.
+    if (context.read<AuthBloc>().state.status == AuthStatus.authenticated) {
+      _loadUserData(context);
+    }
   }
-}
 
-class InitTransactionsWrapper extends StatefulWidget {
-  final Widget child;
-  const InitTransactionsWrapper({super.key, required this.child});
-
-  @override
-  State<InitTransactionsWrapper> createState() =>
-      _InitTransactionsWrapperState();
-}
-
-class _InitTransactionsWrapperState extends State<InitTransactionsWrapper> {
-  @override
-  void initState() {
-    super.initState();
-    // Trigger load when this widget is mounted (which happens on Auth Success)
+  /// The fetches that only make sense once a user is signed in.
+  static void _loadUserData(BuildContext context) {
     context.read<TransactionBloc>().add(const LoadTransactionsRequested());
     context.read<CategoryBloc>().add(LoadCategoriesRequested());
     context.read<BudgetBloc>().add(LoadBudgetsRequested());
@@ -459,7 +413,33 @@ class _InitTransactionsWrapperState extends State<InitTransactionsWrapper> {
   }
 
   @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return widget.child;
+    return BlocListener<AuthBloc, AuthState>(
+      // Signing in is what makes the user's own data readable, so that is
+      // when it is fetched — this used to hang off a wrapper widget that the
+      // old `home:` tree mounted on success (audit M3).
+      listenWhen: (previous, current) =>
+          previous.status != current.status &&
+          current.status == AuthStatus.authenticated,
+      listener: (context, _) => _loadUserData(context),
+      child: BlocBuilder<ThemeBloc, ThemeState>(
+        builder: (context, themeState) {
+          return MaterialApp.router(
+            routerConfig: _router,
+            debugShowCheckedModeBanner: false,
+            title: 'FYNX',
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeState.themeMode,
+          );
+        },
+      ),
+    );
   }
 }

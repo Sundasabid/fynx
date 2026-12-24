@@ -13,9 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/error/failures.dart';
 import 'package:penny/core/error/result.dart';
 import 'package:penny/core/pagination/paginated.dart';
-import 'package:penny/domain/entities/budget.dart';
 import 'package:penny/domain/entities/transaction.dart';
-import 'package:penny/domain/repositories/budget_repository.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
 import 'package:penny/presentation/bloc/transaction_event.dart';
@@ -104,31 +102,11 @@ class FakeTransactionRepository implements TransactionRepository {
   }
 }
 
-class FakeBudgetRepository implements BudgetRepository {
-  @override
-  Future<Result<List<BudgetEntity>>> getBudgets() async => const Ok([]);
-
-  @override
-  Future<Result<void>> saveBudget(BudgetEntity budget) async => const Ok(null);
-
-  @override
-  Future<Result<void>> updateSpentAmount(String category, double amount) async {
-    // No matching budget for the category — mirrors FirestoreBudgetRepository,
-    // which is a silent no-op in that case, not a thrown error.
-    return const Ok(null);
-  }
-
-  @override
-  Future<Result<void>> deleteBudget(String budgetId) async => const Ok(null);
-}
-
 void main() {
   late FakeTransactionRepository txRepo;
-  late FakeBudgetRepository budgetRepo;
 
   setUp(() {
     txRepo = FakeTransactionRepository();
-    budgetRepo = FakeBudgetRepository();
   });
 
   TransactionBloc buildBloc() => TransactionBloc(repository: txRepo);

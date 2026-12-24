@@ -6,6 +6,8 @@ import '../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
 import '../../bloc/auth/auth_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -161,12 +163,12 @@ class _SignupScreenState extends State<SignupScreen> {
                                 AppToast.error(context, state.errorMessage ?? 'Signup Failed');
                               } else if (state.status ==
                                   AuthStatus.signupSuccess) {
-                                Navigator.of(context).pushReplacement(
-                                  MaterialPageRoute(
-                                    builder: (_) => VerifyEmailScreen(
-                                      email: state.email ?? _emailController.text.trim(),
-                                      password: _passwordController.text,
-                                    ),
+                                context.pushReplacement(
+                                  Routes.verifyEmail,
+                                  extra: VerifyEmailArgs(
+                                    email: state.email ??
+                                        _emailController.text.trim(),
+                                    password: _passwordController.text,
                                   ),
                                 );
                               }

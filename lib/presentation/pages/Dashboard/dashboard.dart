@@ -6,23 +6,14 @@ import '../../../core/widgets/charts/spending_heatmap.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
-import '../budget/budget_planner_page.dart';
-import '../transaction_history_page.dart';
-import '../chat/chat_page.dart';
-import '../income/income_overview_page.dart';
-import '../balance/balance_page.dart';
-import '../insights/insights_page.dart';
 import '../../bloc/insight/insight_bloc.dart';
 import '../../bloc/insight/insight_state.dart';
 import '../../../domain/entities/insight.dart';
-import '../copilot/onyx_insights_page.dart';
 import '../../../core/utils/currency_helper.dart';
-import '../quick_actions/quick_actions_page.dart';
-import '../vault/vaults_overview_page.dart';
-import '../sms/sms_history_page.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_state.dart';
-import '../analytics/analytics_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -143,12 +134,7 @@ class DashboardPage extends StatelessWidget {
                                           ),
                                       child: GestureDetector(
                                         onTap: () {
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  const OnyxInsightsPage(),
-                                            ),
-                                          );
+                                          context.push(Routes.onyx);
                                         },
                                         child: Container(
                                           padding: const EdgeInsets.symmetric(
@@ -226,12 +212,7 @@ class DashboardPage extends StatelessWidget {
                                         final count = vaultState.vaults.length;
                                         return GestureDetector(
                                           onTap: () {
-                                            Navigator.of(context).push(
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const VaultsOverviewPage(),
-                                              ),
-                                            );
+                                            context.push(Routes.vaults);
                                           },
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
@@ -371,11 +352,7 @@ class DashboardPage extends StatelessWidget {
                                                 : const Color(0xFF0B1220)),
                                     ),
                                     onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(
-                                          builder: (_) => const InsightsPage(),
-                                        ),
-                                      );
+                                      context.push(Routes.insights);
                                     },
                                   ),
                                 ),
@@ -459,11 +436,7 @@ class DashboardPage extends StatelessWidget {
                           label: 'Income',
                           color: Colors.green,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const IncomeOverviewPage(),
-                              ),
-                            );
+                            context.push(Routes.income);
                           },
                         ),
                         const SizedBox(width: 12),
@@ -472,11 +445,7 @@ class DashboardPage extends StatelessWidget {
                           label: 'Balance',
                           color: Colors.teal,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const BalancePage(),
-                              ),
-                            );
+                            context.push(Routes.balance);
                           },
                         ),
                         const SizedBox(width: 12),
@@ -485,11 +454,7 @@ class DashboardPage extends StatelessWidget {
                           label: 'History',
                           color: Colors.blue,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const TransactionHistoryPage(),
-                              ),
-                            );
+                            context.push(Routes.history);
                           },
                         ),
                         const SizedBox(width: 12),
@@ -498,11 +463,7 @@ class DashboardPage extends StatelessWidget {
                           label: 'Budget',
                           color: Colors.orange,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const BudgetPlannerPage(),
-                              ),
-                            );
+                            context.push(Routes.budgets);
                           },
                         ),
                         const SizedBox(width: 12),
@@ -511,11 +472,7 @@ class DashboardPage extends StatelessWidget {
                           label: 'Add via SMS',
                           color: Colors.purple,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const SmsHistoryPage(),
-                              ),
-                            );
+                            context.go(Routes.messages);
                           },
                         ),
                         const SizedBox(width: 12),
@@ -524,11 +481,7 @@ class DashboardPage extends StatelessWidget {
                           label: 'Analytics',
                           color: Colors.indigo,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const AnalyticsPage(),
-                              ),
-                            );
+                            context.push(Routes.analytics);
                           },
                         ),
                         const SizedBox(width: 12),
@@ -538,11 +491,7 @@ class DashboardPage extends StatelessWidget {
 
                           color: AppColors.neon,
                           onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const QuickActionsPage(),
-                              ),
-                            );
+                            context.push(Routes.quickActions);
                           },
                         ),
                       ],
@@ -565,9 +514,7 @@ class DashboardPage extends StatelessWidget {
               bottom: 110, // Above bottom nav
               child: _CatchyChatButton(
                 onTap: () {
-                  Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => const ChatPage()));
+                  context.push(Routes.chat);
                 },
               ),
             ),

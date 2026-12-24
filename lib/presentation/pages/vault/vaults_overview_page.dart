@@ -6,9 +6,10 @@ import '../../../config/themes/app_dimens.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_state.dart';
-import 'create_vault_page.dart';
 import 'fund_vault_modal.dart';
 import 'liquid_jar_painter.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class VaultsOverviewPage extends StatefulWidget {
   const VaultsOverviewPage({super.key});
@@ -132,10 +133,7 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CreateVaultPage()),
-          );
+          context.push(Routes.createVault);
         },
         backgroundColor: (isDark ? Colors.white : Colors.black),
         elevation: 10,

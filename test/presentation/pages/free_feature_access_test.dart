@@ -2,7 +2,9 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:penny/app/routes.dart';
 import 'package:penny/domain/entities/vault.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
@@ -49,13 +51,27 @@ void main() {
     );
     addTearDown(bloc.close);
 
+    // The screens navigate through the router now (audit M3), so the test
+    // gives them the same two paths the real route table declares.
+    final router = GoRouter(
+      initialLocation: Routes.history,
+      routes: [
+        GoRoute(
+          path: Routes.history,
+          builder: (_, _) => const TransactionHistoryPage(),
+        ),
+        GoRoute(path: Routes.export, builder: (_, _) => const ExportPage()),
+      ],
+    );
+    addTearDown(router.dispose);
+
     await tester.pumpWidget(
       RepositoryProvider<TransactionRepository>.value(
         // Both screens page straight from the repository now (audit C1).
         value: InMemoryTransactionRepository(),
         child: BlocProvider<TransactionBloc>.value(
           value: bloc,
-          child: const MaterialApp(home: TransactionHistoryPage()),
+          child: MaterialApp.router(routerConfig: router),
         ),
       ),
     );

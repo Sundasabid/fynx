@@ -4,11 +4,9 @@ import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/pages/profile/widgets/profile_menu_tile.dart';
-import 'package:penny/presentation/pages/settings/settings_page.dart';
-import 'package:penny/presentation/pages/settings/terms_privacy_page.dart';
-import 'package:penny/main.dart';
-import 'package:penny/presentation/pages/auth/login_page.dart';
 import '../../../config/themes/app_colors.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -95,10 +93,7 @@ class ProfilePage extends StatelessWidget {
                     title: 'Settings',
                     subtitle: 'App preferences & notifications',
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const SettingsPage()),
-                      );
+                      context.push(Routes.settings);
                     },
                   ),
 
@@ -107,12 +102,7 @@ class ProfilePage extends StatelessWidget {
                     title: 'Privacy & Security',
                     subtitle: 'Passcode, FaceID, Data',
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const TermsAndPrivacyPage(),
-                        ),
-                      );
+                      context.push(Routes.terms);
                     },
                   ),
 
@@ -168,13 +158,11 @@ class ProfilePage extends StatelessWidget {
             onPressed: () {
               Navigator.pop(dialogContext);
               context.read<AuthBloc>().add(AuthLogoutRequested());
-              // Clear the navigation stack so no previously-authenticated
-              // screen is reachable via back navigation after logout —
-              // mirrors settings_page.dart's logout handler.
-              navigatorKey.currentState?.pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (route) => false,
-              );
+              // `go` replaces the stack, so no previously-authenticated
+              // screen is reachable with the back button after logout. The
+              // router's guard would send the user here anyway once auth
+              // state changes; this makes it immediate.
+              context.go(Routes.login);
             },
             child: const Text(
               'Log Out',

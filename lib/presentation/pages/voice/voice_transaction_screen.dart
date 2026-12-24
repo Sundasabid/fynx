@@ -10,7 +10,7 @@ import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../data/models/voice/extracted_transaction.dart';
 import '../../../data/services/voice_extraction_service.dart';
-import 'review_extracted_transaction_screen.dart';
+import 'package:go_router/go_router.dart';
 
 enum _VoiceStage { idle, recording, processing, error }
 
@@ -161,11 +161,9 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
       );
 
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => ReviewExtractedTransactionScreen(extracted: extracted),
-        ),
-      );
+      // The extracted draft has nowhere to live but memory, so it goes as
+      // `extra` rather than in the path.
+      context.pushReplacement('/voice-review', extra: extracted);
     } on VoiceExtractionException catch (e) {
       if (!mounted) return;
       setState(() {

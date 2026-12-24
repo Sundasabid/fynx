@@ -3,15 +3,103 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/error/result.dart';
 import '../../../domain/entities/receipt.dart';
+import '../../../domain/repositories/receipt_repository.dart';
 import '../../bloc/receipt/receipt_bloc.dart';
 import '../../bloc/receipt/receipt_event.dart';
 import '../../../config/themes/app_colors.dart';
 
-class ReceiptDetailPage extends StatelessWidget {
-  final ReceiptEntity receipt;
+/// The receipt detail route, reached as `/receipts/:id`.
+///
+/// It takes the id and loads the receipt itself, rather than being handed
+/// the entity by whoever opened it, so the route works as a deep link
+/// (CLAUDE.md §11).
+class ReceiptDetailPage extends StatefulWidget {
+  const ReceiptDetailPage({super.key, required this.receiptId});
 
-  const ReceiptDetailPage({super.key, required this.receipt});
+  final String receiptId;
+
+  @override
+  State<ReceiptDetailPage> createState() => _ReceiptDetailPageState();
+}
+
+class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
+  ReceiptEntity? _receipt;
+  String? _errorMessage;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final result = await context.read<ReceiptRepository>().getReceiptById(
+      widget.receiptId,
+    );
+    if (!mounted) return;
+
+    switch (result) {
+      case Ok(:final value):
+        setState(() {
+          _receipt = value;
+          _isLoading = false;
+          _errorMessage = value == null ? 'That receipt is no longer here.' : null;
+        });
+      case Err(:final failure):
+        setState(() {
+          _isLoading = false;
+          _errorMessage = failure.userMessage;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final receipt = _receipt;
+
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator(color: AppColors.neon)),
+      );
+    }
+    if (receipt == null) {
+      return Scaffold(
+        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _errorMessage ?? 'That receipt is no longer here.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                TextButton(onPressed: _load, child: const Text('Retry')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _ReceiptDetailView(receipt: receipt);
+  }
+}
+
+class _ReceiptDetailView extends StatelessWidget {
+  const _ReceiptDetailView({required this.receipt});
+
+  final ReceiptEntity receipt;
 
   void _showDeleteDialog(BuildContext context) {
     showDialog(

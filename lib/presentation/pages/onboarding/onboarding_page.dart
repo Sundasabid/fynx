@@ -5,7 +5,8 @@ import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/widgets/penny_primary_button.dart';
-import '../auth/login_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 /// A single welcome screen — replaces the previous multi-slide, image-based
 /// carousel (the old `onboarding_sms.png`/`onboarding_ai_v2.png` slides
@@ -66,10 +67,7 @@ class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProvid
     final settingsService = context.read<SettingsService>();
     await settingsService.setHasSeenOnboarding(true);
     if (context.mounted) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
+      context.go(Routes.login);
     }
   }
 

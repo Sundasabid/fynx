@@ -1,6 +1,5 @@
 // lib/src/presentation/pages/transactions/add_expense_page.dart
 
-import 'package:penny/presentation/pages/transaction_history_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,6 +15,8 @@ import '../bloc/transaction_state.dart';
 import '../bloc/category/category_bloc.dart';
 import '../bloc/category/category_state.dart';
 import '../../domain/entities/category.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class AddExpensePage extends StatefulWidget {
   const AddExpensePage({super.key});
@@ -324,9 +325,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
       listenWhen: (p, c) => p.addSuccess != c.addSuccess,
       listener: (context, state) {
         if (state.addSuccess) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const TransactionHistoryPage()),
-          );
+          context.go(Routes.history);
         }
       },
       child: Scaffold(

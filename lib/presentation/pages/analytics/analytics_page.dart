@@ -13,6 +13,8 @@ import 'widgets/category_breakdown_chart.dart';
 import 'widgets/monthly_trends_chart.dart';
 import 'widgets/peak_spending_indicator.dart';
 import 'widgets/spending_comparison.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 /// How many months the trends chart shows.
 const int _trendMonths = 6;
@@ -107,11 +109,7 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
             tooltip: 'Export',
             icon: const Icon(Icons.ios_share_rounded),
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ExportPage(initialDataset: ExportDataset.analytics),
-                ),
-              );
+              context.push(Routes.export, extra: ExportDataset.analytics);
             },
           ),
         ],

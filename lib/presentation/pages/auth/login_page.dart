@@ -7,8 +7,8 @@ import '../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
-import 'signup_page.dart';
-import 'forgot_password_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -147,12 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const ForgotPasswordScreen(),
-                                ),
-                              );
+                              context.push(Routes.forgotPassword);
                             },
                             child: const Text(
                               "Forgot Password?",
@@ -173,13 +168,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: BlocConsumer<AuthBloc, AuthState>(
                             listener: (context, state) {
                               if (state.status == AuthStatus.unverified) {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => VerifyEmailScreen(
-                                      email: state.email ?? _emailController.text.trim(),
-                                      password: _passwordController.text,
-                                    ),
+                                // Credentials travel in memory, never in a
+                                // path or query string.
+                                context.push(
+                                  Routes.verifyEmail,
+                                  extra: VerifyEmailArgs(
+                                    email: state.email ??
+                                        _emailController.text.trim(),
+                                    password: _passwordController.text,
                                   ),
                                 );
                               } else if (state.status == AuthStatus.error) {
@@ -293,12 +289,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       GestureDetector(
                         onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const SignupScreen(),
-                            ),
-                          );
+                          context.push(Routes.signup);
                         },
                         child: const Text(
                           "Sign Up",

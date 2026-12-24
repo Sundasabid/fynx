@@ -3,7 +3,8 @@ import 'package:shimmer/shimmer.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../domain/entities/planned_purchase.dart';
 
-import '../purchase_plan_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class PurchasePlannerCard extends StatelessWidget {
   final PlannedPurchase purchase;
@@ -141,12 +142,7 @@ class PurchasePlannerCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PurchasePlanPage(purchase: purchase),
-                    ),
-                  ),
+                  onPressed: () => context.push(Routes.purchase(purchase.id)),
                   style: TextButton.styleFrom(
                     backgroundColor: isDark
                         ? Colors.white10

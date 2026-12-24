@@ -10,16 +10,8 @@ import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/pages/settings/widgets/setting_section.dart';
 import 'package:penny/presentation/pages/settings/widgets/setting_tile.dart';
 import 'package:penny/presentation/pages/settings/widgets/toggle_setting_tile.dart';
-import 'package:penny/core/widgets/coming_soon_page.dart';
-import 'package:penny/presentation/pages/settings/terms_privacy_page.dart';
 import 'package:penny/presentation/bloc/theme/theme_bloc.dart';
 import 'package:penny/presentation/bloc/theme/theme_event.dart';
-import 'package:penny/main.dart';
-import 'package:penny/presentation/pages/auth/login_page.dart';
-import 'package:penny/presentation/pages/settings/category_tabs_page.dart';
-import 'package:penny/presentation/pages/settings/financial_profile_page.dart';
-import 'package:penny/presentation/pages/settings/currency_settings_page.dart';
-import 'package:penny/presentation/pages/profile/edit_profile_page.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
 import 'package:penny/core/widgets/penny_icon_button.dart';
 import 'package:penny/core/widgets/penny_primary_button.dart';
@@ -29,6 +21,8 @@ import '../../../config/themes/app_colors.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../data/services/sms_auto_capture_service.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -224,12 +218,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.person_rounded,
                   title: 'Edit Profile',
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EditProfilePage(),
-                      ),
-                    );
+                    context.push(Routes.editProfile);
                   },
                 ),
                 SettingTile(
@@ -247,12 +236,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.category_rounded,
                   title: 'Categories',
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const CategoryTabsPage(),
-                      ),
-                    );
+                    context.push(Routes.categories);
                   },
                 ),
                 SettingTile(
@@ -260,12 +244,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: 'Financial Profile',
                   subtitle: 'Income, Currency',
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const FinancialProfilePage(),
-                      ),
-                    );
+                    context.push(Routes.financialProfile);
                   },
                 ),
               ],
@@ -300,13 +279,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.credit_card_rounded,
                   title: 'Payment Methods',
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ComingSoonPage(
-                          title: 'Payment Methods',
-                          subtitle: 'Manage your payment methods',
-                        ),
+                    context.push(
+                      Routes.comingSoon,
+                      extra: const ComingSoonArgs(
+                        title: 'Payment Methods',
+                        subtitle: 'Manage your payment methods',
                       ),
                     );
                   },
@@ -340,12 +317,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const CurrencySettingsPage(),
-                      ),
-                    );
+                    context.push(Routes.currency);
                   },
                 ),
               ],
@@ -358,12 +330,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: Icons.description_rounded,
                   title: 'Terms & Privacy',
                   onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TermsAndPrivacyPage(),
-                      ),
-                    );
+                    context.push(Routes.terms);
                   },
                 ),
                 SettingTile(
@@ -426,10 +393,7 @@ class _SettingsPageState extends State<SettingsPage> {
               }
               if (!context.mounted) return;
               context.read<AuthBloc>().add(AuthLogoutRequested());
-              navigatorKey.currentState?.pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (route) => false,
-              );
+              context.go(Routes.login);
             },
             child: const Text(
               'Log Out Everywhere',
@@ -462,10 +426,7 @@ class _SettingsPageState extends State<SettingsPage> {
           TextButton(
             onPressed: () {
               context.read<AuthBloc>().add(AuthLogoutRequested());
-              navigatorKey.currentState?.pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (route) => false,
-              );
+              context.go(Routes.login);
             },
             child: const Text(
               'Log Out',

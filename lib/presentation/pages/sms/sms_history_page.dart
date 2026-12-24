@@ -11,7 +11,8 @@ import '../../../domain/entities/forwarded_sms.dart';
 import '../../../domain/repositories/forwarded_sms_repository.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
-import 'add_sms_transaction_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class SmsHistoryPage extends StatefulWidget {
   const SmsHistoryPage({super.key});
@@ -42,9 +43,7 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
     // No reload dispatched when this pops: AddSmsTransactionPage fires its
     // save without awaiting it, and the BlocListener below reloads the first
     // page when that save lands — so a reload here would race it.
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const AddSmsTransactionPage()),
-    );
+    await context.push(Routes.addSms);
   }
 
   @override

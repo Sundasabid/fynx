@@ -9,7 +9,8 @@ import '../../../core/utils/communication_helper.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../core/widgets/penny_outline_button.dart';
 import '../../../config/themes/app_dimens.dart';
-import 'add_debt_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class DebtOverviewPage extends StatelessWidget {
   const DebtOverviewPage({super.key});
@@ -127,10 +128,7 @@ class DebtOverviewPage extends StatelessWidget {
           },
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddDebtPage()),
-          ),
+          onPressed: () => context.push(Routes.addDebt),
           backgroundColor: const Color(0xFF00FF88),
           foregroundColor: Colors.black,
           icon: const Icon(Icons.add, fontWeight: FontWeight.w900),

@@ -11,7 +11,8 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/subscription/subscription_bloc.dart';
 import '../../bloc/subscription/subscription_event.dart';
 import '../../bloc/subscription/subscription_state.dart';
-import 'add_subscription_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class SubscriptionRadarPage extends StatefulWidget {
   const SubscriptionRadarPage({super.key});
@@ -100,9 +101,7 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.neon,
         onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const AddSubscriptionPage()),
-          );
+          context.push(Routes.addSubscription);
         },
         child: const Icon(Icons.add_alert, color: Colors.white),
       ),

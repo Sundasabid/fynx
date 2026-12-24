@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../domain/entities/penny_challenge.dart';
-import '../challenge_analytics_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class ChallengeCard extends StatelessWidget {
   final PennyChallenge? challenge;
@@ -151,12 +152,7 @@ class ChallengeCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (c.isAccepted || c.isCompleted)
                   TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ChallengeAnalyticsPage(),
-                      ),
-                    ),
+                    onPressed: () => context.push(Routes.challenges),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

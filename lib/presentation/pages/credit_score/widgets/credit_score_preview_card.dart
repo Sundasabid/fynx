@@ -9,7 +9,8 @@ import '../../../bloc/debt/debt_bloc.dart';
 import '../../../bloc/transaction_bloc.dart';
 import '../../../bloc/vault/vault_bloc.dart';
 import '../../../bloc/credit_score/credit_score_state.dart';
-import '../credit_score_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 /// Compact entry point shown on the Co-Pilot page — the score is visible
 /// at a glance without adding a new nav tab or competing for attention.
@@ -57,10 +58,7 @@ class _PreviewCardBody extends StatelessWidget {
 
         return InkWell(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CreditScorePage()),
-          ),
+          onTap: () => context.push(Routes.creditScore),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),

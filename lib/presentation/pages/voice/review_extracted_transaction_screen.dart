@@ -14,7 +14,8 @@ import '../../bloc/category/category_bloc.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
-import '../transaction_history_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class ReviewExtractedTransactionScreen extends StatefulWidget {
   final ExtractedTransaction extracted;
@@ -147,9 +148,7 @@ class _ReviewExtractedTransactionScreenState
       listenWhen: (p, c) => p.addSuccess != c.addSuccess,
       listener: (context, state) {
         if (state.addSuccess) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const TransactionHistoryPage()),
-          );
+          context.go(Routes.history);
         }
       },
       child: Scaffold(

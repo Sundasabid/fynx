@@ -62,10 +62,21 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
     );
   });
 
-  ReceiptEntity _fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data();
+  @override
+  Future<Result<ReceiptEntity?>> getReceiptById(String id) =>
+      FirebaseErrorMapper.guard(() async {
+        final doc = await _receipts(_requireUid()).doc(id).get();
+        final data = doc.data();
+        if (!doc.exists || data == null) return null;
+        return _fromMap(data, doc.id);
+      });
+
+  ReceiptEntity _fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+      _fromMap(doc.data(), doc.id);
+
+  ReceiptEntity _fromMap(Map<String, dynamic> data, String docId) {
     return ReceiptEntity(
-      id: data['id'] ?? doc.id,
+      id: data['id'] ?? docId,
       imagePath: data['imagePath'] ?? '',
       merchantName: data['merchantName'] ?? 'Unknown',
       amount: (data['amount'] as num?)?.toDouble() ?? 0.0,

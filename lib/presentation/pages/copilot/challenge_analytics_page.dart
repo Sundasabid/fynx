@@ -11,7 +11,8 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_state.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../../domain/entities/penny_challenge.dart';
-import 'onyx_insights_page.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -206,9 +207,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
   Widget _buildOnyxVault(BuildContext context, int points, bool isDark) {
     return GestureDetector(
       onTap: () {
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const OnyxInsightsPage()));
+        context.push(Routes.onyx);
       },
       child: Container(
         padding: const EdgeInsets.all(24),

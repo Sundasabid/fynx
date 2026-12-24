@@ -9,10 +9,11 @@ import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../core/widgets/transaction_item.dart';
-import 'add_income_page.dart';
 
 import '../../bloc/auth/auth_bloc.dart';
 import '../../../core/utils/currency_helper.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
 
 class IncomeOverviewPage extends StatefulWidget {
   const IncomeOverviewPage({super.key});
@@ -336,11 +337,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                             ),
                             TextButton(
                               onPressed: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const AddIncomePage(),
-                                  ),
-                                );
+                                context.push(Routes.addIncome);
                               },
                               child: const Text('Add New'),
                             ),
@@ -402,9 +399,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const AddIncomePage()));
+          context.push(Routes.addIncome);
         },
         backgroundColor: AppColors.neon,
         foregroundColor: Colors.white,

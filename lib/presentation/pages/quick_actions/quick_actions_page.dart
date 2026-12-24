@@ -1,14 +1,79 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../app/routes.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
-import '../budget/budget_planner_page.dart';
-import '../transaction_history_page.dart';
-import '../chat/chat_page.dart';
-import '../income/income_overview_page.dart';
-import '../balance/balance_page.dart';
-import '../debt/debt_overview_page.dart';
-import '../subscriptions/subscription_radar_page.dart';
-import '../vault/vaults_overview_page.dart';
+
+/// One tile on the all-tools grid.
+typedef _QuickAction = ({
+  IconData icon,
+  String label,
+  Color color,
+  String desc,
+  String route,
+});
+
+/// Each tile names a route rather than holding a built page: the old list
+/// constructed all eight screens up front, every time this page was opened
+/// (audit M3).
+const List<_QuickAction> _actions = [
+  (
+    icon: Icons.payments_rounded,
+    label: 'Income',
+    color: Colors.greenAccent,
+    desc: 'Track earnings',
+    route: Routes.income,
+  ),
+  (
+    icon: Icons.account_balance_wallet_rounded,
+    label: 'Balance',
+    color: Colors.tealAccent,
+    desc: 'Current wealth',
+    route: Routes.balance,
+  ),
+  (
+    icon: Icons.history_rounded,
+    label: 'History',
+    color: Colors.blueAccent,
+    desc: 'View past logs',
+    route: Routes.history,
+  ),
+  (
+    icon: Icons.pie_chart_rounded,
+    label: 'Budget',
+    color: Colors.orangeAccent,
+    desc: 'Plan spending',
+    route: Routes.budgets,
+  ),
+  (
+    icon: Icons.auto_awesome_rounded,
+    label: 'Fynx AI',
+    color: Colors.purpleAccent,
+    desc: 'AI Coach',
+    route: Routes.chat,
+  ),
+  (
+    icon: Icons.people_alt_rounded,
+    label: 'Debts',
+    color: AppColors.neon,
+    desc: 'Lend & Borrow',
+    route: Routes.debts,
+  ),
+  (
+    icon: Icons.radar_rounded,
+    label: 'Radar',
+    color: Color(0xFFFF9800),
+    desc: 'Upcoming Bills',
+    route: Routes.subscriptions,
+  ),
+  (
+    icon: Icons.shield_rounded,
+    label: 'Vault',
+    color: Colors.orangeAccent,
+    desc: 'Secure goals',
+    route: Routes.vaults,
+  ),
+];
 
 class QuickActionsPage extends StatelessWidget {
   const QuickActionsPage({super.key});
@@ -17,67 +82,6 @@ class QuickActionsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
-
-    final List<Map<String, dynamic>> actions = [
-      {
-        'icon': Icons.payments_rounded,
-        'label': 'Income',
-        'color': Colors.greenAccent,
-        'desc': 'Track earnings',
-        'page': const IncomeOverviewPage(),
-      },
-      {
-        'icon': Icons.account_balance_wallet_rounded,
-        'label': 'Balance',
-        'color': Colors.tealAccent,
-        'desc': 'Current wealth',
-        'page': const BalancePage(),
-      },
-      {
-        'icon': Icons.history_rounded,
-        'label': 'History',
-        'color': Colors.blueAccent,
-        'desc': 'View past logs',
-        'page': const TransactionHistoryPage(),
-      },
-      {
-        'icon': Icons.pie_chart_rounded,
-        'label': 'Budget',
-        'color': Colors.orangeAccent,
-        'desc': 'Plan spending',
-        'page': const BudgetPlannerPage(),
-      },
-      {
-        'icon': Icons.auto_awesome_rounded,
-        'label': 'Fynx AI',
-        'color': Colors.purpleAccent,
-        'desc': 'AI Coach',
-        'page': const ChatPage(),
-      },
-      {
-        'icon': Icons.people_alt_rounded,
-        'label': 'Debts',
-        'color': AppColors.neon,
-        'desc': 'Lend & Borrow',
-        'page': const DebtOverviewPage(),
-      },
-      {
-        'icon': Icons.radar_rounded,
-        'label': 'Radar',
-
-
-        'color': const Color(0xFFFF9800),
-        'desc': 'Upcoming Bills',
-        'page': const SubscriptionRadarPage(),
-      },
-      {
-        'icon': Icons.shield_rounded,
-        'label': 'Vault',
-        'color': Colors.orangeAccent,
-        'desc': 'Secure goals',
-        'page': const VaultsOverviewPage(),
-      },
-    ];
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -127,18 +131,16 @@ class QuickActionsPage extends StatelessWidget {
                   mainAxisSpacing: AppSpacing.lg,
                   childAspectRatio: 0.85,
                 ),
-                itemCount: actions.length,
+                itemCount: _actions.length,
                 itemBuilder: (context, index) {
-                  final action = actions[index];
+                  final action = _actions[index];
                   return _GridActionCard(
-                    icon: action['icon'],
-                    label: action['label'],
-                    color: action['color'],
-                    desc: action['desc'],
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => action['page']),
-                    ),
+                    key: ValueKey<String>(action.route),
+                    icon: action.icon,
+                    label: action.label,
+                    color: action.color,
+                    desc: action.desc,
+                    onTap: () => context.push(action.route),
                     isDark: isDark,
                   );
                 },
@@ -160,6 +162,7 @@ class _GridActionCard extends StatelessWidget {
   final bool isDark;
 
   const _GridActionCard({
+    super.key,
     required this.icon,
     required this.label,
     required this.desc,
