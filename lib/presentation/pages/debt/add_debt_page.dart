@@ -4,6 +4,7 @@ import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:uuid/uuid.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/contact_helper.dart';
+import '../../../core/utils/debouncer.dart';
 import '../../bloc/debt/debt_bloc.dart';
 import '../../bloc/debt/debt_event.dart';
 import '../../bloc/debt/debt_state.dart';
@@ -21,6 +22,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
   final _searchController = TextEditingController();
   final _manualNameController = TextEditingController();
   final _manualPhoneController = TextEditingController();
+  final _searchDebounce = Debouncer();
 
   DebtType _selectedType = DebtType.lended;
   Contact? _selectedContact;
@@ -43,10 +45,25 @@ class _AddDebtPageState extends State<AddDebtPage> {
     });
   }
 
-  void _onSearch(String query) {
+  /// A phone's address book can hold thousands of entries, so the filter
+  /// waits for a pause in typing rather than running on every keystroke
+  /// (audit H7).
+  void _onSearch(String query) => _searchDebounce.run(() {
+    if (!mounted) return;
     setState(() {
       _filteredContacts = ContactHelper.filterContacts(_allContacts, query);
     });
+  });
+
+  @override
+  void dispose() {
+    // None of these were disposed before (audit M2).
+    _searchDebounce.dispose();
+    _amountController.dispose();
+    _searchController.dispose();
+    _manualNameController.dispose();
+    _manualPhoneController.dispose();
+    super.dispose();
   }
 
   void _submit() {

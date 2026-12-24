@@ -59,6 +59,10 @@ dev_dependencies:
   mocktail: ^1.0.4
   bloc_test: ^9.1.7
   fake_cloud_firestore: ^4.3.0
+  # Lets a timer-based test (the search debounce) run without waiting
+  # in real time. Already present transitively via flutter_test; declared
+  # here because the tests import it directly.
+  fake_async: ^1.3.1
   flutter_launcher_icons: ^0.14.3
   flutter_native_splash: ^2.4.4
 

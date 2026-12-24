@@ -58,179 +58,233 @@ class _CopilotPageState extends State<CopilotPage> {
             }
 
             if (state is CopilotLoaded) {
-              return ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: 20,
-                ),
-                children: [
-                  // HEADER
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.rocket_launch_rounded,
-                        color: AppColors.neon,
-                        size: AppIconSize.lg,
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+              // Three slivers — header, the planned-purchase list, then the
+              // rest — so the cards are built as they scroll in (audit H6).
+              return CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      20,
+                      AppSpacing.lg,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        // ListView stretched its children; a Column must be
+                        // told to.
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            'Co-Pilot',
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w900,
+                          // HEADER
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.rocket_launch_rounded,
+                                color: AppColors.neon,
+                                size: AppIconSize.lg,
+                              ),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Co-Pilot',
+                                    style: TextStyle(
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Your AI financial advisor',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.grey,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 28),
+
+                          // 1. HEALTH SCORE
+                          HealthScoreRing(score: state.healthScore),
+                          const SizedBox(height: 16),
+                          const CreditScorePreviewCard(),
+                          const SizedBox(height: 28),
+
+                          // 2. WEEKLY CHALLENGE
+                          _sectionHeader(
+                            'WEEKLY CHALLENGE',
+                            Icons.emoji_events_rounded,
+                          ),
+                          const SizedBox(height: 12),
+                          ChallengeCard(
+                            challenge: state.activeChallenge,
+                            isLoading: state.isChallengeLoading,
+                            onAccept: () => context.read<CopilotBloc>().add(
+                              const AcceptChallenge(),
+                            ),
+                            onComplete: () => context.read<CopilotBloc>().add(
+                              const CompleteChallenge(),
+                            ),
+                            onGenerate: () => context.read<CopilotBloc>().add(
+                              const GenerateNewChallenge(),
                             ),
                           ),
-                          Text(
-                            'Your AI financial advisor',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey,
-                              fontWeight: FontWeight.w500,
-                            ),
+                          const SizedBox(height: 28),
+
+                          // 3. PURCHASE PLANNER
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _sectionHeader(
+                                'PURCHASE PLANNER',
+                                Icons.shopping_bag_rounded,
+                              ),
+                              GestureDetector(
+                                onTap: () => _showAddPurchaseSheet(context),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.neon,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.add,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Plan',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 12),
                         ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 28),
-
-                  // 1. HEALTH SCORE
-                  HealthScoreRing(score: state.healthScore),
-                  const SizedBox(height: 16),
-                  const CreditScorePreviewCard(),
-                  const SizedBox(height: 28),
-
-                  // 2. WEEKLY CHALLENGE
-                  _sectionHeader(
-                    'WEEKLY CHALLENGE',
-                    Icons.emoji_events_rounded,
-                  ),
-                  const SizedBox(height: 12),
-                  ChallengeCard(
-                    challenge: state.activeChallenge,
-                    isLoading: state.isChallengeLoading,
-                    onAccept: () => context.read<CopilotBloc>().add(
-                      const AcceptChallenge(),
-                    ),
-                    onComplete: () => context.read<CopilotBloc>().add(
-                      const CompleteChallenge(),
-                    ),
-                    onGenerate: () => context.read<CopilotBloc>().add(
-                      const GenerateNewChallenge(),
                     ),
                   ),
-                  const SizedBox(height: 28),
-
-                  // 3. PURCHASE PLANNER
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _sectionHeader(
-                        'PURCHASE PLANNER',
-                        Icons.shopping_bag_rounded,
+                  if (state.purchases.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
                       ),
-                      GestureDetector(
-                        onTap: () => _showAddPurchaseSheet(context),
+                      sliver: SliverToBoxAdapter(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 8,
-                          ),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(32),
                           decoration: BoxDecoration(
-                            color: AppColors.neon,
-                            borderRadius: BorderRadius.circular(12),
+                            color: isDark ? AppColors.darkCard : Colors.white,
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            border: Border.all(
+                              color: isDark
+                                  ? AppColors.darkBorder
+                                  : AppColors.lightBorder,
+                            ),
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Column(
                             children: [
-                              Icon(Icons.add, color: Colors.white, size: 16),
-                              SizedBox(width: 4),
-                              Text(
-                                'Plan',
+                              Icon(
+                                Icons.lightbulb_outline_rounded,
+                                color: AppColors.neon.withValues(alpha: 0.4),
+                                size: AppIconSize.lg,
+                              ),
+                              const SizedBox(height: 14),
+                              const Text(
+                                'Planning a big purchase?',
                                 style: TextStyle(
-                                  color: Colors.white,
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 13,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'Tap "+ Plan" and Fynx will tell you\nexactly how to afford it.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey,
                                 ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (state.purchases.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCard : Colors.white,
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        border: Border.all(
-                          color: isDark
-                              ? AppColors.darkBorder
-                              : AppColors.lightBorder,
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.lightbulb_outline_rounded,
-                            color: AppColors.neon.withValues(alpha: 0.4),
-                            size: AppIconSize.lg,
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Planning a big purchase?',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Tap "+ Plan" and Fynx will tell you\nexactly how to afford it.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: Colors.grey),
-                          ),
-                        ],
-                      ),
                     )
                   else
-                    ...state.purchases.map(
-                      (p) => PurchasePlannerCard(
-                        purchase: p,
-                        onRemove: () => context.read<CopilotBloc>().add(
-                          RemovePlannedPurchase(purchaseId: p.id),
-                        ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: state.purchases.length,
+                        itemBuilder: (context, index) {
+                          final purchase = state.purchases[index];
+                          return PurchasePlannerCard(
+                            key: ValueKey<String>(purchase.id),
+                            purchase: purchase,
+                            onRemove: () => context.read<CopilotBloc>().add(
+                              RemovePlannedPurchase(purchaseId: purchase.id),
+                            ),
+                          );
+                        },
                       ),
                     ),
-                  const SizedBox(height: 28),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 28),
 
-                  // 4. SPENDING FORECAST
-                  _sectionHeader('SPENDING FORECAST', Icons.show_chart_rounded),
-                  const SizedBox(height: 12),
-                  ForecastChart(
-                    actualDailySpend: state.actualDailySpend,
-                    projectedMonthEnd: state.projectedMonthEnd,
-                  ),
-                  const SizedBox(height: 28),
+                          // 4. SPENDING FORECAST
+                          _sectionHeader(
+                            'SPENDING FORECAST',
+                            Icons.show_chart_rounded,
+                          ),
+                          const SizedBox(height: 12),
+                          ForecastChart(
+                            actualDailySpend: state.actualDailySpend,
+                            projectedMonthEnd: state.projectedMonthEnd,
+                          ),
+                          const SizedBox(height: 28),
 
-                  // 5. SUBSCRIPTIONS
-                  _sectionHeader(
-                    'DETECTED SUBSCRIPTIONS',
-                    Icons.autorenew_rounded,
+                          // 5. SUBSCRIPTIONS
+                          _sectionHeader(
+                            'DETECTED SUBSCRIPTIONS',
+                            Icons.autorenew_rounded,
+                          ),
+                          const SizedBox(height: 12),
+                          SubscriptionCard(
+                            subscriptions: state.subscriptions,
+                            totalFixedCosts: state.totalFixedCosts,
+                          ),
+                          const SizedBox(height: 40),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  SubscriptionCard(
-                    subscriptions: state.subscriptions,
-                    totalFixedCosts: state.totalFixedCosts,
-                  ),
-                  const SizedBox(height: 40),
                 ],
               );
             }

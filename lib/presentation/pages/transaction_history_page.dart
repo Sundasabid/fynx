@@ -7,6 +7,7 @@ import '../../domain/entities/transaction.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../../config/themes/app_colors.dart';
 import '../../core/error/result.dart';
+import '../../core/utils/debouncer.dart';
 import '../../core/pagination/paginated.dart';
 import '../../core/pagination/paginated_list_cubit.dart';
 import '../../core/widgets/history_filter_bar.dart';
@@ -28,6 +29,10 @@ class TransactionHistoryPage extends StatefulWidget {
 
 class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   final _searchCtrl = TextEditingController();
+
+  /// Search is a backend query, so it waits 300 ms for the user to stop
+  /// typing instead of firing once per character (audit H7).
+  final _searchDebounce = Debouncer();
 
   late final TransactionRepository _repository;
   late final PaginatedListCubit<TransactionEntity> _history;
@@ -51,6 +56,7 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
   void dispose() {
     _searchCtrl.removeListener(_onSearchChanged);
     _searchCtrl.dispose();
+    _searchDebounce.dispose();
     _history.close();
     super.dispose();
   }
@@ -73,7 +79,11 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
     _history.loadFirstPage();
   }
 
-  void _onSearchChanged() => _reloadWithFilters();
+  void _onSearchChanged() => _searchDebounce.run(() {
+    // The timer outlives a fast back-navigation; the page may be gone.
+    if (!mounted) return;
+    _reloadWithFilters();
+  });
 
   Future<void> _confirmDelete(TransactionEntity tx) async {
     final confirmed = await showDialog<bool>(
@@ -135,6 +145,9 @@ class _TransactionHistoryPageState extends State<TransactionHistoryPage> {
                 _category = null;
                 _source = null;
                 _searchCtrl.clear();
+                // clear() fires the listener, which would queue a second,
+                // identical reload 300 ms after this one.
+                _searchDebounce.cancel();
                 _reloadWithFilters();
               },
             ),

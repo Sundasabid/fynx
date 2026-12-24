@@ -117,65 +117,91 @@ class _BudgetPlannerPageState extends State<BudgetPlannerPage> {
             return RefreshIndicator(
               onRefresh: () async => _loadBudgets(),
               color: AppColors.neon,
-              child: SingleChildScrollView(
+              // Header, then a built list of category cards, then the add
+              // button — the cards are created as they scroll in (audit H6).
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SummaryCard(
-                      totalLimit: totalLimit,
-                      totalSpent: totalSpent,
-                      income: income,
-                    ),
-                    const SizedBox(height: 32),
-                    Text(
-                      'Category Budgets',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _SummaryCard(
+                            totalLimit: totalLimit,
+                            totalSpent: totalSpent,
+                            income: income,
+                          ),
+                          const SizedBox(height: 32),
+                          Text(
+                            'Category Budgets',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    if (state.budgets.isEmpty)
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 60),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.pie_chart_outline_rounded,
-                                size: 64,
-                                color: isDark ? Colors.white10 : Colors.black12,
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No budgets set yet.\nAdd one to start tracking!',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
+                  ),
+                  if (state.budgets.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverToBoxAdapter(
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 60),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.pie_chart_outline_rounded,
+                                  size: 64,
                                   color: isDark
-                                      ? AppColors.textOnDarkMuted
-                                      : AppColors.textOnLightMuted,
-                                  fontWeight: FontWeight.w600,
+                                      ? Colors.white10
+                                      : Colors.black12,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No budgets set yet.\nAdd one to start tracking!',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? AppColors.textOnDarkMuted
+                                        : AppColors.textOnLightMuted,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      )
-                    else
-                      ...state.budgets.map(
-                        (budget) => _BudgetCategoryCard(
-                          budget: budget,
-                          onDelete: () => _confirmDelete(context, budget),
-                        ),
                       ),
-                    const SizedBox(height: 16),
-                    _AddBudgetButton(
-                      onTap: () => _showAddBudgetDialog(context),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverList.builder(
+                        itemCount: state.budgets.length,
+                        itemBuilder: (context, index) {
+                          final budget = state.budgets[index];
+                          return _BudgetCategoryCard(
+                            key: ValueKey<String>(budget.id),
+                            budget: budget,
+                            onDelete: () => _confirmDelete(context, budget),
+                          );
+                        },
+                      ),
                     ),
-                    const SizedBox(height: 40),
-                  ],
-                ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                    sliver: SliverToBoxAdapter(
+                      child: _AddBudgetButton(
+                        onTap: () => _showAddBudgetDialog(context),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             );
           },
@@ -354,7 +380,11 @@ class _BudgetCategoryCard extends StatelessWidget {
   final BudgetEntity budget;
   final VoidCallback onDelete;
 
-  const _BudgetCategoryCard({required this.budget, required this.onDelete});
+  const _BudgetCategoryCard({
+    super.key,
+    required this.budget,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {

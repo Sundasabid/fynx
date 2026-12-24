@@ -139,7 +139,15 @@ class PurchasePlanPage extends StatelessWidget {
           if (categoricalCuts.isEmpty)
             _buildEmptyCuts(isDark)
           else
-            ...categoricalCuts.map((cut) => _buildDetailedCutCard(cut, isDark)),
+            // Not a collection that grows: these come from the few
+            // category names in one AI response, parsed above, so they
+            // stay a fixed part of this page's layout (audit H6).
+            ...categoricalCuts.map(
+              (cut) => KeyedSubtree(
+                key: ValueKey<String>(cut['category'] ?? ''),
+                child: _buildDetailedCutCard(cut, isDark),
+              ),
+            ),
 
           const SizedBox(height: 32),
 

@@ -89,90 +89,123 @@ class _InsightsPageState extends State<InsightsPage> {
                         return b.createdAt.compareTo(a.createdAt);
                       });
 
-                return ListView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 20,
-                  ),
-                  children: [
-                    // 1. PREMIUM DAILY AI WISDOM (Hero Element)
-                    if (state.dailyTip != null || state.isAiLoading) ...[
-                      _buildDailyAiWisdom(
-                        state.dailyTip,
-                        state.isAiLoading,
-                        isDark,
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-
-                    // 2. HEADER WITH PULSE & CLEAR ALL
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _buildSpendingPulse(allInsights, isDark),
-                        if (displayInsights.any(
-                          (i) => i.priority == InsightPriority.high,
-                        ))
-                          TextButton(
-                            onPressed: () => context.read<InsightBloc>().add(
-                              const ClearAllAlertsRequested(),
-                            ),
-                            child: const Text(
-                              'Clear Alerts',
-                              style: TextStyle(
-                                color: Color(0xFFF04438),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                // Header cards plus a built feed, so insight cards are
+                // created as they scroll into view (audit H6).
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          // ListView stretched its children; a Column must be
+                          // told to.
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. PREMIUM DAILY AI WISDOM (Hero Element)
+                            if (state.dailyTip != null ||
+                                state.isAiLoading) ...[
+                              _buildDailyAiWisdom(
+                                state.dailyTip,
+                                state.isAiLoading,
+                                isDark,
                               ),
+                              const SizedBox(height: 24),
+                            ],
+
+                            // 2. HEADER WITH PULSE & CLEAR ALL
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _buildSpendingPulse(allInsights, isDark),
+                                if (displayInsights.any(
+                                  (i) => i.priority == InsightPriority.high,
+                                ))
+                                  TextButton(
+                                    onPressed: () => context
+                                        .read<InsightBloc>()
+                                        .add(const ClearAllAlertsRequested()),
+                                    child: const Text(
+                                      'Clear Alerts',
+                                      style: TextStyle(
+                                        color: Color(0xFFF04438),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                            const SizedBox(height: 24),
 
-                    // 3. AI COACH NOTE (More subtle now)
-                    _buildCoachNoteSection(
-                      state.aiCoachNote,
-                      state.isAiLoading,
-                      isDark,
-                    ),
-                    const SizedBox(height: 32),
+                            // 3. AI COACH NOTE (More subtle now)
+                            _buildCoachNoteSection(
+                              state.aiCoachNote,
+                              state.isAiLoading,
+                              isDark,
+                            ),
+                            const SizedBox(height: 32),
 
-                    // 4. VELOCITY METER
-                    if (velocity != null) ...[
-                      VelocityMeter(
-                        timeRatio:
-                            velocity.metadata['time_ratio'] as double? ?? 0.5,
-                        spendRatio:
-                            velocity.metadata['spend_ratio'] as double? ?? 0.5,
-                      ),
-                      const SizedBox(height: 32),
-                    ],
+                            // 4. VELOCITY METER
+                            if (velocity != null) ...[
+                              VelocityMeter(
+                                timeRatio:
+                                    velocity.metadata['time_ratio']
+                                        as double? ??
+                                    0.5,
+                                spendRatio:
+                                    velocity.metadata['spend_ratio']
+                                        as double? ??
+                                    0.5,
+                              ),
+                              const SizedBox(height: 32),
+                            ],
 
-                    // 4.5 PREDICTION + SAFE-TO-SPEND
-                    PredictionCard(transactions: txState.recentTransactions),
-                    const SizedBox(height: 16),
-                    SafeToSpendWidget(budgets: budgets),
-                    const SizedBox(height: 32),
+                            // 4.5 PREDICTION + SAFE-TO-SPEND
+                            PredictionCard(
+                              transactions: txState.recentTransactions,
+                            ),
+                            const SizedBox(height: 16),
+                            SafeToSpendWidget(budgets: budgets),
+                            const SizedBox(height: 32),
 
-                    // 5. THE UNIFIED INSIGHT FEED
-                    _buildSectionHeader('Smart Analysis Feed', theme),
-                    const SizedBox(height: 16),
-                    if (displayInsights.isEmpty)
-                      _buildEmptyState(isDark)
-                    else
-                      ...displayInsights.map(
-                        (insight) => InsightCard(
-                          insight: insight,
-                          onDismiss: () => context.read<InsightBloc>().add(
-                            DismissInsightRequested(insightId: insight.id),
-                          ),
-                          onAction: () =>
-                              _handleInsightAction(context, insight),
+                            // 5. THE UNIFIED INSIGHT FEED
+                            _buildSectionHeader('Smart Analysis Feed', theme),
+                            const SizedBox(height: 16),
+                          ],
                         ),
                       ),
-
-                    const SizedBox(height: 40),
+                    ),
+                    if (displayInsights.isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
+                        sliver: SliverToBoxAdapter(
+                          child: _buildEmptyState(isDark),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
+                        sliver: SliverList.builder(
+                          itemCount: displayInsights.length,
+                          itemBuilder: (context, index) {
+                            final insight = displayInsights[index];
+                            return KeyedSubtree(
+                              key: ValueKey<String>(insight.id),
+                              child: InsightCard(
+                                insight: insight,
+                                onDismiss: () =>
+                                    context.read<InsightBloc>().add(
+                                      DismissInsightRequested(
+                                        insightId: insight.id,
+                                      ),
+                                    ),
+                                onAction: () =>
+                                    _handleInsightAction(context, insight),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                   ],
                 );
               }

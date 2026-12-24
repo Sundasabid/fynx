@@ -48,97 +48,127 @@ class ChallengeAnalyticsPage extends StatelessWidget {
                   ? 0
                   : (completed.length / challenges.length * 100).round();
 
-              return ListView(
-                padding: const EdgeInsets.all(20),
-                children: [
-                  // 0. ONYX VAULT
-                  _buildOnyxVault(context, onyxPoints, isDark),
-                  const SizedBox(height: 32),
+              // A header block plus a built list, so the challenge rows are
+              // only created as they scroll into view (audit H6).
+              return CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        // ListView stretched its children; a Column must be
+                        // told to.
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 0. ONYX VAULT
+                          _buildOnyxVault(context, onyxPoints, isDark),
+                          const SizedBox(height: 32),
 
-                  // 1. SUMMARY STATS
-                  const Text(
-                    'PERFORMANCE',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.grey,
-                      letterSpacing: 1.2,
+                          // 1. SUMMARY STATS
+                          const Text(
+                            'PERFORMANCE',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.grey,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              _statCard(
+                                context,
+                                'Total',
+                                challenges.length.toString(),
+                                Icons.emoji_events_rounded,
+                                isDark,
+                              ),
+                              const SizedBox(width: 12),
+                              _statCard(
+                                context,
+                                'Completed',
+                                completed.length.toString(),
+                                Icons.check_circle_rounded,
+                                isDark,
+                                color: AppColors.neon,
+                              ),
+                              const SizedBox(width: 12),
+                              _statCard(
+                                context,
+                                'Success',
+                                '$successRate%',
+                                Icons.auto_graph_rounded,
+                                isDark,
+                                color: const Color(0xFFFDB022),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 32),
+
+                          // 2. ANALYTICS CHART
+                          const Text(
+                            'COMPLETION TREND',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.grey,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildBarChart(challenges, isDark),
+                          const SizedBox(height: 40),
+
+                          // 3. HISTORY LIST
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'HISTORY',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.grey,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                              Text(
+                                '${challenges.length} Items',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      _statCard(
-                        context,
-                        'Total',
-                        challenges.length.toString(),
-                        Icons.emoji_events_rounded,
-                        isDark,
-                      ),
-                      const SizedBox(width: 12),
-                      _statCard(
-                        context,
-                        'Completed',
-                        completed.length.toString(),
-                        Icons.check_circle_rounded,
-                        isDark,
-                        color: AppColors.neon,
-                      ),
-                      const SizedBox(width: 12),
-                      _statCard(
-                        context,
-                        'Success',
-                        '$successRate%',
-                        Icons.auto_graph_rounded,
-                        isDark,
-                        color: const Color(0xFFFDB022),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-
-                  // 2. ANALYTICS CHART
-                  const Text(
-                    'COMPLETION TREND',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.grey,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildBarChart(challenges, isDark),
-                  const SizedBox(height: 40),
-
-                  // 3. HISTORY LIST
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'HISTORY',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.grey,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      Text(
-                        '${challenges.length} Items',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   if (challenges.isEmpty)
-                    _buildEmptyState(isDark)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      sliver: SliverToBoxAdapter(
+                        child: _buildEmptyState(isDark),
+                      ),
+                    )
                   else
-                    ...challenges.map((c) => _buildChallengeItem(c, isDark)),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      sliver: SliverList.builder(
+                        itemCount: challenges.length,
+                        itemBuilder: (context, index) {
+                          final challenge = challenges[index];
+                          return KeyedSubtree(
+                            key: ValueKey<String>(challenge.id),
+                            child: _buildChallengeItem(challenge, isDark),
+                          );
+                        },
+                      ),
+                    ),
                 ],
               );
             },

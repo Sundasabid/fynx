@@ -107,69 +107,87 @@ class SubscriptionCard extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
+          // One widget class per row rather than an inline closure, so a
+          // row rebuilds on its own and carries a stable key (audit H6).
+          // A builder would mean a nested scrollable inside the co-pilot's
+          // own scroll view, which costs more than it saves for a list this
+          // size; the detection itself caps how many there can be.
           ...subscriptions.map(
-            (sub) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Center(
-                      child: Text(
-                        sub.merchant[0].toUpperCase(),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.info,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          sub.merchant,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF101828),
-                          ),
-                        ),
-                        Text(
-                          '${sub.occurrences} transactions',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '~${sub.avgAmount.round()} PKR',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 14,
-                      color: isDark ? Colors.white : const Color(0xFF101828),
-                    ),
-                  ),
-                ],
-              ),
+            (sub) => _SubscriptionRow(
+              key: ValueKey<String>(sub.merchant),
+              subscription: sub,
             ),
           ),
           const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+/// One detected recurring expense.
+class _SubscriptionRow extends StatelessWidget {
+  const _SubscriptionRow({super.key, required this.subscription});
+
+  final DetectedSubscription subscription;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = isDark ? Colors.white : const Color(0xFF101828);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(
+                subscription.merchant[0].toUpperCase(),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.info,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  subscription.merchant,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: onSurface,
+                  ),
+                ),
+                Text(
+                  '${subscription.occurrences} transactions',
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '~${subscription.avgAmount.round()} PKR',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: onSurface,
+            ),
+          ),
         ],
       ),
     );
