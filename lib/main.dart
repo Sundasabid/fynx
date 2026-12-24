@@ -5,15 +5,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'data/repositories/auth_repository_impl.dart';
-import 'data/repositories/receipt_repository_impl.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/repositories/receipt_repository.dart';
 import 'domain/repositories/transaction_repository.dart';
-import 'domain/usecases/receipt/save_receipt.dart';
-import 'domain/usecases/receipt/delete_receipt.dart';
 import 'presentation/bloc/receipt/receipt_bloc.dart';
-import 'data/repositories/firestore_transaction_repository.dart';
 import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_event.dart';
 import 'presentation/bloc/auth/auth_bloc.dart';
@@ -21,14 +16,11 @@ import 'presentation/bloc/auth/auth_state.dart';
 import 'presentation/pages/auth/login_page.dart';
 import 'presentation/pages/onboarding/onboarding_page.dart';
 import 'presentation/pages/splash/app_splash_screen.dart';
-import 'data/repositories/firestore_copilot_repository.dart';
-import 'domain/repositories/copilot_repository.dart';
 import 'app_shell.dart';
 import 'package:firebase_auth/firebase_auth.dart'; // Added for debug check
 import 'firebase_options.dart'; // Uncomment if ensuring generated options
 
 // repositories
-import 'data/repositories/firestore_budget_repository.dart';
 import 'presentation/bloc/budget/budget_bloc.dart';
 import 'presentation/bloc/budget/budget_event.dart';
 
@@ -39,12 +31,10 @@ import 'presentation/bloc/theme/theme_event.dart';
 import 'presentation/bloc/theme/theme_state.dart';
 
 // Category
-import 'data/repositories/firestore_category_repository.dart';
 import 'presentation/bloc/category/category_bloc.dart';
 import 'presentation/bloc/category/category_event.dart';
 
 // Chat
-import 'data/repositories/chat_repository_impl.dart';
 import 'domain/repositories/chat_repository.dart';
 import 'presentation/bloc/chat/chat_bloc.dart';
 
@@ -52,31 +42,24 @@ import 'presentation/bloc/chat/chat_bloc.dart';
 import 'presentation/bloc/insight/insight_bloc.dart';
 
 // Co-Pilot
-import 'presentation/bloc/copilot/copilot_bloc.dart';
 
 // Debts
-import 'data/repositories/firestore_debt_repository.dart';
 import 'domain/repositories/debt_repository.dart';
 import 'presentation/bloc/debt/debt_bloc.dart';
 import 'presentation/bloc/debt/debt_event.dart';
-import 'data/services/gemini_receipt_processor.dart';
 
 // Vaults
-import 'data/repositories/firestore_vault_repository.dart';
 import 'domain/repositories/vault_repository.dart';
 import 'presentation/bloc/vault/vault_bloc.dart';
 import 'presentation/bloc/vault/vault_event.dart';
 
 // Credit Score
-import 'data/repositories/firestore_credit_score_repository.dart';
-import 'domain/repositories/credit_score_repository.dart';
-import 'presentation/bloc/credit_score/credit_score_bloc.dart';
 
 // Subscriptions
-import 'data/repositories/firestore_subscription_repository.dart';
 import 'domain/repositories/subscription_repository.dart';
 import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
+import 'app/di.dart';
 import 'core/error/error_reporting.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
@@ -88,10 +71,7 @@ import 'data/services/sms_auto_capture_service.dart';
 import 'data/services/voice_extraction_service.dart';
 
 // Forwarded SMS (manual)
-import 'data/repositories/forwarded_sms_repository_impl.dart';
 import 'domain/repositories/forwarded_sms_repository.dart';
-import 'domain/usecases/forwarded_sms/save_forwarded_sms.dart';
-import 'domain/usecases/forwarded_sms/delete_forwarded_sms.dart';
 import 'presentation/bloc/forwarded_sms/forwarded_sms_bloc.dart';
 import 'presentation/pages/sms/add_sms_transaction_page.dart';
 
@@ -187,14 +167,11 @@ Future<void> _startFynx() async {
 
   await _initSupabaseIfConfigured();
 
-  final authRepository = AuthRepositoryImpl();
+  // Every repository, service and use case is built here, once, rather
+  // than inside a widget's build() (audit: dependency injection).
+  registerDependencies(settingsService: settingsService);
 
-  runApp(
-    FynxTestApp(
-      authRepository: authRepository,
-      settingsService: settingsService,
-    ),
-  );
+  runApp(const FynxApp());
 
   _initShareIntentListener();
   _initSmsAutoCaptureIfEnabled(settingsService);
@@ -301,73 +278,44 @@ class InitializationErrorApp extends StatelessWidget {
   }
 }
 
-class FynxTestApp extends StatelessWidget {
-  final AuthRepository authRepository;
-  final SettingsService settingsService;
-
-  const FynxTestApp({
-    super.key,
-    required this.authRepository,
-    required this.settingsService,
-  });
+/// The app itself.
+///
+/// It holds no dependencies of its own: everything comes from the service
+/// locator, which `main()` filled in before `runApp`. Nothing here is
+/// constructed in `build()`, so a rebuild costs nothing (CLAUDE.md §2).
+class FynxApp extends StatelessWidget {
+  const FynxApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Repositories
-    final txRepo = FirestoreTransactionRepository();
-    final budgetRepo = FirestoreBudgetRepository();
-    final aiProcessor = GeminiReceiptProcessor();
-    final receiptRepo = ReceiptRepositoryImpl(aiProcessor: aiProcessor);
-    final debtRepo = FirestoreDebtRepository();
-    final subscriptionRepo = FirestoreSubscriptionRepository();
-    final vaultRepo = FirestoreVaultRepository();
-    final creditScoreRepo = FirestoreCreditScoreRepository();
-
-    // Receipt usecases
-    final saveReceipt = SaveReceipt(receiptRepo);
-    final deleteReceipt = DeleteReceiptUseCase(
-      receiptRepository: receiptRepo,
-      transactionRepository: txRepo,
-    );
-
-    // Category Repository
-    final categoryRepo = FirestoreCategoryRepository();
-
-    // Forwarded SMS (manual) repository + usecases
-    final forwardedSmsRepo = ForwardedSmsRepositoryImpl();
-    final saveForwardedSms = SaveForwardedSms(forwardedSmsRepo);
-    final deleteForwardedSms = DeleteForwardedSmsUseCase(
-      forwardedSmsRepository: forwardedSmsRepo,
-      transactionRepository: txRepo,
-    );
-
     return MultiRepositoryProvider(
+      // Still provided to the tree so widgets can `context.read` them, which
+      // keeps them overridable in a widget test; the instances themselves
+      // come from `di`.
       providers: [
-        RepositoryProvider<SettingsService>.value(value: settingsService),
-        RepositoryProvider<AuthRepository>.value(value: authRepository),
-        RepositoryProvider<ReceiptRepository>.value(value: receiptRepo),
-        RepositoryProvider<TransactionRepository>.value(value: txRepo),
-        RepositoryProvider<ChatRepository>(
-          create: (_) => ChatRepositoryImpl(
-            budgetRepository: budgetRepo,
-            authRepository: authRepository,
-            transactionRepository: txRepo,
-          ),
+        RepositoryProvider<SettingsService>.value(value: di<SettingsService>()),
+        RepositoryProvider<AuthRepository>.value(value: di<AuthRepository>()),
+        RepositoryProvider<ReceiptRepository>.value(
+          value: di<ReceiptRepository>(),
         ),
-        RepositoryProvider<CopilotRepository>(
-          create: (_) => FirestoreCopilotRepository(),
+        RepositoryProvider<TransactionRepository>.value(
+          value: di<TransactionRepository>(),
         ),
-        RepositoryProvider<DebtRepository>.value(value: debtRepo),
+        RepositoryProvider<ChatRepository>.value(value: di<ChatRepository>()),
+        RepositoryProvider<DebtRepository>.value(value: di<DebtRepository>()),
         RepositoryProvider<SubscriptionRepository>.value(
-          value: subscriptionRepo,
+          value: di<SubscriptionRepository>(),
         ),
-        RepositoryProvider<VaultRepository>.value(value: vaultRepo),
-        RepositoryProvider<CreditScoreRepository>.value(value: creditScoreRepo),
+        RepositoryProvider<VaultRepository>.value(value: di<VaultRepository>()),
         RepositoryProvider<ForwardedSmsRepository>.value(
-          value: forwardedSmsRepo,
+          value: di<ForwardedSmsRepository>(),
         ),
       ],
       child: MultiBlocProvider(
+        // Only what the whole app needs. CopilotBloc and CreditScoreBloc
+        // used to sit here too, running AI calls and score maths for every
+        // user whether or not they ever opened those screens; they are now
+        // created by the Co-Pilot tab and closed with it (audit M15).
         providers: [
           BlocProvider<ThemeBloc>(
             create: (context) =>
@@ -375,80 +323,53 @@ class FynxTestApp extends StatelessWidget {
                   ..add(LoadThemeRequested()),
           ),
           BlocProvider<CategoryBloc>(
-            create: (_) =>
-                CategoryBloc(categoryRepository: categoryRepo)
-                  ..add(LoadCategoriesRequested()),
+            create: (_) => CategoryBloc(categoryRepository: di())
+              ..add(LoadCategoriesRequested()),
           ),
           BlocProvider<TransactionBloc>(
-            create: (_) => TransactionBloc(repository: txRepo)
+            create: (_) => TransactionBloc(repository: di())
               ..add(const LoadTransactionsRequested()),
           ),
           BlocProvider<BudgetBloc>(
             create: (_) =>
-                BudgetBloc(budgetRepository: budgetRepo)
-                  ..add(LoadBudgetsRequested()),
+                BudgetBloc(budgetRepository: di())..add(LoadBudgetsRequested()),
           ),
           BlocProvider<ReceiptBloc>(
-            create: (_) => ReceiptBloc(
-              saveReceipt: saveReceipt,
-              deleteReceipt: deleteReceipt,
-            ),
+            create: (_) =>
+                ReceiptBloc(saveReceipt: di(), deleteReceipt: di()),
           ),
           BlocProvider<ForwardedSmsBloc>(
             create: (_) => ForwardedSmsBloc(
-              saveForwardedSms: saveForwardedSms,
-              deleteForwardedSms: deleteForwardedSms,
+              saveForwardedSms: di(),
+              deleteForwardedSms: di(),
             ),
           ),
           BlocProvider<AuthBloc>(
-            create: (context) => AuthBloc(
-              authRepository: authRepository,
-              settingsService: context.read<SettingsService>(),
-            ),
+            create: (_) =>
+                AuthBloc(authRepository: di(), settingsService: di()),
           ),
           BlocProvider<ChatBloc>(
-            create: (context) =>
-                ChatBloc(chatRepository: context.read<ChatRepository>()),
+            create: (_) => ChatBloc(chatRepository: di()),
           ),
           BlocProvider<InsightBloc>(
             create: (context) => InsightBloc(
               transactionBloc: context.read<TransactionBloc>(),
-              chatRepository: context.read<ChatRepository>(),
-            ),
-          ),
-          BlocProvider<CopilotBloc>(
-            create: (context) => CopilotBloc(
-              transactionBloc: context.read<TransactionBloc>(),
-              chatRepository: context.read<ChatRepository>(),
-              copilotRepository: context.read<CopilotRepository>(),
-              authRepository: context.read<AuthRepository>(),
+              chatRepository: di(),
             ),
           ),
           BlocProvider<DebtBloc>(
-            create: (context) =>
-                DebtBloc(repository: context.read<DebtRepository>())
-                  ..add(LoadDebtsRequested()),
+            create: (_) => DebtBloc(repository: di())..add(LoadDebtsRequested()),
           ),
           BlocProvider<SubscriptionBloc>(
-            create: (context) => SubscriptionBloc(
-              repository: context.read<SubscriptionRepository>(),
-              transactionRepository: txRepo,
-              notificationService: NotificationService(),
+            create: (_) => SubscriptionBloc(
+              repository: di(),
+              transactionRepository: di(),
+              notificationService: di(),
             )..add(LoadSubscriptionsRequested()),
           ),
           BlocProvider<VaultBloc>(
-            create: (context) =>
-                VaultBloc(repository: context.read<VaultRepository>())
-                  ..add(LoadVaultsRequested()),
-          ),
-          BlocProvider<CreditScoreBloc>(
-            create: (context) => CreditScoreBloc(
-              transactionBloc: context.read<TransactionBloc>(),
-              vaultBloc: context.read<VaultBloc>(),
-              debtBloc: context.read<DebtBloc>(),
-              budgetBloc: context.read<BudgetBloc>(),
-              repository: context.read<CreditScoreRepository>(),
-            ),
+            create: (_) =>
+                VaultBloc(repository: di())..add(LoadVaultsRequested()),
           ),
         ],
         child: const AppView(),

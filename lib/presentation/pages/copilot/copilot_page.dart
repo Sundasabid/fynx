@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../app/di.dart';
+import '../../bloc/transaction_bloc.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_event.dart';
 import '../../bloc/copilot/copilot_state.dart';
@@ -14,20 +16,38 @@ import 'widgets/subscription_card.dart';
 import 'widgets/forecast_chart.dart';
 import '../credit_score/widgets/credit_score_preview_card.dart';
 
-class CopilotPage extends StatefulWidget {
+/// The Co-Pilot tab.
+///
+/// Owns the co-pilot bloc, which used to be created globally in `main.dart`
+/// so that every user paid for its reads and maths whether or not they ever
+/// opened this tab. It is created with this screen and closed with it; the
+/// credit-score bloc went the same way, to the card and screen that use it
+/// (audit M15).
+class CopilotPage extends StatelessWidget {
   const CopilotPage({super.key});
 
   @override
-  State<CopilotPage> createState() => _CopilotPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider<CopilotBloc>(
+      create: (context) => CopilotBloc(
+        transactionBloc: context.read<TransactionBloc>(),
+        chatRepository: di(),
+        copilotRepository: di(),
+        authRepository: di(),
+      ),
+      child: const _CopilotView(),
+    );
+  }
 }
 
-class _CopilotPageState extends State<CopilotPage> {
-  @override
-  void initState() {
-    super.initState();
-    context.read<CopilotBloc>().add(const LoadCopilotRequested());
-  }
+class _CopilotView extends StatefulWidget {
+  const _CopilotView();
 
+  @override
+  State<_CopilotView> createState() => _CopilotViewState();
+}
+
+class _CopilotViewState extends State<_CopilotView> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

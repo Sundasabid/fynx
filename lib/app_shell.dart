@@ -17,6 +17,15 @@ import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+/// The five bottom-nav destinations, in order.
+const List<Widget> _tabs = [
+  DashboardPage(), // 0 → Home
+  ReceiptsGalleryPage(), // 1 → Receipts
+  CopilotPage(), // 2 → Co-Pilot
+  SmsHistoryPage(), // 3 → Messages (forwarded SMS transactions)
+  ProfilePage(), // 4 → Profile
+];
+
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -26,6 +35,15 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+
+  /// Which tabs have been opened at least once.
+  ///
+  /// `IndexedStack` builds every child eagerly, so each tab's screen — and
+  /// anything it creates, such as the Co-Pilot's bloc — came to life on
+  /// start-up even for a user who never opened that tab. An unvisited tab is
+  /// now an empty box; a visited one stays built, so its scroll position and
+  /// state survive switching away and back (audit M15).
+  final Set<int> _visited = {0};
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -43,12 +61,11 @@ class _AppShellState extends State<AppShell> {
         child: SafeArea(
           child: IndexedStack(
             index: _index,
-            children: const [
-              DashboardPage(), // 0 → Home
-              ReceiptsGalleryPage(), // 1 → Receipts
-              CopilotPage(), // 2 → Co-Pilot
-              SmsHistoryPage(), // 3 → Messages (forwarded SMS transactions)
-              ProfilePage(), // 4 → Profile
+            children: [
+              for (var tab = 0; tab < _tabs.length; tab++)
+                _visited.contains(tab)
+                    ? _tabs[tab]
+                    : const SizedBox.shrink(),
             ],
           ),
         ),
@@ -78,7 +95,10 @@ class _AppShellState extends State<AppShell> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       bottomNavigationBar: AppBottomNav(
         currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
+        onTap: (i) => setState(() {
+          _index = i;
+          _visited.add(i);
+        }),
       ),
     );
   }

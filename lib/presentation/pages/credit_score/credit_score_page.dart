@@ -4,15 +4,43 @@ import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import '../../../app/di.dart';
+import '../../bloc/budget/budget_bloc.dart';
 import '../../bloc/credit_score/credit_score_bloc.dart';
+import '../../bloc/debt/debt_bloc.dart';
+import '../../bloc/transaction_bloc.dart';
+import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/credit_score/credit_score_state.dart';
 import '../copilot/widgets/health_score_ring.dart';
 import 'widgets/credit_factor_tile.dart';
 import 'widgets/credit_score_info_sheet.dart';
 import 'widgets/lender_referral_sheet.dart';
 
+/// The credit-score screen, which owns its own bloc.
+///
+/// [CreditScoreBloc] used to be global, recomputing the score for every user
+/// on every transaction change whether or not this screen was ever opened
+/// (audit M15). It is created here and closed with the screen.
 class CreditScorePage extends StatelessWidget {
   const CreditScorePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<CreditScoreBloc>(
+      create: (context) => CreditScoreBloc(
+        transactionBloc: context.read<TransactionBloc>(),
+        vaultBloc: context.read<VaultBloc>(),
+        debtBloc: context.read<DebtBloc>(),
+        budgetBloc: context.read<BudgetBloc>(),
+        repository: di(),
+      ),
+      child: const _CreditScoreView(),
+    );
+  }
+}
+
+class _CreditScoreView extends StatelessWidget {
+  const _CreditScoreView();
 
   /// 0-100 scale, matching the existing Financial Health Score bands.
   /// "Good" territory and above is where a referral becomes plausible.

@@ -4,15 +4,40 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import '../../../app/di.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_state.dart';
+import '../../bloc/transaction_bloc.dart';
 import '../../../domain/entities/penny_challenge.dart';
 import 'onyx_insights_page.dart';
 
+/// Builds a [CopilotBloc] for one screen.
+///
+/// The bloc is no longer global (audit M15), and these screens are reachable
+/// from more than one place, so each one owns its own and closes it on the
+/// way out. A load is two reads plus local maths — no AI call — which is why
+/// a per-screen instance is cheaper than keeping one alive for every user.
 class ChallengeAnalyticsPage extends StatelessWidget {
   const ChallengeAnalyticsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<CopilotBloc>(
+      create: (context) => CopilotBloc(
+        transactionBloc: context.read<TransactionBloc>(),
+        chatRepository: di(),
+        copilotRepository: di(),
+        authRepository: di(),
+      ),
+      child: const _ChallengeAnalyticsView(),
+    );
+  }
+}
+
+class _ChallengeAnalyticsView extends StatelessWidget {
+  const _ChallengeAnalyticsView();
 
   @override
   Widget build(BuildContext context) {

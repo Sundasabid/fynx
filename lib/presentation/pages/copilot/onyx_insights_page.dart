@@ -2,14 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_state.dart';
+import '../../../app/di.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../domain/entities/transaction.dart';
 
+/// Builds a [CopilotBloc] for one screen.
+///
+/// The bloc is no longer global (audit M15), and these screens are reachable
+/// from more than one place, so each one owns its own and closes it on the
+/// way out. A load is two reads plus local maths — no AI call — which is why
+/// a per-screen instance is cheaper than keeping one alive for every user.
 class OnyxInsightsPage extends StatelessWidget {
   const OnyxInsightsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<CopilotBloc>(
+      create: (context) => CopilotBloc(
+        transactionBloc: context.read<TransactionBloc>(),
+        chatRepository: di(),
+        copilotRepository: di(),
+        authRepository: di(),
+      ),
+      child: const _OnyxInsightsView(),
+    );
+  }
+}
+
+class _OnyxInsightsView extends StatelessWidget {
+  const _OnyxInsightsView();
 
   @override
   Widget build(BuildContext context) {
