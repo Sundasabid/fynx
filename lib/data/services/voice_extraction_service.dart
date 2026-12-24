@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import '../models/voice/extracted_transaction.dart';
+import '../../core/utils/app_logger.dart';
 
 class VoiceExtractionException implements Exception {
   final String message;
@@ -75,14 +75,18 @@ class VoiceExtractionService {
       // (not just debugPrint) since a release APK has no attached console
       // to read debug logs from — this is the only way to see the real
       // cause without a USB-debug session.
-      debugPrint('VoiceExtractionService: FunctionException ${e.status}: ${e.details} (${e.reasonPhrase})');
+      AppLogger.error(
+        'voice',
+        'extraction server returned HTTP ${e.status} (${e.reasonPhrase})',
+        e.details,
+      );
       final details = e.details;
       final detailText = details is Map ? (details['error']?.toString() ?? details.toString()) : details.toString();
       throw VoiceExtractionException(
         'Extraction server error (HTTP ${e.status}): $detailText',
       );
     } catch (e) {
-      debugPrint('VoiceExtractionService: unexpected error: $e');
+      AppLogger.error('voice', 'extraction call failed', e);
       throw VoiceExtractionException(
         "Couldn't reach the extraction server. Please try again or add the transaction manually.",
       );

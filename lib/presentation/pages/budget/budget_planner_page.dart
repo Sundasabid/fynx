@@ -546,6 +546,12 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
   final TextEditingController _limitController = TextEditingController();
 
   @override
+  void dispose() {
+    _limitController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;

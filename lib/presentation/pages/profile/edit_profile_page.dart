@@ -83,9 +83,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
     showDialog(
       context: context,
       barrierDismissible: !dLoading,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: Theme.of(context).cardTheme.color,
+      builder: (_) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: Theme.of(dialogContext).cardTheme.color,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
@@ -123,7 +123,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
           actions: [
             TextButton(
-              onPressed: dLoading ? null : () => Navigator.pop(context),
+              onPressed: dLoading ? null : () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             GestureDetector(
@@ -132,23 +132,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   : () async {
                       if (!dFormKey.currentState!.validate()) return;
                       setDialogState(() => dLoading = true);
-                      final authRepo = context.read<AuthRepository>();
+                      final authRepo = dialogContext.read<AuthRepository>();
                       final result = await authRepo.updateEmail(
                         newEmail: newEmailController.text.trim(),
                         password: passwordController.text,
                       );
 
-                      if (!mounted) return;
+                      // The dialog can be dismissed while the request is in
+                      // flight, so it is the dialog's own context that has
+                      // to still be mounted, not this State's (audit M10).
+                      if (!dialogContext.mounted) return;
                       setDialogState(() => dLoading = false);
 
                       // Only the mapped message reaches the user, never
                       // exception text (audit H2).
                       if (result case Err(:final failure)) {
-                        AppToast.error(context, failure.userMessage);
+                        AppToast.error(dialogContext, failure.userMessage);
                         return;
                       }
 
-                      Navigator.pop(context);
+                      Navigator.pop(dialogContext);
+                      // The dialog's context is defunct once it is popped;
+                      // the toast belongs to the screen underneath.
+                      if (!mounted) return;
                       AppToast.success(
                         context,
                         'Verification link sent to new email! (Check spam folder)',
@@ -193,7 +199,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ],
         ),
       ),
-    );
+      // Both controllers outlive the dialog's widgets, so they are disposed
+      // when the route closes rather than leaking (audit M2).
+    ).whenComplete(() {
+      newEmailController.dispose();
+      passwordController.dispose();
+    });
   }
 
   @override

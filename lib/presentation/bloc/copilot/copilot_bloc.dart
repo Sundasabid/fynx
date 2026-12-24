@@ -11,6 +11,7 @@ import '../../../domain/repositories/auth_repository.dart';
 import '../transaction_bloc.dart';
 import 'copilot_event.dart';
 import 'copilot_state.dart';
+import 'package:uuid/uuid.dart';
 
 class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   final TransactionBloc transactionBloc;
@@ -108,7 +109,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final s = state as CopilotLoaded;
 
     final newPurchase = PlannedPurchase(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      // A device-side UUID: a clock-based id collides the moment two
+      // devices add a purchase in the same millisecond (audit M5).
+      id: const Uuid().v4(),
       name: event.name,
       amount: event.amount,
       targetDate: event.targetDate,
@@ -325,7 +328,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   PennyChallenge _parseChallenge(String text) {
     final parts = text.split('|');
     return PennyChallenge(
-      id: DateTime.now().microsecondsSinceEpoch.toString(), // micro for uniqueness
+      id: const Uuid().v4(),
       title: parts[0].trim(),
       description: parts.length > 1
           ? parts[1].trim()
@@ -357,7 +360,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final now = DateTime.now();
     final pick = fallbacks[now.second % fallbacks.length];
     return PennyChallenge(
-      id: now.microsecondsSinceEpoch.toString(),
+      id: const Uuid().v4(),
       title: pick.title,
       description: pick.description,
       weekStart: now,

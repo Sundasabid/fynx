@@ -46,6 +46,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../utils/app_logger.dart';
 
 /// Redacts the categories of user data Fynx must never upload.
 ///
@@ -205,10 +206,8 @@ class ErrorReporting {
     StackTrace stack, {
     String? context,
   }) {
-    if (kDebugMode) {
-      debugPrint('Fynx uncaught error${context == null ? '' : ' ($context)'}: $error');
-      debugPrintStack(stackTrace: stack);
-    }
+    AppLogger.error('crash', context ?? 'uncaught', error);
+    if (kDebugMode) debugPrintStack(stackTrace: stack);
 
     if (!isReportingEnabled) return;
 

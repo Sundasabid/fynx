@@ -122,7 +122,7 @@ class InsightEngine {
         id: 'summary_overview',
         title: 'Activity Overview',
         description:
-            'In ${AnalysisMonthName(analysisMonth)}, you tracked ${totalOut.round()} PKR in expenses and ${totalIn.round()} PKR in income.',
+            'In ${_monthName(analysisMonth)}, you tracked ${totalOut.round()} PKR in expenses and ${totalIn.round()} PKR in income.',
         type: InsightType.tip,
         impact: InsightImpact.positive,
         priority: InsightPriority.low,
@@ -372,7 +372,7 @@ class InsightEngine {
         id: 'runway_prediction',
         title: 'Financial Runway Alert',
         description:
-            'At your current spending rate of ${dailyAvg.round()} PKR/day, your funds will last until ${runoutDate.day} ${AnalysisMonthName(runoutDate)}${now.year != runoutDate.year ? " ${runoutDate.year}" : ""}.',
+            'At your current spending rate of ${dailyAvg.round()} PKR/day, your funds will last until ${runoutDate.day} ${_monthName(runoutDate)}${now.year != runoutDate.year ? " ${runoutDate.year}" : ""}.',
         type: InsightType.projection,
         impact: daysRemaining < 15
             ? InsightImpact.warning
@@ -455,7 +455,7 @@ class InsightEngine {
     return large;
   }
 
-  String AnalysisMonthName(DateTime date) {
+  String _monthName(DateTime date) {
     const m = [
       'Jan',
       'Feb',

@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../services/gemini_client.dart';
 import '../../domain/entities/ai_action.dart';
@@ -284,11 +283,11 @@ class ChatRepositoryImpl implements ChatRepository {
     _lastKnownTransactions = transactions;
 
     Object? lastError;
-    debugPrint("Fynx AI: Starting resilient request flow...");
+    AppLogger.debug('ai', 'starting request flow');
 
     for (var modelName in modelsToTry) {
       try {
-        debugPrint("Fynx AI: Trying model $modelName...");
+        AppLogger.debug('ai', 'trying model $modelName');
 
         final context = _buildTransactionContext(transactions);
         final systemPrompt =
@@ -349,8 +348,10 @@ class ChatRepositoryImpl implements ChatRepository {
 
             if (isTemporary && attempt < maxAttempts - 1) {
               final waitMs = (attempt + 1) * 500; // 500ms, 1s
-              debugPrint(
-                "Fynx AI: Server busy (Attempt ${attempt + 1}), retrying in ${waitMs}ms...",
+              AppLogger.debug(
+                'ai',
+                'server busy on attempt ${attempt + 1}, '
+                    'retrying in ${waitMs}ms',
               );
               await Future.delayed(Duration(milliseconds: waitMs));
               continue;
@@ -426,7 +427,7 @@ class ChatRepositoryImpl implements ChatRepository {
         );
       } catch (e) {
         lastError = e;
-        debugPrint("Fynx AI: Model $modelName final failure: $e");
+        AppLogger.error('ai', 'model $modelName gave up', e);
 
         // If it's a temporary error, wait briefly before trying a DIFFERENT model
         if (e.toString().contains("503") || e.toString().contains("429")) {
@@ -599,7 +600,7 @@ class ChatRepositoryImpl implements ChatRepository {
       // The user approved the change and it failed anyway (offline, rules,
       // timeout). Say so plainly — never report success for a write that
       // did not land.
-      debugPrint('Fynx AI: action ${action.toolName} failed: $e');
+      AppLogger.error('ai', 'action ${action.toolName} failed', e);
       return {
         'status': 'error',
         'message':
@@ -632,17 +633,17 @@ class ChatRepositoryImpl implements ChatRepository {
 
     final totalIncome = transactions
         .where((t) => t.isIncome)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .fold(0.0, (total, t) => total + t.amount);
     final totalExpenses = transactions
         .where((t) => !t.isIncome)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .fold(0.0, (total, t) => total + t.amount);
 
     final last30Income = last30Days
         .where((t) => t.isIncome)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .fold(0.0, (total, t) => total + t.amount);
     final last30Expenses = last30Days
         .where((t) => !t.isIncome)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .fold(0.0, (total, t) => total + t.amount);
 
     final categories = <String, double>{};
     for (var t in transactions.where((t) => !t.isIncome)) {

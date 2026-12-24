@@ -68,7 +68,7 @@ class ToggleSettingTile extends StatelessWidget {
       trailing: Switch.adaptive(
         value: value,
         onChanged: onChanged,
-        activeColor: AppColors.neon,
+        activeThumbColor: AppColors.neon,
         activeTrackColor: AppColors.neon.withValues(alpha: 0.3),
       ),
     );

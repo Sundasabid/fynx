@@ -66,10 +66,11 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
           for (var s in subs) {
             if (s.cycle == BillingCycle.monthly) {
               totalMonthly += s.amount;
-            } else if (s.cycle == BillingCycle.yearly)
+            } else if (s.cycle == BillingCycle.yearly) {
               totalMonthly += s.amount / 12;
-            else if (s.cycle == BillingCycle.weekly)
+            } else if (s.cycle == BillingCycle.weekly) {
               totalMonthly += s.amount * 4;
+            }
           }
 
           return Column(

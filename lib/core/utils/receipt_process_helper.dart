@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -8,6 +7,8 @@ import '../../presentation/bloc/transaction_bloc.dart';
 import '../../presentation/bloc/transaction_event.dart';
 import '../../domain/entities/transaction.dart';
 import '../widgets/feedback/app_toast.dart';
+import 'package:uuid/uuid.dart';
+import 'app_logger.dart';
 
 class ReceiptProcessHelper {
   static void processScanResult(BuildContext context, Map<String, dynamic> result) {
@@ -16,11 +17,14 @@ class ReceiptProcessHelper {
     // Show immediate feedback to user
     AppToast.loading(context, 'Processing your receipt...');
 
-    if (kDebugMode) {
-      debugPrint("ReceiptProcessHelper: Starting log flow for ${result['merchantName']}");
-    }
+    // The merchant name is the user's own financial data, so only its shape
+    // is logged, never the value (audit L9).
+    AppLogger.debug(
+      'receipt',
+      'logging scan result with ${result.length} fields',
+    );
 
-    final receiptId = DateTime.now().millisecondsSinceEpoch.toString();
+    final receiptId = const Uuid().v4();
     final imagePath = result['imagePath'] as String;
     
     // Support both AI generator keys and fallback scanner keys
@@ -75,8 +79,6 @@ class ReceiptProcessHelper {
       ),
     );
 
-    if (kDebugMode) {
-      debugPrint("ReceiptProcessHelper: Successfully processed scan for $merchantName ($amount)");
-    }
+    AppLogger.debug('receipt', 'scan processed');
   }
 }

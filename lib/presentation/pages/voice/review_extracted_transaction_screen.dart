@@ -16,6 +16,7 @@ import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/utils/app_logger.dart';
 
 class ReviewExtractedTransactionScreen extends StatefulWidget {
   final ExtractedTransaction extracted;
@@ -134,7 +135,7 @@ class _ReviewExtractedTransactionScreenState
           },
         );
       } catch (e) {
-        debugPrint('Supabase mirror log failed (non-fatal): $e');
+        AppLogger.error('voice', 'mirror log failed (non-fatal)', e);
       }
     }
   }

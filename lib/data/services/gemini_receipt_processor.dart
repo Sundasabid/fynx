@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'gemini_client.dart';
 import '../../core/error/failures.dart';
+import '../../core/utils/app_logger.dart';
 class GeminiReceiptProcessor {
   Future<Map<String, dynamic>> extractReceiptData(String imagePath, List<String> availableCategories) async {
     final imageFile = File(imagePath);
@@ -50,7 +50,7 @@ class GeminiReceiptProcessor {
 
     for (var modelName in modelsToTry) {
       try {
-        debugPrint("Fynx Scanner: Trying model $modelName...");
+        AppLogger.debug('scanner', 'trying model $modelName');
 
         final response = await GeminiClient.generateContent(
           model: modelName,
@@ -64,15 +64,20 @@ class GeminiReceiptProcessor {
           final cleanedResponse = _cleanJson(responseText);
           return jsonDecode(cleanedResponse);
         } catch (jsonErr) {
-          if (kDebugMode) {
-            debugPrint("Fynx Scanner: JSON parse failed for $modelName: $jsonErr. Raw: $responseText");
-          }
+          // The response is a reading of the user's receipt, so only its
+          // size is logged, never the text (audit L9).
+          AppLogger.error(
+            'scanner',
+            '$modelName returned unparseable JSON, '
+                '${AppLogger.describe(responseText)}',
+            jsonErr,
+          );
           continue; // Try next model if JSON is mangled
         }
 
       } catch (e) {
         lastError = e;
-        debugPrint("Fynx Scanner: Model $modelName failed: $e");
+        AppLogger.error('scanner', 'model $modelName failed', e);
 
         final errorStr = e.toString().toLowerCase();
         if (errorStr.contains("429") || errorStr.contains("503") || errorStr.contains("quota")) {

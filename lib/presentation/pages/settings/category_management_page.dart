@@ -7,6 +7,7 @@ import '../../../domain/entities/category.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/category_icons.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import 'package:uuid/uuid.dart';
 
 class CategoryManagementPage extends StatelessWidget {
   final CategoryType type;
@@ -229,8 +230,9 @@ class CategoryManagementPage extends StatelessWidget {
               final name = nameCtrl.text.trim();
               if (name.isNotEmpty) {
                 final newCat = CategoryEntity(
-                  id: DateTime.now().millisecondsSinceEpoch
-                      .toString(), // Temp ID gen
+                  // A device-side UUID, so an id made offline can never
+                  // collide with another device's (audit M5).
+                  id: const Uuid().v4(),
                   name: name,
                   iconCodePoint: '0xe5cd', // Specific icon or default
                   colorHex: type == CategoryType.expense
@@ -247,6 +249,8 @@ class CategoryManagementPage extends StatelessWidget {
           ),
         ],
       ),
-    );
+      // The controller outlives the dialog's own widget, so it is disposed
+      // when the route closes rather than leaking (audit M2).
+    ).whenComplete(nameCtrl.dispose);
   }
 }

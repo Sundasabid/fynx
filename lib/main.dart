@@ -95,16 +95,14 @@ Future<void> _startFynx() async {
 
   await NotificationService().init();
 
-  // Debug: Print current platform status
-  debugPrint("Fynx App Starting...");
-  debugPrint("kIsWeb: $kIsWeb");
+  AppLogger.debug('startup', 'starting (web: $kIsWeb)');
 
   try {
     // Check if Firebase is already initialized (Hot Restart handling)
     if (Firebase.apps.isNotEmpty) {
-      debugPrint("Firebase already initialized. Using existing app.");
+      AppLogger.debug('startup', 'Firebase already initialised, reusing it');
     } else {
-      debugPrint("Initializing Firebase for ${kIsWeb ? 'Web' : 'Mobile'}...");
+      AppLogger.debug('startup', 'initialising Firebase');
       if (kIsWeb) {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
@@ -112,12 +110,12 @@ Future<void> _startFynx() async {
       } else {
         await Firebase.initializeApp(); // Reads natively from google-services.json
       }
-      debugPrint("Firebase Initialized!");
+      AppLogger.debug('startup', 'Firebase ready');
     }
 
     // VERIFY: Try to access auth instance immediately
     final auth = FirebaseAuth.instance;
-    debugPrint("Auth Verified: App Name = ${auth.app.name}");
+    AppLogger.debug('startup', 'auth reachable on app ${auth.app.name}');
 
     // App Check attests that requests to Firestore/Functions come from this
     // actual app build, not a scripted client replaying its API key/config —
@@ -142,7 +140,7 @@ Future<void> _startFynx() async {
       // Never block app startup on App Check — it's defense-in-depth, not a
       // hard requirement, and web/desktop dev builds without a reCAPTCHA key
       // configured will land here.
-      debugPrint("App Check activation skipped: $e");
+      AppLogger.error('startup', 'App Check activation skipped', e);
     }
 
     // Make the web session-persistence policy explicit rather than relying
@@ -184,17 +182,18 @@ Future<void> _initSupabaseIfConfigured() async {
   final url = dotenv.env['SUPABASE_URL'] ?? '';
   final anonKey = dotenv.env['SUPABASE_ANON_KEY'] ?? '';
   if (url.isEmpty || anonKey.isEmpty) {
-    debugPrint("Supabase not configured — Voice entry will be unavailable.");
+    AppLogger.debug(
+      'startup',
+      'Supabase not configured, voice entry unavailable',
+    );
     return;
   }
   try {
     await Supabase.initialize(url: url, publishableKey: anonKey);
     VoiceExtractionService.isConfigured = true;
-    debugPrint("Supabase Initialized!");
+    AppLogger.debug('startup', 'Supabase ready');
   } catch (e) {
-    debugPrint(
-      "Supabase Initialization Error (voice feature will be unavailable): $e",
-    );
+    AppLogger.error('startup', 'Supabase init failed, voice unavailable', e);
   }
 }
 
@@ -227,7 +226,7 @@ void _initShareIntentListener() {
   // While the app is already running.
   ReceiveSharingIntent.instance.getMediaStream().listen(
     handleShared,
-    onError: (err) => debugPrint("Share intent stream error: $err"),
+    onError: (err) => AppLogger.error('share', 'intent stream failed', err),
   );
 
   // App was launched (cold start) via a share action.

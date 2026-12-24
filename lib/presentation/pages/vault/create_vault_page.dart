@@ -22,6 +22,13 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
 
   String _selectedColor = '#00E5FF'; // Default neon Cyan
 
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
   final List<String> _colors = [
     '#00E5FF', // Cyan
     '#FF00FF', // Magenta

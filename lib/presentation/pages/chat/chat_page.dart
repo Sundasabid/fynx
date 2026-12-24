@@ -47,13 +47,14 @@ class _ChatPageState extends State<ChatPage> {
 
     return BlocBuilder<ChatBloc, ChatState>(
       builder: (context, state) {
-        return WillPopScope(
-          onWillPop: () async {
-            if (state.currentSessionId != null) {
-              context.read<ChatBloc>().add(DeselectSessionRequested());
-              return false;
-            }
-            return true;
+        return PopScope(
+          // Back out of an open conversation first, and only then off the
+          // screen. PopScope replaces the deprecated WillPopScope so the
+          // Android predictive-back gesture works here (audit M10).
+          canPop: state.currentSessionId == null,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            context.read<ChatBloc>().add(DeselectSessionRequested());
           },
           child: Scaffold(
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,

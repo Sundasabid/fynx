@@ -17,6 +17,7 @@ import '../bloc/category/category_state.dart';
 import '../../domain/entities/category.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:uuid/uuid.dart';
 
 class AddExpensePage extends StatefulWidget {
   const AddExpensePage({super.key});
@@ -65,7 +66,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
     }
 
     final tx = TransactionEntity(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      // A device-side UUID, so an id made offline can never collide with
+      // another device's (audit M5).
+      id: const Uuid().v4(),
       merchant: merchant,
       category: _selectedCategory,
       amount: _amount,

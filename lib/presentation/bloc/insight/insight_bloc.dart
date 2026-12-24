@@ -178,10 +178,11 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     String greeting;
     if (hour < 12) {
       greeting = "Good morning";
-    } else if (hour < 17)
+    } else if (hour < 17) {
       greeting = "Good afternoon";
-    else
+    } else {
       greeting = "Good evening";
+    }
 
     if (transactions.isEmpty) {
       return "$greeting! Shall we start logging your first expense?";

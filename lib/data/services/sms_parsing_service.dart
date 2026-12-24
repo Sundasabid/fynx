@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'gemini_client.dart';
+import '../../core/utils/app_logger.dart';
 
 class SmsParsingException implements Exception {
   final String message;
@@ -66,7 +66,7 @@ class SmsParsingService {
 
     for (final modelName in modelsToTry) {
       try {
-        debugPrint("SmsParsingService: Trying model $modelName...");
+        AppLogger.debug('sms', 'trying model $modelName');
         final response = await GeminiClient.generateContent(
           model: modelName,
           contents: content,
@@ -78,20 +78,28 @@ class SmsParsingService {
           continue;
         }
 
-        debugPrint("SmsParsingService: Received response from $modelName: $text");
+        // The response restates the SMS, so only its size is logged.
+        AppLogger.debug(
+          'sms',
+          '$modelName answered ${AppLogger.describe(text)}',
+        );
 
         try {
           final cleanedResponse = _cleanJson(text);
           data = jsonDecode(cleanedResponse) as Map<String, dynamic>;
           break; // success — stop trying further models
         } catch (jsonErr) {
-          debugPrint("SmsParsingService: JSON parse failed for $modelName: $jsonErr. Raw: $text");
+          AppLogger.error(
+            'sms',
+            '$modelName returned unparseable JSON, ${AppLogger.describe(text)}',
+            jsonErr,
+          );
           lastError = jsonErr;
           continue;
         }
       } catch (e) {
         lastError = e;
-        debugPrint("SmsParsingService: Model $modelName failed: $e");
+        AppLogger.error('sms', 'model $modelName failed', e);
         final errorStr = e.toString().toLowerCase();
         if (errorStr.contains("429") || errorStr.contains("503") || errorStr.contains("quota") || errorStr.contains("overloaded")) {
           await Future.delayed(const Duration(milliseconds: 500));
@@ -107,7 +115,7 @@ class SmsParsingService {
     if (data['isTransaction'] == true) {
       return data;
     }
-    debugPrint("SmsParsingService: SMS was determined NOT to be a transaction.");
+    AppLogger.debug('sms', 'message is not a transaction');
     return null;
   }
 

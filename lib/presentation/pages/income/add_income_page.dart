@@ -12,6 +12,7 @@ import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
+import 'package:uuid/uuid.dart';
 
 class AddIncomePage extends StatefulWidget {
   const AddIncomePage({super.key});
@@ -48,7 +49,9 @@ class _AddIncomePageState extends State<AddIncomePage> {
     }
 
     final tx = TransactionEntity(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      // A device-side UUID, so an id made offline can never collide with
+      // another device's (audit M5).
+      id: const Uuid().v4(),
       merchant: merchant,
       category: _selectedCategory,
       amount: _amount,
