@@ -54,6 +54,13 @@ class TransactionEntity extends Equatable {
     this.voiceRecordId,
   });
 
+  /// How much this transaction adds to its category budget's `spent`.
+  ///
+  /// Income never counts against a spending budget. The rule lives here, in
+  /// the domain, so every backend adapter applies the same one when it
+  /// writes the transaction and the budget together (audit C5).
+  double get budgetImpact => isIncome ? 0 : amount;
+
   // ---------------------------------------------------------------------------
   // FACTORY HELPERS (Manual + Receipt)
   // ---------------------------------------------------------------------------

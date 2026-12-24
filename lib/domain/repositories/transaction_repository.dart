@@ -8,7 +8,12 @@ import '../entities/transaction.dart';
 /// [Result], never throws: the data layer maps backend exceptions to
 /// `Failure` so nothing above it has to know what a `FirebaseException` is.
 abstract class TransactionRepository {
-  /// Adds a transaction (manual, receipt, SMS or voice).
+  /// Adds a transaction (manual, receipt, SMS or voice) and moves the
+  /// matching budget's `spent` by [TransactionEntity.budgetImpact].
+  ///
+  /// Both writes land together or not at all (audit C5): a half-applied save
+  /// would leave the budget disagreeing with the ledger, and nothing in the
+  /// app reconciles the two afterwards.
   Future<Result<void>> addTransaction(TransactionEntity transaction);
 
   /// One page of transactions, newest first (audit C1).
@@ -51,8 +56,18 @@ abstract class TransactionRepository {
     required DateTime to,
   });
 
-  /// Deletes a transaction by its id.
-  Future<Result<void>> deleteTransaction(String id);
+  /// Deletes a transaction and gives [budgetImpact] back to [category]'s
+  /// budget, in the same single atomic write as [addTransaction].
+  ///
+  /// Takes the three fields rather than the entity because the callers that
+  /// delete a receipt or a forwarded SMS hold that record, not the
+  /// transaction it created; pass [TransactionEntity.budgetImpact] when you
+  /// do have the entity. [budgetImpact] of 0 touches no budget.
+  Future<Result<void>> deleteTransaction({
+    required String transactionId,
+    required String category,
+    required double budgetImpact,
+  });
 }
 
 /// What the history screen is asking to see.

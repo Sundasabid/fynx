@@ -27,10 +27,18 @@ class InMemoryTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<Result<void>> deleteTransaction(String id) async {
-    _store.removeWhere((tx) => tx.id == id);
+  Future<Result<void>> deleteTransaction({
+    required String transactionId,
+    required String category,
+    required double budgetImpact,
+  }) async {
+    _store.removeWhere((tx) => tx.id == transactionId);
+    budgetRefunds.add(MapEntry(category, budgetImpact));
     return const Ok(null);
   }
+
+  /// What each delete asked to give back, for assertions.
+  final List<MapEntry<String, double>> budgetRefunds = [];
 
   @override
   Future<Result<PageResult<TransactionEntity>>> getTransactionPage(

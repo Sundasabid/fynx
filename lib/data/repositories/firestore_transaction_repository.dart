@@ -10,10 +10,16 @@ import '../error/firebase_error_mapper.dart';
 import '../pagination/firestore_paging.dart';
 
 class FirestoreTransactionRepository implements TransactionRepository {
-  FirestoreTransactionRepository();
+  /// Both dependencies are injectable so the atomic write can be tested
+  /// against a fake Firestore; production code passes neither.
+  FirestoreTransactionRepository({
+    FirebaseFirestore? firestore,
+    FirebaseAuth? firebaseAuth,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auth = firebaseAuth ?? FirebaseAuth.instance;
 
-  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
-  FirebaseAuth get _auth => FirebaseAuth.instance;
+  final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
 
   /// Throws [UnauthorizedFailure], which `guard` returns as an `Err`.
   String _requireUid() {
@@ -25,12 +31,27 @@ class FirestoreTransactionRepository implements TransactionRepository {
   CollectionReference<Map<String, dynamic>> _transactions(String uid) =>
       _firestore.collection('users').doc(uid).collection('transactions');
 
+  CollectionReference<Map<String, dynamic>> _budgets(String uid) =>
+      _firestore.collection('users').doc(uid).collection('budgets');
+
   @override
   Future<Result<void>> addTransaction(TransactionEntity transaction) =>
       FirebaseErrorMapper.guard(() async {
-        await _transactions(
-          _requireUid(),
-        ).doc(transaction.id).set(_toMap(transaction));
+        final uid = _requireUid();
+        final batch = _firestore.batch();
+
+        batch.set(
+          _transactions(uid).doc(transaction.id),
+          _toMap(transaction),
+        );
+        await _stageBudgetChange(
+          batch: batch,
+          uid: uid,
+          category: transaction.category,
+          delta: transaction.budgetImpact,
+        );
+
+        await batch.commit();
       });
 
   @override
@@ -174,10 +195,53 @@ class FirestoreTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<Result<void>> deleteTransaction(String id) =>
-      FirebaseErrorMapper.guard(() async {
-        await _transactions(_requireUid()).doc(id).delete();
-      });
+  Future<Result<void>> deleteTransaction({
+    required String transactionId,
+    required String category,
+    required double budgetImpact,
+  }) => FirebaseErrorMapper.guard(() async {
+    final uid = _requireUid();
+    final batch = _firestore.batch();
+
+    batch.delete(_transactions(uid).doc(transactionId));
+    await _stageBudgetChange(
+      batch: batch,
+      uid: uid,
+      // Giving the amount back, so the sign is flipped.
+      category: category,
+      delta: -budgetImpact,
+    );
+
+    await batch.commit();
+  });
+
+  /// Adds the budget's `spent` update to [batch], if there is one to make.
+  ///
+  /// The lookup runs before the batch because neither a Firestore batch nor
+  /// a client transaction can hold a query — only document reads. That is
+  /// still safe: if the budget document is removed between this lookup and
+  /// the commit, `update` fails and the whole batch is rejected, so the
+  /// transaction is not written either.
+  Future<void> _stageBudgetChange({
+    required WriteBatch batch,
+    required String uid,
+    required String category,
+    required double delta,
+  }) async {
+    if (delta == 0) return;
+
+    final match = await _budgets(uid)
+        .where('category', isEqualTo: category)
+        .limit(1)
+        .get();
+
+    // No budget for this category is normal, not an error.
+    if (match.docs.isEmpty) return;
+
+    batch.update(match.docs.first.reference, {
+      'spent': FieldValue.increment(delta),
+    });
+  }
 
   TransactionEntity _fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();

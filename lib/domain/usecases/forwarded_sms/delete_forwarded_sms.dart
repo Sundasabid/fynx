@@ -1,19 +1,21 @@
 import '../../../core/error/result.dart';
 import '../../entities/forwarded_sms.dart';
-import '../../repositories/budget_repository.dart';
 import '../../repositories/forwarded_sms_repository.dart';
 import '../../repositories/transaction_repository.dart';
 
+/// Removes a forwarded SMS record and the transaction it created.
+///
+/// Two repositories, so this is a real use case and not a pass-through: the
+/// budget side is no longer here, because the transaction repository writes
+/// the deletion and the budget's `spent` together (audit C5).
 class DeleteForwardedSmsUseCase {
   DeleteForwardedSmsUseCase({
     required this.forwardedSmsRepository,
     required this.transactionRepository,
-    required this.budgetRepository,
   });
 
   final ForwardedSmsRepository forwardedSmsRepository;
   final TransactionRepository transactionRepository;
-  final BudgetRepository budgetRepository;
 
   Future<Result<void>> call(ForwardedSmsEntity record) async {
     final removed = await forwardedSmsRepository.deleteForwardedSms(record.id);
@@ -22,15 +24,13 @@ class DeleteForwardedSmsUseCase {
     final txId = record.transactionId;
     if (txId == null) return const Ok(null);
 
-    final txRemoved = await transactionRepository.deleteTransaction(txId);
-    if (txRemoved case Err(:final failure)) return Err(failure);
+    // Income, or an amount the parser never found, leaves the budget alone.
+    final refund = record.isIncome == false ? (record.amount ?? 0) : 0.0;
 
-    if (record.isIncome != false || record.amount == null) {
-      return const Ok(null);
-    }
-    return budgetRepository.updateSpentAmount(
-      record.category ?? 'Others',
-      -record.amount!,
+    return transactionRepository.deleteTransaction(
+      transactionId: txId,
+      category: record.category ?? 'Others',
+      budgetImpact: refund,
     );
   }
 }

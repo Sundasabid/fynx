@@ -16,9 +16,8 @@ import '../error/firebase_error_mapper.dart';
 import '../pagination/firestore_paging.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/chat/validate_ai_action.dart';
-import '../../domain/usecases/transaction/add_transaction.dart';
-import '../../domain/usecases/transaction/delete_transaction.dart';
 import '../../domain/entities/budget.dart';
 
 /// The Gemini function-calling tool declarations for `getChatResponse`, in
@@ -86,18 +85,15 @@ class ChatRepositoryImpl implements ChatRepository {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final BudgetRepository? _budgetRepository;
   final AuthRepository? _authRepository;
-  final AddTransactionUseCase? _addTransactionUseCase;
-  final DeleteTransactionUseCase? _deleteTransactionUseCase;
+  final TransactionRepository? _transactionRepository;
 
   ChatRepositoryImpl({
     BudgetRepository? budgetRepository,
     AuthRepository? authRepository,
-    AddTransactionUseCase? addTransactionUseCase,
-    DeleteTransactionUseCase? deleteTransactionUseCase,
+    TransactionRepository? transactionRepository,
   })  : _budgetRepository = budgetRepository,
         _authRepository = authRepository,
-        _addTransactionUseCase = addTransactionUseCase,
-        _deleteTransactionUseCase = deleteTransactionUseCase;
+        _transactionRepository = transactionRepository;
 
   /// Throws [UnauthorizedFailure], which `guard` returns as an `Err`.
   ///
@@ -536,7 +532,7 @@ class ChatRepositoryImpl implements ChatRepository {
           :final isIncome,
           :final merchant,
         ):
-          if (_addTransactionUseCase == null) return _unavailable;
+          if (_transactionRepository == null) return _unavailable;
           final id = const Uuid().v4();
           final tx = isIncome
               ? TransactionEntity.manualIncome(
@@ -555,17 +551,17 @@ class ChatRepositoryImpl implements ChatRepository {
                   dateTime: DateTime.now(),
                   paymentMethod: 'Cash',
                 );
-          await _addTransactionUseCase.call(tx);
+          await _transactionRepository.addTransaction(tx);
           return {
             'status': 'success',
             'message': 'Transaction saved. Confirm it to the user in one line.',
           };
 
         case DeleteTransactionAction(:final transactionId):
-          if (_deleteTransactionUseCase == null) return _unavailable;
+          if (_transactionRepository == null) return _unavailable;
           // Re-read from the loaded list rather than trusting a reconstructed
-          // entity: the delete use case also reverses the budget, so it has
-          // to be the real row.
+          // entity: the delete also reverses the budget, so the category and
+          // amount have to be the real row's.
           TransactionEntity? target;
           for (final tx in _lastKnownTransactions) {
             if (tx.id == transactionId) {
@@ -579,7 +575,11 @@ class ChatRepositoryImpl implements ChatRepository {
               'message': 'That transaction is no longer present; nothing was deleted.',
             };
           }
-          await _deleteTransactionUseCase.call(target);
+          await _transactionRepository.deleteTransaction(
+            transactionId: target.id,
+            category: target.category,
+            budgetImpact: target.budgetImpact,
+          );
           return {
             'status': 'success',
             'message': 'Transaction deleted. Confirm it to the user in one line.',

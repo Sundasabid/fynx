@@ -2,8 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/error/result.dart';
 import '../../domain/repositories/transaction_repository.dart';
-import '../../domain/usecases/transaction/add_transaction.dart';
-import '../../domain/usecases/transaction/delete_transaction.dart';
 import 'transaction_event.dart';
 import 'transaction_state.dart';
 
@@ -13,18 +11,16 @@ import 'transaction_state.dart';
 /// The full history is not here: `TransactionHistoryPage` pages it through
 /// `PaginatedListCubit` instead (audit C1).
 class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
-  TransactionBloc({
-    required this.addTransaction,
-    required this.deleteTransaction,
-    required this.repository,
-  }) : super(TransactionState.initial()) {
+  TransactionBloc({required this.repository})
+    : super(TransactionState.initial()) {
     on<LoadTransactionsRequested>(_onLoadTransactions);
     on<AddTransactionRequested>(_onAddTransaction);
     on<DeleteTransactionRequested>(_onDeleteTransaction);
   }
 
-  final AddTransactionUseCase addTransaction;
-  final DeleteTransactionUseCase deleteTransaction;
+  /// The transaction and its budget's `spent` are written together by the
+  /// repository, so there is nothing for a use case to orchestrate here
+  /// (audit C5).
   final TransactionRepository repository;
 
   Future<void> _onLoadTransactions(
@@ -47,7 +43,8 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    if (await addTransaction(event.transaction) case Err(:final failure)) {
+    if (await repository.addTransaction(event.transaction)
+        case Err(:final failure)) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -60,7 +57,13 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    if (await deleteTransaction(event.transaction) case Err(:final failure)) {
+    final tx = event.transaction;
+    if (await repository.deleteTransaction(
+          transactionId: tx.id,
+          category: tx.category,
+          budgetImpact: tx.budgetImpact,
+        )
+        case Err(:final failure)) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }

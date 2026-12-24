@@ -6,14 +6,14 @@ import '../../../core/services/notification_service.dart';
 import '../../../domain/entities/subscription.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../../domain/repositories/subscription_repository.dart';
-import '../../../domain/usecases/transaction/add_transaction.dart';
+import '../../../domain/repositories/transaction_repository.dart';
 import 'subscription_event.dart';
 import 'subscription_state.dart';
 
 class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   SubscriptionBloc({
     required this.repository,
-    required this.addTransaction,
+    required this.transactionRepository,
     required this.notificationService,
   }) : super(SubscriptionState.initial()) {
     on<LoadSubscriptionsRequested>(_onLoadSubscriptions);
@@ -23,7 +23,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   }
 
   final SubscriptionRepository repository;
-  final AddTransactionUseCase addTransaction;
+  final TransactionRepository transactionRepository;
   final NotificationService notificationService;
 
   Future<void> _onLoadSubscriptions(
@@ -88,7 +88,8 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       dateTime: DateTime.now(),
       paymentMethod: 'Auto-Pay',
     );
-    if (await addTransaction(tx) case Err(:final failure)) {
+    if (await transactionRepository.addTransaction(tx)
+        case Err(:final failure)) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }

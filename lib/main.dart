@@ -10,8 +10,6 @@ import 'data/repositories/receipt_repository_impl.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/repositories/receipt_repository.dart';
 import 'domain/repositories/transaction_repository.dart';
-import 'domain/usecases/transaction/add_transaction.dart';
-import 'domain/usecases/transaction/delete_transaction.dart';
 import 'domain/usecases/receipt/save_receipt.dart';
 import 'domain/usecases/receipt/delete_receipt.dart';
 import 'presentation/bloc/receipt/receipt_bloc.dart';
@@ -325,16 +323,11 @@ class FynxTestApp extends StatelessWidget {
     final vaultRepo = FirestoreVaultRepository();
     final creditScoreRepo = FirestoreCreditScoreRepository();
 
-    // Transaction usecases
-    final addTx = AddTransactionUseCase(txRepo, budgetRepo);
-    final deleteTx = DeleteTransactionUseCase(txRepo, budgetRepo);
-
     // Receipt usecases
     final saveReceipt = SaveReceipt(receiptRepo);
     final deleteReceipt = DeleteReceiptUseCase(
       receiptRepository: receiptRepo,
       transactionRepository: txRepo,
-      budgetRepository: budgetRepo,
     );
 
     // Category Repository
@@ -346,7 +339,6 @@ class FynxTestApp extends StatelessWidget {
     final deleteForwardedSms = DeleteForwardedSmsUseCase(
       forwardedSmsRepository: forwardedSmsRepo,
       transactionRepository: txRepo,
-      budgetRepository: budgetRepo,
     );
 
     return MultiRepositoryProvider(
@@ -359,8 +351,7 @@ class FynxTestApp extends StatelessWidget {
           create: (_) => ChatRepositoryImpl(
             budgetRepository: budgetRepo,
             authRepository: authRepository,
-            addTransactionUseCase: addTx,
-            deleteTransactionUseCase: deleteTx,
+            transactionRepository: txRepo,
           ),
         ),
         RepositoryProvider<CopilotRepository>(
@@ -389,11 +380,8 @@ class FynxTestApp extends StatelessWidget {
                   ..add(LoadCategoriesRequested()),
           ),
           BlocProvider<TransactionBloc>(
-            create: (_) => TransactionBloc(
-              addTransaction: addTx,
-              deleteTransaction: deleteTx,
-              repository: txRepo,
-            )..add(const LoadTransactionsRequested()),
+            create: (_) => TransactionBloc(repository: txRepo)
+              ..add(const LoadTransactionsRequested()),
           ),
           BlocProvider<BudgetBloc>(
             create: (_) =>
@@ -444,7 +432,7 @@ class FynxTestApp extends StatelessWidget {
           BlocProvider<SubscriptionBloc>(
             create: (context) => SubscriptionBloc(
               repository: context.read<SubscriptionRepository>(),
-              addTransaction: addTx,
+              transactionRepository: txRepo,
               notificationService: NotificationService(),
             )..add(LoadSubscriptionsRequested()),
           ),

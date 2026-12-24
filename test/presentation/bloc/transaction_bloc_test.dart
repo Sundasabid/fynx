@@ -17,8 +17,6 @@ import 'package:penny/domain/entities/budget.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/repositories/budget_repository.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
-import 'package:penny/domain/usecases/transaction/add_transaction.dart';
-import 'package:penny/domain/usecases/transaction/delete_transaction.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
 import 'package:penny/presentation/bloc/transaction_event.dart';
 import 'package:penny/presentation/bloc/transaction_state.dart';
@@ -84,11 +82,24 @@ class FakeTransactionRepository implements TransactionRepository {
     return const Ok(TransactionTotals.empty());
   }
 
+  /// Every delete the bloc asked for, so a test can check it passed the
+  /// category and refund the repository needs for its atomic write.
+  final List<({String id, String category, double budgetImpact})> deletes = [];
+
   @override
-  Future<Result<void>> deleteTransaction(String id) async {
+  Future<Result<void>> deleteTransaction({
+    required String transactionId,
+    required String category,
+    required double budgetImpact,
+  }) async {
+    deletes.add((
+      id: transactionId,
+      category: category,
+      budgetImpact: budgetImpact,
+    ));
     final failure = failWith;
     if (failure != null) return Err(failure);
-    _store.removeWhere((t) => t.id == id);
+    _store.removeWhere((t) => t.id == transactionId);
     return const Ok(null);
   }
 }
@@ -120,11 +131,7 @@ void main() {
     budgetRepo = FakeBudgetRepository();
   });
 
-  TransactionBloc buildBloc() => TransactionBloc(
-        addTransaction: AddTransactionUseCase(txRepo, budgetRepo),
-        deleteTransaction: DeleteTransactionUseCase(txRepo, budgetRepo),
-        repository: txRepo,
-      );
+  TransactionBloc buildBloc() => TransactionBloc(repository: txRepo);
 
   final receiptTx = TransactionEntity(
     id: 'tx_1',
@@ -175,5 +182,19 @@ void main() {
             'No internet connection. Please try again.',
           ),
     ],
+  );
+
+  blocTest<TransactionBloc, TransactionState>(
+    'a delete hands the repository the category and refund it needs to undo '
+    'the budget in the same write (audit C5)',
+    build: buildBloc,
+    seed: () => TransactionState.initial(),
+    act: (bloc) => bloc.add(DeleteTransactionRequested(receiptTx)),
+    verify: (_) {
+      expect(txRepo.deletes, hasLength(1));
+      expect(txRepo.deletes.single.id, 'tx_1');
+      expect(txRepo.deletes.single.category, 'other');
+      expect(txRepo.deletes.single.budgetImpact, 500);
+    },
   );
 }
