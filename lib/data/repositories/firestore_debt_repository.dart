@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/debt.dart';
 import '../../domain/repositories/debt_repository.dart';
 import '../error/firebase_error_mapper.dart';
@@ -28,7 +29,7 @@ class FirestoreDebtRepository implements DebtRepository {
       FirebaseErrorMapper.guard(() async {
         final snapshot = await _debts(
           _requireUid(),
-        ).orderBy('dateTime', descending: true).get();
+        ).orderBy('dateTime', descending: true).limit(kBoundedCollectionLimit).get();
 
         final results = <DebtEntity>[];
         for (final doc in snapshot.docs) {

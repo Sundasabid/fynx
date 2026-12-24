@@ -3,9 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../pagination/firestore_paging.dart';
 
 class FirestoreTransactionRepository implements TransactionRepository {
   FirestoreTransactionRepository();
@@ -32,22 +34,144 @@ class FirestoreTransactionRepository implements TransactionRepository {
       });
 
   @override
-  Future<Result<List<TransactionEntity>>> getTransactions() =>
-      FirebaseErrorMapper.guard(() async {
-        final snapshot = await _transactions(
-          _requireUid(),
-        ).orderBy('date', descending: true).get();
+  Future<Result<PageResult<TransactionEntity>>> getTransactionPage(
+    PageRequest request, {
+    TransactionFilter filter = const TransactionFilter(),
+  }) => FirebaseErrorMapper.guard(() async {
+    final collection = _transactions(_requireUid());
 
-        final results = <TransactionEntity>[];
-        for (final doc in snapshot.docs) {
-          try {
-            results.add(_fromDoc(doc));
-          } catch (_) {
-            // Skip a malformed doc rather than fail the whole list.
-          }
-        }
-        return results;
-      });
+    // The date range is the only part Firestore can do here: ordering is by
+    // `date`, and adding an equality on `category` or `source`, or a prefix
+    // match on `merchant`, would each need a composite index. Those are
+    // applied to the page below instead, and the REST backend will take the
+    // whole filter in one WHERE clause.
+    Query<Map<String, dynamic>> query = collection;
+    if (filter.from != null) {
+      query = query.where(
+        'date',
+        isGreaterThanOrEqualTo: Timestamp.fromDate(filter.from!),
+      );
+    }
+    if (filter.to != null) {
+      query = query.where(
+        'date',
+        isLessThanOrEqualTo: Timestamp.fromDate(filter.to!),
+      );
+    }
+
+    final page = await FirestorePaging.fetch(
+      collection: collection,
+      orderedQuery: query.orderBy('date', descending: true),
+      request: request,
+      parse: _fromDoc,
+    );
+
+    if (filter.isEmpty) return page;
+
+    // Narrowing the page can leave it short, or empty while later pages
+    // still hold matches; the cursor is unaffected, and the list controller
+    // keeps asking until it has rows or runs out of pages.
+    return PageResult(
+      items: page.items.where(filter.matches).toList(growable: false),
+      nextCursor: page.nextCursor,
+    );
+  });
+
+  @override
+  Future<Result<List<TransactionEntity>>> getTransactionsBetween({
+    required DateTime from,
+    required DateTime to,
+    bool? isIncome,
+    int limit = _windowLimit,
+  }) => FirebaseErrorMapper.guard(() async {
+    final snapshot = await _windowQuery(from: from, to: to, limit: limit).get();
+    final rows = _parseAll(snapshot.docs);
+
+    // `isIncome` is applied here rather than in the query: combining it with
+    // the date range needs a composite Firestore index, and this window is
+    // already bounded by date and by _windowLimit. The REST backend will do
+    // this in SQL instead.
+    if (isIncome == null) return rows;
+    return rows.where((tx) => tx.isIncome == isIncome).toList(growable: false);
+  });
+
+  @override
+  Future<Result<List<TransactionEntity>>> getRecentTransactions({
+    int limit = 20,
+  }) => FirebaseErrorMapper.guard(() async {
+    final snapshot = await _transactions(_requireUid())
+        .orderBy('date', descending: true)
+        .limit(limit.clamp(1, _windowLimit))
+        .get();
+    return _parseAll(snapshot.docs);
+  });
+
+  @override
+  Future<Result<TransactionTotals>> getTotalsBetween({
+    required DateTime from,
+    required DateTime to,
+  }) => FirebaseErrorMapper.guard(() async {
+    // Firestore cannot sum or group, so the window's documents are read and
+    // folded here. Only the totals are kept, not the entities, and the
+    // window is capped (see the interface note for the backend phase).
+    final snapshot = await _windowQuery(from: from, to: to).get();
+
+    var income = 0.0;
+    var expense = 0.0;
+    final byCategory = <String, double>{};
+
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+      if (data['isIncome'] == true) {
+        income += amount;
+      } else {
+        expense += amount;
+        final category = (data['category'] as String?) ?? 'General';
+        byCategory[category] = (byCategory[category] ?? 0) + amount;
+      }
+    }
+
+    return TransactionTotals(
+      income: income,
+      expense: expense,
+      byCategory: byCategory,
+      count: snapshot.docs.length,
+    );
+  });
+
+  /// The most rows any single windowed read may return.
+  ///
+  /// A month of entries is tens, not thousands; this is the backstop that
+  /// keeps a "narrow" query from quietly becoming a full-collection read.
+  static const int _windowLimit = 500;
+
+  /// A date-bounded query. Ordering and filtering on the single `date`
+  /// field only, so it runs on Firestore's automatic index and needs no
+  /// composite index of its own.
+  Query<Map<String, dynamic>> _windowQuery({
+    required DateTime from,
+    required DateTime to,
+    int limit = _windowLimit,
+  }) => _transactions(_requireUid())
+      .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+      .where('date', isLessThanOrEqualTo: Timestamp.fromDate(to))
+      .orderBy('date', descending: true)
+      .limit(limit.clamp(1, _windowLimit));
+
+  List<TransactionEntity> _parseAll(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    final results = <TransactionEntity>[];
+    for (final doc in docs) {
+      try {
+        results.add(_fromDoc(doc));
+      } catch (_) {
+        // Skip a malformed doc rather than fail the whole list.
+      }
+    }
+    return results;
+  }
 
   @override
   Future<Result<void>> deleteTransaction(String id) =>

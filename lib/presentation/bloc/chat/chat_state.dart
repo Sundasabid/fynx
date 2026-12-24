@@ -11,6 +11,9 @@ class ChatState extends Equatable {
     required this.isLoading,
     this.currentSessionId,
     this.failure,
+    this.sessionsCursor,
+    this.messagesCursor,
+    this.isLoadingMore = false,
   });
 
   factory ChatState.initial() =>
@@ -20,6 +23,21 @@ class ChatState extends Equatable {
   final List<ChatSession> sessions;
   final String? currentSessionId;
   final bool isLoading;
+
+  /// Where the next page of sessions starts, or null at the end of the list.
+  /// Opaque on purpose: the UI only asks "is there more?" (audit C1).
+  final String? sessionsCursor;
+
+  /// Where the next page of *older* messages starts, or null when the whole
+  /// conversation is loaded.
+  final String? messagesCursor;
+
+  /// A page after the first is in flight, so the list shows a small loader
+  /// at its edge instead of replacing what is already on screen.
+  final bool isLoadingMore;
+
+  bool get hasMoreSessions => sessionsCursor != null;
+  bool get hasOlderMessages => messagesCursor != null;
 
   /// What went wrong, as a typed [Failure] rather than exception text.
   final Failure? failure;
@@ -34,6 +52,9 @@ class ChatState extends Equatable {
     Object? currentSessionId = _undefined,
     bool? isLoading,
     Object? failure = _undefined,
+    Object? sessionsCursor = _undefined,
+    Object? messagesCursor = _undefined,
+    bool? isLoadingMore,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
@@ -43,6 +64,13 @@ class ChatState extends Equatable {
           : (currentSessionId as String?),
       isLoading: isLoading ?? this.isLoading,
       failure: failure == _undefined ? this.failure : (failure as Failure?),
+      sessionsCursor: sessionsCursor == _undefined
+          ? this.sessionsCursor
+          : (sessionsCursor as String?),
+      messagesCursor: messagesCursor == _undefined
+          ? this.messagesCursor
+          : (messagesCursor as String?),
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
     );
   }
 
@@ -55,5 +83,8 @@ class ChatState extends Equatable {
     currentSessionId,
     isLoading,
     failure,
+    sessionsCursor,
+    messagesCursor,
+    isLoadingMore,
   ];
 }

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:penny/domain/entities/vault.dart';
+import 'package:penny/domain/repositories/transaction_repository.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
 import 'package:penny/presentation/bloc/transaction_event.dart';
 import 'package:penny/presentation/bloc/transaction_state.dart';
@@ -13,6 +14,8 @@ import 'package:penny/presentation/bloc/vault/vault_state.dart';
 import 'package:penny/presentation/pages/export/export_page.dart';
 import 'package:penny/presentation/pages/transaction_history_page.dart';
 import 'package:penny/presentation/pages/vault/create_vault_page.dart';
+
+import '../../fakes/in_memory_transaction_repository.dart';
 
 class _TransactionBloc extends MockBloc<TransactionEvent, TransactionState>
     implements TransactionBloc {}
@@ -47,9 +50,13 @@ void main() {
     addTearDown(bloc.close);
 
     await tester.pumpWidget(
-      BlocProvider<TransactionBloc>.value(
-        value: bloc,
-        child: const MaterialApp(home: TransactionHistoryPage()),
+      RepositoryProvider<TransactionRepository>.value(
+        // Both screens page straight from the repository now (audit C1).
+        value: InMemoryTransactionRepository(),
+        child: BlocProvider<TransactionBloc>.value(
+          value: bloc,
+          child: const MaterialApp(home: TransactionHistoryPage()),
+        ),
       ),
     );
     await tester.tap(find.text('Export'));

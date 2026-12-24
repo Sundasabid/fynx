@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
-import '../../../domain/entities/transaction.dart';
+import '../../domain/entities/transaction.dart';
+import 'transaction_state.dart';
 
 /// Base class for all transaction-related events
 abstract class TransactionEvent extends Equatable {
@@ -12,7 +13,16 @@ abstract class TransactionEvent extends Equatable {
 /// Fired when History page opens
 /// or when list needs to be refreshed
 class LoadTransactionsRequested extends TransactionEvent {
-  const LoadTransactionsRequested();
+  const LoadTransactionsRequested({
+    this.windowDays = TransactionState.defaultWindowDays,
+  });
+
+  /// How far back to load. A screen that needs more than the default says
+  /// so here rather than reaching for the whole collection.
+  final int windowDays;
+
+  @override
+  List<Object?> get props => [windowDays];
 }
 
 /// Fired when user presses "Save Expense"

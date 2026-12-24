@@ -2,8 +2,6 @@ import '../../../domain/entities/receipt.dart';
 
 abstract class ReceiptEvent {}
 
-class GetReceiptsRequested extends ReceiptEvent {}
-
 class SaveReceiptRequested extends ReceiptEvent {
   final String receiptId;
   final String imagePath;

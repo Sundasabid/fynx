@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/category.dart';
 import '../../domain/repositories/category_repository.dart';
 import '../error/firebase_error_mapper.dart';
@@ -44,7 +45,7 @@ class FirestoreCategoryRepository implements CategoryRepository {
       // Fall through to the stream.
     }
 
-    yield* collection.snapshots().map(
+    yield* collection.limit(kBoundedCollectionLimit).snapshots().map(
       (snapshot) =>
           snapshot.docs.map(CategoryModel.fromSnapshot).toList(growable: false),
     );

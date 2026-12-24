@@ -1,21 +1,22 @@
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
-import '../../domain/entities/transaction.dart';
+import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/transaction/add_transaction.dart';
 import '../../domain/usecases/transaction/delete_transaction.dart';
-import '../../domain/usecases/transaction/get_transactions.dart';
 import 'transaction_event.dart';
 import 'transaction_state.dart';
 
+/// Owns writes, and a bounded recent window for the screens that summarise
+/// spending.
+///
+/// The full history is not here: `TransactionHistoryPage` pages it through
+/// `PaginatedListCubit` instead (audit C1).
 class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   TransactionBloc({
     required this.addTransaction,
-    required this.getTransactions,
     required this.deleteTransaction,
+    required this.repository,
   }) : super(TransactionState.initial()) {
     on<LoadTransactionsRequested>(_onLoadTransactions);
     on<AddTransactionRequested>(_onAddTransaction);
@@ -23,14 +24,20 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   }
 
   final AddTransactionUseCase addTransaction;
-  final GetTransactionsUseCase getTransactions;
   final DeleteTransactionUseCase deleteTransaction;
+  final TransactionRepository repository;
 
   Future<void> _onLoadTransactions(
     LoadTransactionsRequested event,
     Emitter<TransactionState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true, addSuccess: false));
+    emit(
+      state.copyWith(
+        isLoading: true,
+        addSuccess: false,
+        windowDays: event.windowDays,
+      ),
+    );
     await _reload(emit);
   }
 
@@ -60,7 +67,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     await _reload(emit, deleteSuccess: true);
   }
 
-  /// Re-reads the list after any change.
+  /// Re-reads the recent window after any change.
   ///
   /// The repository already converts timeouts and backend errors into a
   /// `Failure`, so there is nothing to catch here and nothing to stringify:
@@ -70,17 +77,23 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     bool addSuccess = false,
     bool deleteSuccess = false,
   }) async {
-    switch (await getTransactions()) {
-      case Ok(:final List<TransactionEntity> value):
+    final now = DateTime.now();
+    final window = await repository.getTransactionsBetween(
+      from: now.subtract(Duration(days: state.windowDays)),
+      to: now,
+    );
+
+    switch (window) {
+      case Ok(:final value):
         emit(
           state.copyWith(
             isLoading: false,
-            transactions: value,
+            recentTransactions: value,
             addSuccess: addSuccess,
             deleteSuccess: deleteSuccess,
           ),
         );
-      case Err(:final Failure failure):
+      case Err(:final failure):
         emit(state.copyWith(isLoading: false, failure: failure));
     }
   }

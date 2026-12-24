@@ -7,21 +7,41 @@ import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/export_service.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_primary_button.dart';
-import '../../bloc/transaction_bloc.dart';
+import '../../../domain/repositories/transaction_repository.dart';
+import '../../bloc/transaction/transaction_range_cubit.dart';
 import 'widgets/export_format_selector.dart';
 
 export '../../../core/utils/export_service.dart' show ExportDataset, ExportFileFormat;
 
-class ExportPage extends StatefulWidget {
+class ExportPage extends StatelessWidget {
   final ExportDataset initialDataset;
 
   const ExportPage({super.key, this.initialDataset = ExportDataset.history});
 
   @override
-  State<ExportPage> createState() => _ExportPageState();
+  Widget build(BuildContext context) {
+    // Rows are fetched for the picked range when the user taps Export, and
+    // dropped with this screen — the shared bloc no longer holds the whole
+    // ledger for anyone to export (audit C1).
+    return BlocProvider<TransactionRangeCubit>(
+      create: (_) => TransactionRangeCubit(
+        repository: context.read<TransactionRepository>(),
+      ),
+      child: _ExportView(initialDataset: initialDataset),
+    );
+  }
 }
 
-class _ExportPageState extends State<ExportPage> {
+class _ExportView extends StatefulWidget {
+  const _ExportView({required this.initialDataset});
+
+  final ExportDataset initialDataset;
+
+  @override
+  State<_ExportView> createState() => _ExportViewState();
+}
+
+class _ExportViewState extends State<_ExportView> {
   late ExportDataset _dataset;
   ExportFileFormat _format = ExportFileFormat.csv;
   late DateTime _rangeStart;
@@ -60,15 +80,31 @@ class _ExportPageState extends State<ExportPage> {
   Future<void> _export() async {
     setState(() => _exporting = true);
     try {
-      final transactions = context.read<TransactionBloc>().state.transactions;
+      // The analytics sheet also charts the last six months, so the fetch
+      // covers whichever of the two windows starts earlier — and nothing more.
+      final now = DateTime.now();
+      final trendStart = DateTime(now.year, now.month - 5, 1);
+      final cubit = context.read<TransactionRangeCubit>();
+      await cubit.load(
+        from: _rangeStart.isBefore(trendStart) ? _rangeStart : trendStart,
+        to: _rangeEnd.isAfter(now) ? _rangeEnd : now,
+      );
+      if (!mounted) return;
+
+      final failureMessage = cubit.state.errorMessage;
+      if (failureMessage != null) {
+        AppToast.show(context, failureMessage, type: AppToastType.error);
+        return;
+      }
+
       await ExportService.exportAndShare(
         dataset: _dataset,
         format: _format,
         start: _rangeStart,
         end: _rangeEnd,
-        allTransactions: transactions,
+        allTransactions: cubit.state.transactions,
       );
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
         AppToast.show(context, 'Export failed. Please try again.', type: AppToastType.error);
       }

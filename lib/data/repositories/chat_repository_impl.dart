@@ -9,9 +9,11 @@ import '../../domain/entities/transaction.dart';
 import '../../domain/entities/chat_session.dart';
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../core/utils/app_logger.dart';
 import '../../domain/repositories/chat_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../pagination/firestore_paging.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/chat/validate_ai_action.dart';
@@ -108,67 +110,81 @@ class ChatRepositoryImpl implements ChatRepository {
     return uid;
   }
 
+  CollectionReference<Map<String, dynamic>> get _sessions => _firestore
+      .collection('users')
+      .doc(_userId)
+      .collection('chat_sessions');
+
   @override
-  Future<Result<List<ChatSession>>> getSessions() =>
-      FirebaseErrorMapper.guard(() async {
-    final snapshot = await _firestore
-        .collection('users')
-        .doc(_userId)
-        .collection('chat_sessions')
-        .orderBy('updatedAt', descending: true)
-        .get();
+  Future<Result<PageResult<ChatSession>>> getSessionPage(
+    PageRequest request,
+  ) => FirebaseErrorMapper.guard(() async {
+    final collection = _sessions;
+    final page = await FirestorePaging.fetch(
+      collection: collection,
+      orderedQuery: collection.orderBy('updatedAt', descending: true),
+      request: request,
+      parse: _sessionFromDoc,
+    );
 
-    final sessions = snapshot.docs.map((doc) {
-      final data = doc.data();
-      return ChatSession(
-        id: doc.id,
-        title: data['title'] ?? 'New Chat',
-        messages: [],
-        updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        isPinned: data['isPinned'] ?? false,
-      );
-    }).toList();
-
-    // Sort in memory: pinned first, then by updatedAt (desc)
-    sessions.sort((a, b) {
+    // Pinned first, within the page. Ordering by `isPinned` in the query
+    // would need a composite Firestore index, which this phase does not add
+    // — the REST backend will order it properly in SQL.
+    final sessions = [...page.items]..sort((a, b) {
       if (a.isPinned && !b.isPinned) return -1;
       if (!a.isPinned && b.isPinned) return 1;
       return b.updatedAt.compareTo(a.updatedAt);
     });
 
-    return sessions;
+    return PageResult(items: sessions, nextCursor: page.nextCursor);
   });
+
+  ChatSession _sessionFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    return ChatSession(
+      id: doc.id,
+      title: data['title'] ?? 'New Chat',
+      messages: const [],
+      updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      isPinned: data['isPinned'] ?? false,
+    );
+  }
 
   @override
-  Future<Result<List<ChatMessage>>> getMessages(String sessionId) =>
-      FirebaseErrorMapper.guard(() async {
-    final snapshot = await _firestore
-        .collection('users')
-        .doc(_userId)
-        .collection('chat_sessions')
-        .doc(sessionId)
-        .collection('messages')
-        .orderBy('timestamp', descending: false)
-        .get();
+  Future<Result<PageResult<ChatMessage>>> getMessagePage(
+    String sessionId,
+    PageRequest request,
+  ) => FirebaseErrorMapper.guard(() async {
+    final collection = _sessions.doc(sessionId).collection('messages');
 
-    final results = <ChatMessage>[];
-    for (final doc in snapshot.docs) {
-      try {
-        final data = doc.data();
-        results.add(ChatMessage(
-          text: data['text'] ?? '',
-          role: data['role'] == 'user' ? MessageRole.user : MessageRole.model,
-          // FieldValue.serverTimestamp() reads back as null from local cache
-          // until the write round-trips to the server — treat that as "now"
-          // rather than crashing the whole message list.
-          timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        ));
-      } catch (e) {
-        AppLogger.error('chat', 'skipping malformed message doc', e);
-      }
-    }
-    return results;
+    // Newest first in the query, so the first page is the end of the
+    // conversation; each further page is older messages to put above it.
+    final page = await FirestorePaging.fetch(
+      collection: collection,
+      orderedQuery: collection.orderBy('timestamp', descending: true),
+      request: request,
+      parse: _messageFromDoc,
+    );
+
+    // Reversed for display: within a page, oldest at the top.
+    return PageResult(
+      items: page.items.reversed.toList(growable: false),
+      nextCursor: page.nextCursor,
+    );
   });
+
+  ChatMessage _messageFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    return ChatMessage(
+      text: data['text'] ?? '',
+      role: data['role'] == 'user' ? MessageRole.user : MessageRole.model,
+      // FieldValue.serverTimestamp() reads back as null from local cache
+      // until the write round-trips to the server — treat that as "now"
+      // rather than crashing the whole message list.
+      timestamp:
+          (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
 
   @override
   Future<Result<void>> saveMessage(String sessionId, ChatMessage message) =>

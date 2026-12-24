@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/budget.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../error/firebase_error_mapper.dart';
@@ -24,7 +25,9 @@ class FirestoreBudgetRepository implements BudgetRepository {
   @override
   Future<Result<List<BudgetEntity>>> getBudgets() =>
       FirebaseErrorMapper.guard(() async {
-        final snapshot = await _budgets(_requireUid()).get();
+        final snapshot = await _budgets(
+          _requireUid(),
+        ).limit(kBoundedCollectionLimit).get();
 
         final results = <BudgetEntity>[];
         for (final doc in snapshot.docs) {

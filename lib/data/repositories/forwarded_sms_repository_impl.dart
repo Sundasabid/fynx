@@ -3,9 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/forwarded_sms.dart';
 import '../../domain/repositories/forwarded_sms_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../pagination/firestore_paging.dart';
 import '../services/sms_parsing_service.dart';
 
 class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
@@ -103,37 +105,34 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
       });
 
   @override
-  Future<Result<List<ForwardedSmsEntity>>> getForwardedSms() =>
-      FirebaseErrorMapper.guard(() async {
-        final snapshot = await _records(
-          _requireUid(),
-        ).orderBy('dateTime', descending: true).get();
+  Future<Result<PageResult<ForwardedSmsEntity>>> getForwardedSmsPage(
+    PageRequest request,
+  ) => FirebaseErrorMapper.guard(() async {
+    final collection = _records(_requireUid());
+    return FirestorePaging.fetch(
+      collection: collection,
+      orderedQuery: collection.orderBy('dateTime', descending: true),
+      request: request,
+      parse: _fromDoc,
+    );
+  });
 
-        final results = <ForwardedSmsEntity>[];
-        for (final doc in snapshot.docs) {
-          try {
-            final data = doc.data();
-            results.add(
-              ForwardedSmsEntity(
-                id: data['id'] ?? doc.id,
-                rawText: data['rawText'] ?? '',
-                status: _parseStatus(data['status']),
-                merchantName: data['merchantName'],
-                amount: (data['amount'] as num?)?.toDouble(),
-                category: data['category'],
-                isIncome: data['isIncome'],
-                dateTime:
-                    (data['dateTime'] as Timestamp?)?.toDate() ??
-                    DateTime.now(),
-                transactionId: data['transactionId'],
-              ),
-            );
-          } catch (_) {
-            // Skip a malformed doc rather than fail the whole list.
-          }
-        }
-        return results;
-      });
+  ForwardedSmsEntity _fromDoc(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data();
+    return ForwardedSmsEntity(
+      id: data['id'] ?? doc.id,
+      rawText: data['rawText'] ?? '',
+      status: _parseStatus(data['status']),
+      merchantName: data['merchantName'],
+      amount: (data['amount'] as num?)?.toDouble(),
+      category: data['category'],
+      isIncome: data['isIncome'],
+      dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      transactionId: data['transactionId'],
+    );
+  }
 
   @override
   Future<Result<void>> deleteForwardedSms(String id) =>

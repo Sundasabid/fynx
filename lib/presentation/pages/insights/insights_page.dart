@@ -52,11 +52,11 @@ class _InsightsPageState extends State<InsightsPage> {
       ),
       body: BlocBuilder<TransactionBloc, TransactionState>(
         builder: (context, txState) {
-          if (txState.isLoading && txState.transactions.isEmpty) {
+          if (txState.isLoading && txState.recentTransactions.isEmpty) {
             return _buildLoadingState(isDark);
           }
 
-          if (txState.transactions.isEmpty) {
+          if (txState.recentTransactions.isEmpty) {
             return _buildEmptyTransactionsState(isDark);
           }
 
@@ -150,7 +150,7 @@ class _InsightsPageState extends State<InsightsPage> {
                     ],
 
                     // 4.5 PREDICTION + SAFE-TO-SPEND
-                    PredictionCard(transactions: txState.transactions),
+                    PredictionCard(transactions: txState.recentTransactions),
                     const SizedBox(height: 16),
                     SafeToSpendWidget(budgets: budgets),
                     const SizedBox(height: 32),

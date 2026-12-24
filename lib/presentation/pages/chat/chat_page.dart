@@ -121,20 +121,40 @@ class _ChatPageState extends State<ChatPage> {
                                   WidgetsBinding.instance.addPostFrameCallback(
                                     (_) => _scrollToBottom(),
                                   );
+                                  // One leading row when there is more of
+                                  // the conversation above (audit C1).
+                                  final leading = state.hasOlderMessages
+                                      ? 1
+                                      : 0;
                                   return ListView.builder(
                                     controller: _scrollController,
                                     padding: const EdgeInsets.all(16),
                                     itemCount:
+                                        leading +
                                         state.messages.length +
                                         (state.isLoading ? 1 : 0),
                                     itemBuilder: (context, index) {
-                                      if (index == state.messages.length) {
+                                      if (leading == 1 && index == 0) {
+                                        return _LoadOlderButton(
+                                          isLoading: state.isLoadingMore,
+                                          onPressed: () => context
+                                              .read<ChatBloc>()
+                                              .add(
+                                                LoadOlderMessagesRequested(),
+                                              ),
+                                        );
+                                      }
+                                      final messageIndex = index - leading;
+                                      if (messageIndex ==
+                                          state.messages.length) {
                                         return const _LoadingBubble();
                                       }
-                                      final message = state.messages[index];
+                                      final message =
+                                          state.messages[messageIndex];
                                       final isLatestAI =
                                           message.role == MessageRole.model &&
-                                          index == state.messages.length - 1;
+                                          messageIndex ==
+                                              state.messages.length - 1;
 
                                       return _ChatBubble(
                                         message: message,
@@ -211,8 +231,26 @@ class _ChatPageState extends State<ChatPage> {
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.all(10),
-                itemCount: state.sessions.length,
+                itemCount:
+                    state.sessions.length + (state.hasMoreSessions ? 1 : 0),
                 itemBuilder: (context, index) {
+                  if (index == state.sessions.length) {
+                    // Reached the loader: ask for the page behind it.
+                    context.read<ChatBloc>().add(LoadMoreSessionsRequested());
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.neon,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
                   final session = state.sessions[index];
                   return Card(
                     margin: const EdgeInsets.symmetric(
@@ -585,7 +623,7 @@ class _ChatPageState extends State<ChatPage> {
     final text = _controller.text;
     if (text.trim().isEmpty) return;
 
-    final transactions = context.read<TransactionBloc>().state.transactions;
+    final transactions = context.read<TransactionBloc>().state.recentTransactions;
 
     // The assistant's category argument is matched against this list and
     // refused if it is not in it, so a category the user never created can
@@ -817,6 +855,36 @@ class _LoadingBubbleState extends State<_LoadingBubble>
             );
           }),
         ),
+      ),
+    );
+  }
+}
+
+/// Pulls in the part of the conversation above what is on screen.
+class _LoadOlderButton extends StatelessWidget {
+  const _LoadOlderButton({required this.isLoading, required this.onPressed});
+
+  final bool isLoading;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: isLoading
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.neon,
+                ),
+              )
+            : TextButton(
+                onPressed: onPressed,
+                child: const Text('Load earlier messages'),
+              ),
       ),
     );
   }

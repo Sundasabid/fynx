@@ -1,11 +1,18 @@
 import '../../../core/error/failures.dart';
-import '../../../domain/entities/receipt.dart';
 
+/// State for [ReceiptBloc], which owns receipt *writes* only.
+///
+/// The gallery's rows come from a `PaginatedListCubit<ReceiptEntity>`, not
+/// from here: holding every receipt in bloc state is what audit C1 is about.
 abstract class ReceiptState {}
 
 class ReceiptInitial extends ReceiptState {}
 
-class ReceiptLoading extends ReceiptState {}
+/// A save or delete is in progress.
+class ReceiptSaving extends ReceiptState {}
+
+/// A save or delete finished; the gallery reloads its first page.
+class ReceiptSaved extends ReceiptState {}
 
 class ReceiptFailure extends ReceiptState {
   ReceiptFailure(this.failure);
@@ -16,10 +23,4 @@ class ReceiptFailure extends ReceiptState {
   /// The only error text the UI may show: short, friendly and free of any
   /// backend detail (audit H2).
   String get message => failure.userMessage;
-}
-
-class ReceiptsLoaded extends ReceiptState {
-  ReceiptsLoaded(this.receipts);
-
-  final List<ReceiptEntity> receipts;
 }

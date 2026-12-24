@@ -28,7 +28,7 @@ class OnyxInsightsPage extends StatelessWidget {
 
               return BlocBuilder<TransactionBloc, TransactionState>(
                 builder: (context, txState) {
-                  final transactions = txState.transactions;
+                  final transactions = txState.recentTransactions;
                   final streak = _calculateStreak(transactions);
 
                   return CustomScrollView(

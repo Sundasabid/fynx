@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/vault.dart';
 import '../../domain/repositories/vault_repository.dart';
 import '../error/firebase_error_mapper.dart';
@@ -26,7 +27,10 @@ class FirestoreVaultRepository implements VaultRepository {
       FirebaseErrorMapper.guard(() async {
         final snapshot = await _vaults(
           _requireUid(),
-        ).orderBy('createdAt', descending: true).get();
+        ).orderBy(
+          'createdAt',
+          descending: true,
+        ).limit(kBoundedCollectionLimit).get();
 
         final results = <VaultEntity>[];
         for (final doc in snapshot.docs) {

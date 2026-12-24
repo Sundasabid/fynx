@@ -1,4 +1,5 @@
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../entities/transaction.dart';
 
 /// Contract for transaction data operations.
@@ -10,9 +11,137 @@ abstract class TransactionRepository {
   /// Adds a transaction (manual, receipt, SMS or voice).
   Future<Result<void>> addTransaction(TransactionEntity transaction);
 
-  /// Fetches transactions, newest first.
-  Future<Result<List<TransactionEntity>>> getTransactions();
+  /// One page of transactions, newest first (audit C1).
+  ///
+  /// There is deliberately no "fetch them all": the history screen shows
+  /// twenty rows at a time and everything else here asks a narrow question
+  /// instead (CLAUDE.md never-ignore rules 2 and 9).
+  /// [filter] is applied by the data layer, not by the screen: filtering a
+  /// page that has already been fetched would only ever search the rows
+  /// happening to be loaded (audit H6).
+  Future<Result<PageResult<TransactionEntity>>> getTransactionPage(
+    PageRequest request, {
+    TransactionFilter filter,
+  });
+
+  /// Transactions inside one date window, newest first.
+  ///
+  /// This is what the dashboard, insights, analytics, the co-pilot and the
+  /// credit score use: a month or a quarter, not the whole ledger. [limit]
+  /// caps the window so an unusually busy period still cannot pull down an
+  /// unbounded number of rows.
+  Future<Result<List<TransactionEntity>>> getTransactionsBetween({
+    required DateTime from,
+    required DateTime to,
+    bool? isIncome,
+    int limit,
+  });
+
+  /// The most recent [limit] transactions, newest first — a dashboard's
+  /// "recent activity" strip, or the context handed to the AI.
+  Future<Result<List<TransactionEntity>>> getRecentTransactions({int limit});
+
+  /// Totals for one date window, computed without holding the rows.
+  ///
+  /// Firestore has no GROUP BY, so this still reads the window's documents;
+  /// it exists so screens stop keeping thousands of entities in memory, and
+  /// so the REST backend can answer it with one aggregate query.
+  Future<Result<TransactionTotals>> getTotalsBetween({
+    required DateTime from,
+    required DateTime to,
+  });
 
   /// Deletes a transaction by its id.
   Future<Result<void>> deleteTransaction(String id);
+}
+
+/// What the history screen is asking to see.
+///
+/// Every field is optional; an empty filter means "everything, newest
+/// first". The data layer decides how much of it the backend can do and how
+/// much it has to apply itself.
+class TransactionFilter {
+  const TransactionFilter({
+    this.search,
+    this.category,
+    this.source,
+    this.from,
+    this.to,
+  });
+
+  /// Matched against merchant, category and payment method.
+  final String? search;
+
+  final String? category;
+  final TransactionSource? source;
+  final DateTime? from;
+  final DateTime? to;
+
+  bool get isEmpty =>
+      (search == null || search!.trim().isEmpty) &&
+      category == null &&
+      source == null &&
+      from == null &&
+      to == null;
+
+  /// Whether [transaction] belongs in the result.
+  ///
+  /// Lives here, next to the fields, so the data layer and any future
+  /// backend adapter agree on what each field means.
+  bool matches(TransactionEntity transaction) {
+    final term = search?.trim().toLowerCase();
+    if (term != null && term.isNotEmpty) {
+      final haystack = [
+        transaction.merchant,
+        transaction.category,
+        transaction.paymentMethod,
+      ].join(' ').toLowerCase();
+      if (!haystack.contains(term)) return false;
+    }
+
+    if (category != null && transaction.category != category) return false;
+    if (source != null && transaction.source != source) return false;
+
+    return true;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TransactionFilter &&
+          other.search == search &&
+          other.category == category &&
+          other.source == source &&
+          other.from == from &&
+          other.to == to);
+
+  @override
+  int get hashCode => Object.hash(search, category, source, from, to);
+}
+
+/// Money in, money out and per-category spend for a date window.
+class TransactionTotals {
+  const TransactionTotals({
+    required this.income,
+    required this.expense,
+    required this.byCategory,
+    required this.count,
+  });
+
+  const TransactionTotals.empty()
+    : income = 0,
+      expense = 0,
+      byCategory = const {},
+      count = 0;
+
+  final double income;
+  final double expense;
+
+  /// Spend per category name. Income is not included.
+  final Map<String, double> byCategory;
+
+  /// How many transactions the window held.
+  final int count;
+
+  double get balance => income - expense;
 }

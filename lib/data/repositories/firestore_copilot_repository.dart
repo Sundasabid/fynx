@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/penny_challenge.dart';
 import '../../domain/entities/planned_purchase.dart';
 import '../../domain/repositories/copilot_repository.dart';
@@ -31,7 +32,10 @@ class FirestoreCopilotRepository implements CopilotRepository {
       FirebaseErrorMapper.guard(() async {
         final snapshot = await _collection(
           'planned_purchases',
-        ).orderBy('createdAt', descending: true).get();
+        ).orderBy(
+          'createdAt',
+          descending: true,
+        ).limit(kBoundedCollectionLimit).get();
 
         final results = <PlannedPurchase>[];
         for (final doc in snapshot.docs) {
@@ -82,7 +86,10 @@ class FirestoreCopilotRepository implements CopilotRepository {
       FirebaseErrorMapper.guard(() async {
         final snapshot = await _collection(
           'challenges',
-        ).orderBy('weekStart', descending: true).get();
+        ).orderBy(
+          'weekStart',
+          descending: true,
+        ).limit(kBoundedCollectionLimit).get();
 
         final results = <PennyChallenge>[];
         for (final doc in snapshot.docs) {

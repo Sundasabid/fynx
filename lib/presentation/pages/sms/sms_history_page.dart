@@ -3,9 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../bloc/forwarded_sms/forwarded_sms_bloc.dart';
-import '../../bloc/forwarded_sms/forwarded_sms_event.dart';
 import '../../bloc/forwarded_sms/forwarded_sms_state.dart';
+import '../../../core/pagination/paginated_list_cubit.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/pagination/paginated_list_view.dart';
 import '../../../domain/entities/forwarded_sms.dart';
+import '../../../domain/repositories/forwarded_sms_repository.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import 'add_sms_transaction_page.dart';
@@ -18,21 +21,27 @@ class SmsHistoryPage extends StatefulWidget {
 }
 
 class _SmsHistoryPageState extends State<SmsHistoryPage> {
+  late final PaginatedListCubit<ForwardedSmsEntity> _records;
+
   @override
   void initState() {
     super.initState();
-    context.read<ForwardedSmsBloc>().add(GetForwardedSmsRequested());
+    // Twenty messages at a time instead of the whole collection (audit C1).
+    _records = PaginatedListCubit<ForwardedSmsEntity>(
+      fetch: context.read<ForwardedSmsRepository>().getForwardedSmsPage,
+    )..loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _records.close();
+    super.dispose();
   }
 
   Future<void> _openAddPage() async {
-    // Don't re-dispatch GetForwardedSmsRequested here once the push
-    // resolves: SaveForwardedSmsRequested's handler (see
-    // ForwardedSmsBloc._onSaveForwardedSms) already reloads and re-emits the
-    // list itself on success. AddSmsTransactionPage pops immediately after
-    // firing that save (without awaiting it), so a reload dispatched here
-    // would run concurrently with — and can race — the bloc's own internal
-    // reload, same class of bug as the receipt/SMS transaction total-spend
-    // issue.
+    // No reload dispatched when this pops: AddSmsTransactionPage fires its
+    // save without awaiting it, and the BlocListener below reloads the first
+    // page when that save lands — so a reload here would race it.
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const AddSmsTransactionPage()),
     );
@@ -47,8 +56,7 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () =>
-                context.read<ForwardedSmsBloc>().add(GetForwardedSmsRequested()),
+            onPressed: _records.refresh,
           ),
         ],
       ),
@@ -58,39 +66,31 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
         child: const Icon(Icons.add, color: Colors.white),
       ),
       body: SafeArea(
-        child: BlocBuilder<ForwardedSmsBloc, ForwardedSmsState>(
-          builder: (context, state) {
-            if (state is ForwardedSmsLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
+        // A save or delete happens in ForwardedSmsBloc; the history screen
+        // just reloads its first page when one lands.
+        child: BlocListener<ForwardedSmsBloc, ForwardedSmsState>(
+          listener: (context, state) {
+            if (state is ForwardedSmsSaved) _records.refresh();
             if (state is ForwardedSmsFailure) {
-              return Center(child: Text(state.message));
+              AppToast.error(context, state.message);
             }
-            if (state is ForwardedSmsLoaded) {
-              if (state.records.isEmpty) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(AppSpacing.xxl),
-                    child: Text(
-                      'No SMS forwarded yet.\nTap the "+" button to paste a bank/wallet SMS and get started.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                );
-              }
-              return RefreshIndicator(
-                onRefresh: () async {
-                  context.read<ForwardedSmsBloc>().add(GetForwardedSmsRequested());
-                },
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  itemCount: state.records.length,
-                  itemBuilder: (context, i) => _SmsHistoryTile(record: state.records[i]),
-                ),
-              );
-            }
-            return const SizedBox.shrink();
           },
+          child: PaginatedListView<ForwardedSmsEntity>(
+            cubit: _records,
+            idOf: (record) => record.id,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            emptyBuilder: (_) => const Padding(
+              padding: EdgeInsets.all(AppSpacing.xxl),
+              child: Center(
+                child: Text(
+                  'No SMS forwarded yet.\nTap the "+" button to paste a bank/wallet SMS and get started.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+            itemBuilder: (context, record, _) =>
+                _SmsHistoryTile(record: record),
+          ),
         ),
       ),
     );

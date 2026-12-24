@@ -7,18 +7,18 @@
 // internally after a successful add and clobber it with a stale read. Fixed
 // by removing the redundant dispatch — this test guards the underlying
 // contract those call sites rely on: a single AddTransactionRequested must,
-// on its own, leave state.transactions containing the new transaction.
+// on its own, leave state.recentTransactions containing the new transaction.
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/error/failures.dart';
 import 'package:penny/core/error/result.dart';
+import 'package:penny/core/pagination/paginated.dart';
 import 'package:penny/domain/entities/budget.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/repositories/budget_repository.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 import 'package:penny/domain/usecases/transaction/add_transaction.dart';
 import 'package:penny/domain/usecases/transaction/delete_transaction.dart';
-import 'package:penny/domain/usecases/transaction/get_transactions.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
 import 'package:penny/presentation/bloc/transaction_event.dart';
 import 'package:penny/presentation/bloc/transaction_state.dart';
@@ -38,10 +38,50 @@ class FakeTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<Result<List<TransactionEntity>>> getTransactions() async {
+  Future<Result<List<TransactionEntity>>> getTransactionsBetween({
+    required DateTime from,
+    required DateTime to,
+    bool? isIncome,
+    int limit = 500,
+  }) async {
     final failure = failWith;
     if (failure != null) return Err(failure);
-    return Ok(List.unmodifiable(_store));
+    return Ok(
+      _store
+          .where((t) => !t.dateTime.isBefore(from) && !t.dateTime.isAfter(to))
+          .where((t) => isIncome == null || t.isIncome == isIncome)
+          .take(limit)
+          .toList(),
+    );
+  }
+
+  @override
+  Future<Result<List<TransactionEntity>>> getRecentTransactions({
+    int limit = 20,
+  }) async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
+    return Ok(_store.take(limit).toList());
+  }
+
+  @override
+  Future<Result<PageResult<TransactionEntity>>> getTransactionPage(
+    PageRequest request, {
+    TransactionFilter filter = const TransactionFilter(),
+  }) async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
+    return Ok(PageResult.last(_store.where(filter.matches).toList()));
+  }
+
+  @override
+  Future<Result<TransactionTotals>> getTotalsBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final failure = failWith;
+    if (failure != null) return Err(failure);
+    return const Ok(TransactionTotals.empty());
   }
 
   @override
@@ -82,8 +122,8 @@ void main() {
 
   TransactionBloc buildBloc() => TransactionBloc(
         addTransaction: AddTransactionUseCase(txRepo, budgetRepo),
-        getTransactions: GetTransactionsUseCase(txRepo),
         deleteTransaction: DeleteTransactionUseCase(txRepo, budgetRepo),
+        repository: txRepo,
       );
 
   final receiptTx = TransactionEntity(
@@ -100,7 +140,8 @@ void main() {
 
   blocTest<TransactionBloc, TransactionState>(
     'a single AddTransactionRequested is enough for the new transaction to '
-    'show up in state.transactions (no follow-up LoadTransactionsRequested needed)',
+    'show up in state.recentTransactions (no follow-up LoadTransactionsRequested '
+    'needed)',
     build: buildBloc,
     act: (bloc) => bloc.add(AddTransactionRequested(receiptTx)),
     expect: () => [
@@ -108,7 +149,9 @@ void main() {
       isA<TransactionState>()
           .having((s) => s.isLoading, 'isLoading', false)
           .having((s) => s.addSuccess, 'addSuccess', true)
-          .having((s) => s.transactions, 'transactions', [receiptTx]),
+          .having((s) => s.recentTransactions, 'recentTransactions', [
+            receiptTx,
+          ]),
     ],
   );
 

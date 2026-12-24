@@ -56,7 +56,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   }
 
   Future<void> _onLoad(LoadCopilotRequested event, Emitter<CopilotState> emit) async {
-    final transactions = transactionBloc.state.transactions;
+    final transactions = transactionBloc.state.recentTransactions;
 
     // Load persisted data
     final purchases = await copilotRepository.getPlannedPurchases();
@@ -119,7 +119,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     emit(s.copyWith(purchases: [...s.purchases, newPurchase]));
 
     // Build financial context for AI
-    final transactions = transactionBloc.state.transactions;
+    final transactions = transactionBloc.state.recentTransactions;
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final income = transactions.where((t) => t.isIncome).toList();
     final totalIn = income.fold(0.0, (sum, t) => sum + t.amount);
@@ -279,7 +279,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     emit(s.copyWith(isChallengeLoading: true, clearChallenge: true));
 
-    final transactions = transactionBloc.state.transactions;
+    final transactions = transactionBloc.state.recentTransactions;
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final catSpend = <String, double>{};
     for (final tx in expenses) {

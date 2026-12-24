@@ -9,14 +9,12 @@ import 'data/repositories/auth_repository_impl.dart';
 import 'data/repositories/receipt_repository_impl.dart';
 import 'domain/repositories/auth_repository.dart';
 import 'domain/repositories/receipt_repository.dart';
+import 'domain/repositories/transaction_repository.dart';
 import 'domain/usecases/transaction/add_transaction.dart';
-import 'domain/usecases/transaction/get_transactions.dart';
 import 'domain/usecases/transaction/delete_transaction.dart';
-import 'domain/usecases/receipt/get_receipts.dart';
 import 'domain/usecases/receipt/save_receipt.dart';
 import 'domain/usecases/receipt/delete_receipt.dart';
 import 'presentation/bloc/receipt/receipt_bloc.dart';
-import 'presentation/bloc/receipt/receipt_event.dart';
 import 'data/repositories/firestore_transaction_repository.dart';
 import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_event.dart';
@@ -94,7 +92,6 @@ import 'data/services/voice_extraction_service.dart';
 // Forwarded SMS (manual)
 import 'data/repositories/forwarded_sms_repository_impl.dart';
 import 'domain/repositories/forwarded_sms_repository.dart';
-import 'domain/usecases/forwarded_sms/get_forwarded_sms.dart';
 import 'domain/usecases/forwarded_sms/save_forwarded_sms.dart';
 import 'domain/usecases/forwarded_sms/delete_forwarded_sms.dart';
 import 'presentation/bloc/forwarded_sms/forwarded_sms_bloc.dart';
@@ -330,11 +327,9 @@ class FynxTestApp extends StatelessWidget {
 
     // Transaction usecases
     final addTx = AddTransactionUseCase(txRepo, budgetRepo);
-    final getTx = GetTransactionsUseCase(txRepo);
     final deleteTx = DeleteTransactionUseCase(txRepo, budgetRepo);
 
     // Receipt usecases
-    final getReceipts = GetReceipts(receiptRepo);
     final saveReceipt = SaveReceipt(receiptRepo);
     final deleteReceipt = DeleteReceiptUseCase(
       receiptRepository: receiptRepo,
@@ -347,7 +342,6 @@ class FynxTestApp extends StatelessWidget {
 
     // Forwarded SMS (manual) repository + usecases
     final forwardedSmsRepo = ForwardedSmsRepositoryImpl();
-    final getForwardedSms = GetForwardedSms(forwardedSmsRepo);
     final saveForwardedSms = SaveForwardedSms(forwardedSmsRepo);
     final deleteForwardedSms = DeleteForwardedSmsUseCase(
       forwardedSmsRepository: forwardedSmsRepo,
@@ -360,6 +354,7 @@ class FynxTestApp extends StatelessWidget {
         RepositoryProvider<SettingsService>.value(value: settingsService),
         RepositoryProvider<AuthRepository>.value(value: authRepository),
         RepositoryProvider<ReceiptRepository>.value(value: receiptRepo),
+        RepositoryProvider<TransactionRepository>.value(value: txRepo),
         RepositoryProvider<ChatRepository>(
           create: (_) => ChatRepositoryImpl(
             budgetRepository: budgetRepo,
@@ -396,8 +391,8 @@ class FynxTestApp extends StatelessWidget {
           BlocProvider<TransactionBloc>(
             create: (_) => TransactionBloc(
               addTransaction: addTx,
-              getTransactions: getTx,
               deleteTransaction: deleteTx,
+              repository: txRepo,
             )..add(const LoadTransactionsRequested()),
           ),
           BlocProvider<BudgetBloc>(
@@ -407,14 +402,12 @@ class FynxTestApp extends StatelessWidget {
           ),
           BlocProvider<ReceiptBloc>(
             create: (_) => ReceiptBloc(
-              getReceipts: getReceipts,
               saveReceipt: saveReceipt,
               deleteReceipt: deleteReceipt,
-            )..add(GetReceiptsRequested()),
+            ),
           ),
           BlocProvider<ForwardedSmsBloc>(
             create: (_) => ForwardedSmsBloc(
-              getForwardedSms: getForwardedSms,
               saveForwardedSms: saveForwardedSms,
               deleteForwardedSms: deleteForwardedSms,
             ),
@@ -553,7 +546,6 @@ class _InitTransactionsWrapperState extends State<InitTransactionsWrapper> {
     context.read<TransactionBloc>().add(const LoadTransactionsRequested());
     context.read<CategoryBloc>().add(LoadCategoriesRequested());
     context.read<BudgetBloc>().add(LoadBudgetsRequested());
-    context.read<ReceiptBloc>().add(GetReceiptsRequested());
     context.read<VaultBloc>().add(LoadVaultsRequested());
   }
 

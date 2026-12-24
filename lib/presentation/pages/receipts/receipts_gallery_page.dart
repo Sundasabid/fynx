@@ -6,13 +6,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../bloc/receipt/receipt_bloc.dart';
-import '../../bloc/receipt/receipt_event.dart';
 import '../../bloc/receipt/receipt_state.dart';
 
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../core/pagination/paginated_list_cubit.dart';
 import '../../../core/utils/receipt_process_helper.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/pagination/paginated_list_view.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import '../../../domain/entities/receipt.dart';
+import '../../../domain/repositories/receipt_repository.dart';
 
 import 'scan_receipt_page.dart';
 import 'receipt_detail_page.dart';
@@ -25,10 +29,21 @@ class ReceiptsGalleryPage extends StatefulWidget {
 }
 
 class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
+  late final PaginatedListCubit<ReceiptEntity> _receipts;
+
   @override
   void initState() {
     super.initState();
-    context.read<ReceiptBloc>().add(GetReceiptsRequested());
+    // Twenty receipts at a time instead of the whole collection (audit C1).
+    _receipts = PaginatedListCubit<ReceiptEntity>(
+      fetch: context.read<ReceiptRepository>().getReceiptPage,
+    )..loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _receipts.close();
+    super.dispose();
   }
 
   Future<void> _openScanner() async {
@@ -63,8 +78,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
         actions: [
           IconButton(
             tooltip: 'Refresh',
-            onPressed: () =>
-                context.read<ReceiptBloc>().add(GetReceiptsRequested()),
+            onPressed: _receipts.refresh,
             icon: Icon(
               Icons.refresh_rounded,
               color: isDark ? Colors.white : const Color(0xFF0B1220),
@@ -75,81 +89,82 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
       ),
       floatingActionButton: _PennyFab(onTap: _openScanner),
       body: SafeArea(
-        child: BlocBuilder<ReceiptBloc, ReceiptState>(
-          builder: (context, state) {
-            if (state is ReceiptLoading) {
-              return const _LoadingGrid();
-            }
-
+        // A save or delete happens in ReceiptBloc; the gallery just reloads
+        // its first page when one lands.
+        child: BlocListener<ReceiptBloc, ReceiptState>(
+          listener: (context, state) {
+            if (state is ReceiptSaved) _receipts.refresh();
             if (state is ReceiptFailure) {
-              return _ErrorState(
-                message: state.message,
-                onRetry: () =>
-                    context.read<ReceiptBloc>().add(GetReceiptsRequested()),
-              );
+              AppToast.error(context, state.message);
             }
-
-            if (state is ReceiptsLoaded) {
-              final receipts = state.receipts;
-
-              if (receipts.isEmpty) {
-                return _EmptyGallery(onScan: _openScanner);
-              }
-
-              return CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: _HeaderStats(
-                        count: receipts.length,
-                        total: receipts.fold<double>(
-                          0,
-                          (sum, r) => sum + r.amount.toDouble(),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-                    sliver: SliverGrid(
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                            childAspectRatio: 0.78,
-                          ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => _ReceiptCard(
-                          receipt: receipts[i],
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ReceiptDetailPage(receipt: receipts[i]),
-                              ),
-                            );
-                          },
-                        ),
-                        childCount: receipts.length,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            return _EmptyGallery(onScan: _openScanner);
           },
+          child: PaginatedListView<ReceiptEntity>(
+            cubit: _receipts,
+            idOf: (receipt) => receipt.id,
+            firstPageLoadingBuilder: (_) => const _LoadingGrid(),
+            emptyBuilder: (_) => _EmptyGallery(onScan: _openScanner),
+            header: _GalleryHeader(cubit: _receipts),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 0.78,
+            ),
+            itemBuilder: (context, receipt, _) => _ReceiptCard(
+              receipt: receipt,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ReceiptDetailPage(receipt: receipt),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
+/// Counts and totals the receipts loaded so far.
+///
+/// "So far" is the honest word: with paging the screen no longer holds every
+/// receipt, so this reflects what has been fetched rather than the lifetime
+/// total. A real lifetime total needs a server-side aggregate (noted for the
+/// backend phase).
+class _GalleryHeader extends StatelessWidget {
+  const _GalleryHeader({required this.cubit});
+
+  final PaginatedListCubit<ReceiptEntity> cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<
+      PaginatedListCubit<ReceiptEntity>,
+      PaginatedListState<ReceiptEntity>
+    >(
+      bloc: cubit,
+      builder: (context, state) {
+        if (state.items.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: _HeaderStats(
+            count: state.items.length,
+            total: state.items.fold<double>(
+              0,
+              (sum, r) => sum + r.amount.toDouble(),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _ReceiptCard extends StatelessWidget {
-  final dynamic receipt;
+  final ReceiptEntity receipt;
   final VoidCallback onTap;
 
   const _ReceiptCard({required this.receipt, required this.onTap});
@@ -159,10 +174,10 @@ class _ReceiptCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final merchant = (receipt.merchantName as String?) ?? 'Unknown';
-    final category = (receipt.category as String?) ?? 'other';
-    final amount = (receipt.amount as num?)?.toDouble() ?? 0.0;
-    final dt = receipt.dateTime as DateTime;
+    final merchant = receipt.merchantName;
+    final category = receipt.category;
+    final amount = receipt.amount.toDouble();
+    final dt = receipt.dateTime;
 
     return Container(
       decoration: BoxDecoration(
@@ -189,7 +204,7 @@ class _ReceiptCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     Image.file(
-                      File(receipt.imagePath as String),
+                      File(receipt.imagePath),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(
                         color: isDark
@@ -473,33 +488,6 @@ class _EmptyGallery extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorState({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: AppColors.danger,
-            size: 48,
-          ),
-          const SizedBox(height: 16),
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
       ),
     );
   }

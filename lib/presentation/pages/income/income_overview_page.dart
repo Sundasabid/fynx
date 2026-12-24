@@ -60,7 +60,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
       body: SafeArea(
         child: BlocBuilder<TransactionBloc, TransactionState>(
           builder: (context, state) {
-            final tx = state.transactions;
+            final tx = state.recentTransactions;
             final incomeList = tx.where((t) => t.isIncome).toList();
             incomeList.sort((a, b) => b.dateTime.compareTo(a.dateTime));
 

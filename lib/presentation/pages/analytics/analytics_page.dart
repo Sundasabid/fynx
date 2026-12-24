@@ -5,22 +5,41 @@ import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/analytics_aggregator.dart';
+import '../../../domain/repositories/transaction_repository.dart';
 import '../../bloc/category/category_bloc.dart';
-import '../../bloc/transaction_bloc.dart';
+import '../../bloc/transaction/transaction_range_cubit.dart';
 import '../export/export_page.dart';
 import 'widgets/category_breakdown_chart.dart';
 import 'widgets/monthly_trends_chart.dart';
 import 'widgets/peak_spending_indicator.dart';
 import 'widgets/spending_comparison.dart';
 
-class AnalyticsPage extends StatefulWidget {
+/// How many months the trends chart shows.
+const int _trendMonths = 6;
+
+class AnalyticsPage extends StatelessWidget {
   const AnalyticsPage({super.key});
 
   @override
-  State<AnalyticsPage> createState() => _AnalyticsPageState();
+  Widget build(BuildContext context) {
+    // Scoped to this screen: analytics asks for a wide, user-picked range
+    // that no other screen wants to keep in memory (audit C1, M15).
+    return BlocProvider<TransactionRangeCubit>(
+      create: (_) =>
+          TransactionRangeCubit(repository: context.read<TransactionRepository>()),
+      child: const _AnalyticsView(),
+    );
+  }
 }
 
-class _AnalyticsPageState extends State<AnalyticsPage> {
+class _AnalyticsView extends StatefulWidget {
+  const _AnalyticsView();
+
+  @override
+  State<_AnalyticsView> createState() => _AnalyticsViewState();
+}
+
+class _AnalyticsViewState extends State<_AnalyticsView> {
   late DateTime _rangeStart;
   late DateTime _rangeEnd;
 
@@ -30,6 +49,23 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     final now = DateTime.now();
     _rangeStart = DateTime(now.year, now.month, 1);
     _rangeEnd = DateTime(now.year, now.month + 1, 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// The window the three aggregates together need: the picked range, the
+  /// equally long period before it (for the comparison card) and the last
+  /// [_trendMonths] months (for the trends chart) — nothing beyond that.
+  void _load() {
+    final now = DateTime.now();
+    final previousStart = _rangeStart
+        .subtract(const Duration(days: 1))
+        .subtract(_rangeEnd.difference(_rangeStart));
+    final trendStart = DateTime(now.year, now.month - (_trendMonths - 1), 1);
+
+    context.read<TransactionRangeCubit>().load(
+      from: previousStart.isBefore(trendStart) ? previousStart : trendStart,
+      to: _rangeEnd.isAfter(now) ? _rangeEnd : now,
+    );
   }
 
   Future<void> _pickRange(BuildContext context) async {
@@ -44,25 +80,22 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         child: child!,
       ),
     );
-    if (picked != null) {
-      setState(() {
-        _rangeStart = picked.start;
-        _rangeEnd = picked.end;
-      });
-    }
+    if (picked == null || !mounted) return;
+    setState(() {
+      _rangeStart = picked.start;
+      _rangeEnd = picked.end;
+    });
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final transactionState = context.watch<TransactionBloc>().state;
+    final rangeState = context.watch<TransactionRangeCubit>().state;
     final categoryState = context.watch<CategoryBloc>().state;
 
-    final inRange = AnalyticsAggregator.filterByRange(
-      transactionState.transactions,
-      _rangeStart,
-      _rangeEnd,
-    );
+    final loaded = rangeState.transactions;
+    final inRange = AnalyticsAggregator.filterByRange(loaded, _rangeStart, _rangeEnd);
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -84,7 +117,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         ],
       ),
       body: SafeArea(
-        child: transactionState.isLoading
+        child: rangeState.isLoading && loaded.isEmpty
             ? const Center(child: CircularProgressIndicator(color: AppColors.neon))
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
@@ -94,10 +127,17 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     end: _rangeEnd,
                     onTap: () => _pickRange(context),
                   ),
+                  if (rangeState.errorMessage != null) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    _RangeError(
+                      message: rangeState.errorMessage!,
+                      onRetry: _load,
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   SpendingComparison(
                     comparison: AnalyticsAggregator.periodComparison(
-                      transactionState.transactions,
+                      loaded,
                       _rangeStart,
                       _rangeEnd,
                     ),
@@ -113,10 +153,39 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   MonthlyTrendsChart(
-                    months: AnalyticsAggregator.monthlyTrends(transactionState.transactions),
+                    months: AnalyticsAggregator.monthlyTrends(
+                      loaded,
+                      months: _trendMonths,
+                    ),
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// A short, friendly message with a Retry — never exception text (audit H2).
+class _RangeError extends StatelessWidget {
+  const _RangeError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.errorContainer.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(message, style: theme.textTheme.bodyMedium)),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
       ),
     );
   }

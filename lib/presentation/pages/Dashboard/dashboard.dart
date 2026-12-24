@@ -31,7 +31,7 @@ class DashboardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<TransactionBloc, TransactionState>(
       builder: (context, state) {
-        final tx = state.transactions;
+        final tx = state.recentTransactions;
 
         final user = context.select((AuthBloc bloc) => bloc.state.user);
         final displayName = user.displayName?.isNotEmpty == true

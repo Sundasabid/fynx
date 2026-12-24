@@ -67,7 +67,7 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
     Emitter<CreditScoreState> emit,
   ) async {
     final entity = CreditScoreCalculator.calculate(
-      transactions: transactionBloc.state.transactions,
+      transactions: transactionBloc.state.recentTransactions,
       budgets: budgetBloc.state.budgets,
       debts: debtBloc.state.debts,
       totalSavedInVaults: vaultBloc.state.totalSavedInVaults,

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/subscription.dart';
 import '../../domain/repositories/subscription_repository.dart';
 import '../error/firebase_error_mapper.dart';
@@ -26,7 +27,9 @@ class FirestoreSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<Result<List<SubscriptionEntity>>> getSubscriptions() =>
       FirebaseErrorMapper.guard(() async {
-        final snapshot = await _subscriptions(_requireUid()).get();
+        final snapshot = await _subscriptions(
+          _requireUid(),
+        ).limit(kBoundedCollectionLimit).get();
 
         final results = <SubscriptionEntity>[];
         for (final doc in snapshot.docs) {

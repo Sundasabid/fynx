@@ -38,6 +38,12 @@ class SendMessageRequested extends ChatEvent {
 
 class LoadSessionsRequested extends ChatEvent {}
 
+/// Appends the next page of sessions to the drawer list (audit C1).
+class LoadMoreSessionsRequested extends ChatEvent {}
+
+/// Prepends the page of messages before the oldest one on screen.
+class LoadOlderMessagesRequested extends ChatEvent {}
+
 class SelectSessionRequested extends ChatEvent {
   final String sessionId;
   const SelectSessionRequested(this.sessionId);

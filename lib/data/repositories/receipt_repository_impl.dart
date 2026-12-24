@@ -7,9 +7,11 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/repositories/receipt_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../pagination/firestore_paging.dart';
 import '../services/gemini_receipt_processor.dart';
 
 class ReceiptRepositoryImpl implements ReceiptRepository {
@@ -48,34 +50,29 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
       });
 
   @override
-  Future<Result<List<ReceiptEntity>>> getReceipts() =>
-      FirebaseErrorMapper.guard(() async {
-        final snapshot = await _receipts(
-          _requireUid(),
-        ).orderBy('dateTime', descending: true).get();
+  Future<Result<PageResult<ReceiptEntity>>> getReceiptPage(
+    PageRequest request,
+  ) => FirebaseErrorMapper.guard(() async {
+    final collection = _receipts(_requireUid());
+    return FirestorePaging.fetch(
+      collection: collection,
+      orderedQuery: collection.orderBy('dateTime', descending: true),
+      request: request,
+      parse: _fromDoc,
+    );
+  });
 
-        final results = <ReceiptEntity>[];
-        for (final doc in snapshot.docs) {
-          try {
-            final data = doc.data();
-            results.add(
-              ReceiptEntity(
-                id: data['id'] ?? doc.id,
-                imagePath: data['imagePath'] ?? '',
-                merchantName: data['merchantName'] ?? 'Unknown',
-                amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
-                category: data['category'] ?? 'others',
-                dateTime:
-                    (data['dateTime'] as Timestamp?)?.toDate() ??
-                    DateTime.now(),
-              ),
-            );
-          } catch (_) {
-            // Skip a malformed doc rather than fail the whole list.
-          }
-        }
-        return results;
-      });
+  ReceiptEntity _fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    return ReceiptEntity(
+      id: data['id'] ?? doc.id,
+      imagePath: data['imagePath'] ?? '',
+      merchantName: data['merchantName'] ?? 'Unknown',
+      amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+      category: data['category'] ?? 'others',
+      dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
+    );
+  }
 
   @override
   Future<Result<void>> deleteReceipt(String id) =>

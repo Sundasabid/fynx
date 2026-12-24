@@ -1,18 +1,24 @@
 import 'package:penny/core/error/result.dart';
+import 'package:penny/core/pagination/paginated.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 
 /// An in-memory [TransactionRepository] for tests.
 ///
 /// This used to sit at the bottom of `lib/main.dart`, labelled TEST-ONLY but
-/// shipping in every release build (audit L3). Nothing references it yet; it
-/// is kept because a fake that matches the real repository's ordering
-/// contract is worth having when the transaction use cases get tests.
+/// shipping in every release build (audit L3). It now also stands in for the
+/// paginated contract, so a bloc test can drive real paging without
+/// Firestore.
 class InMemoryTransactionRepository implements TransactionRepository {
   final List<TransactionEntity> _store = [];
 
   /// Everything stored so far, in insertion order, for assertions.
   List<TransactionEntity> get stored => List.unmodifiable(_store);
+
+  /// Newest first, matching `FirestoreTransactionRepository`'s ordering.
+  List<TransactionEntity> get _newestFirst =>
+      List<TransactionEntity>.from(_store)
+        ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
   @override
   Future<Result<void>> addTransaction(TransactionEntity tx) async {
@@ -20,17 +26,79 @@ class InMemoryTransactionRepository implements TransactionRepository {
     return const Ok(null);
   }
 
-  /// Newest first, matching `FirestoreTransactionRepository`.
-  @override
-  Future<Result<List<TransactionEntity>>> getTransactions() async {
-    final list = List<TransactionEntity>.from(_store);
-    list.sort((a, b) => b.dateTime.compareTo(a.dateTime));
-    return Ok(list);
-  }
-
   @override
   Future<Result<void>> deleteTransaction(String id) async {
     _store.removeWhere((tx) => tx.id == id);
     return const Ok(null);
+  }
+
+  @override
+  Future<Result<PageResult<TransactionEntity>>> getTransactionPage(
+    PageRequest request, {
+    TransactionFilter filter = const TransactionFilter(),
+  }) async {
+    final rows = _newestFirst.where(filter.matches).toList();
+    // The cursor is the last row's id, the same opaque contract the
+    // Firestore implementation uses.
+    final start = request.cursor == null
+        ? 0
+        : rows.indexWhere((tx) => tx.id == request.cursor) + 1;
+    final page = rows.skip(start).take(request.limit).toList();
+    final hasMore = start + page.length < rows.length;
+    return Ok(
+      PageResult(
+        items: page,
+        nextCursor: hasMore && page.isNotEmpty ? page.last.id : null,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<List<TransactionEntity>>> getTransactionsBetween({
+    required DateTime from,
+    required DateTime to,
+    bool? isIncome,
+    int limit = 500,
+  }) async {
+    final rows = _newestFirst
+        .where((tx) => !tx.dateTime.isBefore(from) && tx.dateTime.isBefore(to))
+        .where((tx) => isIncome == null || tx.isIncome == isIncome)
+        .take(limit)
+        .toList();
+    return Ok(rows);
+  }
+
+  @override
+  Future<Result<List<TransactionEntity>>> getRecentTransactions({
+    int limit = 20,
+  }) async => Ok(_newestFirst.take(limit).toList());
+
+  @override
+  Future<Result<TransactionTotals>> getTotalsBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final rows = _newestFirst
+        .where((tx) => !tx.dateTime.isBefore(from) && tx.dateTime.isBefore(to))
+        .toList();
+    var income = 0.0;
+    var expense = 0.0;
+    final byCategory = <String, double>{};
+    for (final tx in rows) {
+      if (tx.isIncome) {
+        income += tx.amount;
+      } else {
+        expense += tx.amount;
+        byCategory[tx.category] = (byCategory[tx.category] ?? 0) + tx.amount;
+      }
+    }
+    return Ok(
+      TransactionTotals(
+        income: income,
+        expense: expense,
+        byCategory: byCategory,
+        count: rows.length,
+      ),
+    );
   }
 }

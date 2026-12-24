@@ -2,6 +2,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/result.dart';
+import '../../../core/pagination/paginated.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../../domain/entities/chat_session.dart';
@@ -15,6 +16,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ChatBloc({required this.chatRepository}) : super(ChatState.initial()) {
     on<SendMessageRequested>(_onSendMessage);
     on<LoadSessionsRequested>(_onLoadSessions);
+    on<LoadMoreSessionsRequested>(_onLoadMoreSessions);
+    on<LoadOlderMessagesRequested>(_onLoadOlderMessages);
     on<SelectSessionRequested>(_onSelectSession);
     on<CreateNewSessionRequested>(_onCreateNewSession);
     on<DeleteSessionRequested>(_onDeleteSession);
@@ -35,11 +38,68 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     LoadSessionsRequested event,
     Emitter<ChatState> emit,
   ) async {
-    switch (await chatRepository.getSessions()) {
+    switch (await chatRepository.getSessionPage(PageRequest())) {
       case Ok(:final value):
-        emit(state.copyWith(sessions: value, failure: null));
+        emit(
+          state.copyWith(
+            sessions: value.items,
+            sessionsCursor: value.nextCursor,
+            failure: null,
+          ),
+        );
       case Err(:final failure):
         emit(state.copyWith(failure: failure));
+    }
+  }
+
+  Future<void> _onLoadMoreSessions(
+    LoadMoreSessionsRequested event,
+    Emitter<ChatState> emit,
+  ) async {
+    final cursor = state.sessionsCursor;
+    // Guard against a scroll callback firing twice: one page at a time, and
+    // nothing at all once the last page is in (CLAUDE.md pagination rules).
+    if (cursor == null || state.isLoadingMore) return;
+    emit(state.copyWith(isLoadingMore: true, failure: null));
+
+    switch (await chatRepository.getSessionPage(PageRequest(cursor: cursor))) {
+      case Ok(:final value):
+        emit(
+          state.copyWith(
+            sessions: [...state.sessions, ...value.items],
+            sessionsCursor: value.nextCursor,
+            isLoadingMore: false,
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoadingMore: false, failure: failure));
+    }
+  }
+
+  Future<void> _onLoadOlderMessages(
+    LoadOlderMessagesRequested event,
+    Emitter<ChatState> emit,
+  ) async {
+    final sessionId = state.currentSessionId;
+    final cursor = state.messagesCursor;
+    if (sessionId == null || cursor == null || state.isLoadingMore) return;
+    emit(state.copyWith(isLoadingMore: true, failure: null));
+
+    switch (await chatRepository.getMessagePage(
+      sessionId,
+      PageRequest(cursor: cursor),
+    )) {
+      case Ok(:final value):
+        emit(
+          state.copyWith(
+            // Older rows go in front: the list reads oldest to newest.
+            messages: [...value.items, ...state.messages],
+            messagesCursor: value.nextCursor,
+            isLoadingMore: false,
+          ),
+        );
+      case Err(:final failure):
+        emit(state.copyWith(isLoadingMore: false, failure: failure));
     }
   }
 
@@ -56,9 +116,18 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       ),
     );
 
-    switch (await chatRepository.getMessages(event.sessionId)) {
+    switch (await chatRepository.getMessagePage(
+      event.sessionId,
+      PageRequest(),
+    )) {
       case Ok(:final value):
-        emit(state.copyWith(messages: value, isLoading: false));
+        emit(
+          state.copyWith(
+            messages: value.items,
+            messagesCursor: value.nextCursor,
+            isLoading: false,
+          ),
+        );
       case Err(:final failure):
         emit(state.copyWith(isLoading: false, failure: failure));
     }

@@ -1,12 +1,20 @@
 import '../../core/error/result.dart';
+import '../../core/pagination/paginated.dart';
 import '../entities/ai_action.dart';
 import '../entities/chat_message.dart';
 import '../entities/chat_session.dart';
 import '../entities/transaction.dart';
 
 abstract class ChatRepository {
-  Future<Result<List<ChatSession>>> getSessions();
-  Future<Result<List<ChatMessage>>> getMessages(String sessionId);
+  /// One page of chat sessions, pinned first then newest (audit C1).
+  Future<Result<PageResult<ChatSession>>> getSessionPage(PageRequest request);
+
+  /// One page of a session's messages, oldest first, so a long
+  /// conversation is not pulled down whole (audit C1).
+  Future<Result<PageResult<ChatMessage>>> getMessagePage(
+    String sessionId,
+    PageRequest request,
+  );
   Future<Result<void>> saveMessage(String sessionId, ChatMessage message);
   Future<Result<ChatSession>> createSession(String title);
   Future<Result<void>> updateSessionTitle(String sessionId, String title);

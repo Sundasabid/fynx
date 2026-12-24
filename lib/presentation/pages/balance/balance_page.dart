@@ -43,7 +43,7 @@ class _BalancePageState extends State<BalancePage> {
               builder: (context, catState) {
                 return BlocBuilder<VaultBloc, VaultState>(
                   builder: (context, vaultState) {
-                    final allTxs = txState.transactions;
+                    final allTxs = txState.recentTransactions;
                     final filteredTxs = _isMonthly
                         ? allTxs
                               .where(

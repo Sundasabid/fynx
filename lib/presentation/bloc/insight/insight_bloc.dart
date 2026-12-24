@@ -87,7 +87,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     GenerateInsightsRequested event,
     Emitter<InsightState> emit,
   ) async {
-    final transactions = transactionBloc.state.transactions;
+    final transactions = transactionBloc.state.recentTransactions;
     final engine = InsightEngine(
       transactions: transactions,
       currentMonth: event.month,
