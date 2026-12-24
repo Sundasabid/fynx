@@ -34,11 +34,9 @@ class FirestoreTransactionRepository implements TransactionRepository {
   @override
   Future<Result<List<TransactionEntity>>> getTransactions() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <TransactionEntity>[];
-
-        final snapshot =
-            await _transactions(uid).orderBy('date', descending: true).get();
+        final snapshot = await _transactions(
+          _requireUid(),
+        ).orderBy('date', descending: true).get();
 
         final results = <TransactionEntity>[];
         for (final doc in snapshot.docs) {

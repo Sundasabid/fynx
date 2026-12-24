@@ -24,10 +24,7 @@ class FirestoreBudgetRepository implements BudgetRepository {
   @override
   Future<Result<List<BudgetEntity>>> getBudgets() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <BudgetEntity>[];
-
-        final snapshot = await _budgets(uid).get();
+        final snapshot = await _budgets(_requireUid()).get();
 
         final results = <BudgetEntity>[];
         for (final doc in snapshot.docs) {

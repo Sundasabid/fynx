@@ -24,11 +24,9 @@ class FirestoreVaultRepository implements VaultRepository {
   @override
   Future<Result<List<VaultEntity>>> getVaults() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <VaultEntity>[];
-
-        final snapshot =
-            await _vaults(uid).orderBy('createdAt', descending: true).get();
+        final snapshot = await _vaults(
+          _requireUid(),
+        ).orderBy('createdAt', descending: true).get();
 
         final results = <VaultEntity>[];
         for (final doc in snapshot.docs) {

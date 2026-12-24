@@ -26,11 +26,9 @@ class FirestoreDebtRepository implements DebtRepository {
   @override
   Future<Result<List<DebtEntity>>> getDebts() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <DebtEntity>[];
-
-        final snapshot =
-            await _debts(uid).orderBy('dateTime', descending: true).get();
+        final snapshot = await _debts(
+          _requireUid(),
+        ).orderBy('dateTime', descending: true).get();
 
         final results = <DebtEntity>[];
         for (final doc in snapshot.docs) {

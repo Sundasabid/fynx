@@ -19,6 +19,17 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
   CollectionReference<Map<String, dynamic>> _records(String uid) =>
       _firestore.collection('users').doc(uid).collection('forwarded_sms');
 
+  /// Throws [UnauthorizedFailure], which `guard` returns as an `Err`.
+  ///
+  /// A signed-out read used to answer with an empty list and a signed-out
+  /// write used to do nothing at all, so a session bug looked exactly like
+  /// "you have no data" (audit M6).
+  String _requireUid() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw const UnauthorizedFailure();
+    return uid;
+  }
+
   /// Parses shared SMS text with the AI.
   ///
   /// An [Ok] holding null means the text was not a transaction, which is a
@@ -78,10 +89,7 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
   @override
   Future<Result<void>> saveForwardedSms(ForwardedSmsEntity record) =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return;
-
-        await _records(uid).doc(record.id).set({
+        await _records(_requireUid()).doc(record.id).set({
           'id': record.id,
           'rawText': record.rawText,
           'status': record.status.name,
@@ -97,11 +105,9 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
   @override
   Future<Result<List<ForwardedSmsEntity>>> getForwardedSms() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <ForwardedSmsEntity>[];
-
-        final snapshot =
-            await _records(uid).orderBy('dateTime', descending: true).get();
+        final snapshot = await _records(
+          _requireUid(),
+        ).orderBy('dateTime', descending: true).get();
 
         final results = <ForwardedSmsEntity>[];
         for (final doc in snapshot.docs) {
@@ -132,9 +138,7 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
   @override
   Future<Result<void>> deleteForwardedSms(String id) =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return;
-        await _records(uid).doc(id).delete();
+        await _records(_requireUid()).doc(id).delete();
       });
 
   ForwardedSmsStatus _parseStatus(String? status) => switch (status) {

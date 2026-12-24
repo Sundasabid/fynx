@@ -26,10 +26,7 @@ class FirestoreSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<Result<List<SubscriptionEntity>>> getSubscriptions() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <SubscriptionEntity>[];
-
-        final snapshot = await _subscriptions(uid).get();
+        final snapshot = await _subscriptions(_requireUid()).get();
 
         final results = <SubscriptionEntity>[];
         for (final doc in snapshot.docs) {

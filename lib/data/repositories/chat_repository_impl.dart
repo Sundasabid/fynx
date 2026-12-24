@@ -97,7 +97,16 @@ class ChatRepositoryImpl implements ChatRepository {
         _addTransactionUseCase = addTransactionUseCase,
         _deleteTransactionUseCase = deleteTransactionUseCase;
 
-  String get _userId => _auth.currentUser?.uid ?? "anonymous";
+  /// Throws [UnauthorizedFailure], which `guard` returns as an `Err`.
+  ///
+  /// This used to fall back to the literal uid "anonymous" (audit M6), so a
+  /// signed-out session wrote every chat into one shared, rules-denied
+  /// document instead of saying nobody was signed in.
+  String get _userId {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw const UnauthorizedFailure();
+    return uid;
+  }
 
   @override
   Future<Result<List<ChatSession>>> getSessions() =>

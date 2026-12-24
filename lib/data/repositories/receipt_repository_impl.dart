@@ -23,13 +23,21 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
   CollectionReference<Map<String, dynamic>> _receipts(String uid) =>
       _firestore.collection('users').doc(uid).collection('receipts');
 
+  /// Throws [UnauthorizedFailure], which `guard` returns as an `Err`.
+  ///
+  /// A signed-out read used to answer with an empty list and a signed-out
+  /// write used to do nothing at all, so a session bug looked exactly like
+  /// "you have no data" (audit M6).
+  String _requireUid() {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw const UnauthorizedFailure();
+    return uid;
+  }
+
   @override
   Future<Result<void>> saveReceipt(ReceiptEntity receipt) =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return;
-
-        await _receipts(uid).doc(receipt.id).set({
+        await _receipts(_requireUid()).doc(receipt.id).set({
           'id': receipt.id,
           'imagePath': receipt.imagePath,
           'merchantName': receipt.merchantName,
@@ -42,11 +50,9 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
   @override
   Future<Result<List<ReceiptEntity>>> getReceipts() =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return const <ReceiptEntity>[];
-
-        final snapshot =
-            await _receipts(uid).orderBy('dateTime', descending: true).get();
+        final snapshot = await _receipts(
+          _requireUid(),
+        ).orderBy('dateTime', descending: true).get();
 
         final results = <ReceiptEntity>[];
         for (final doc in snapshot.docs) {
@@ -74,9 +80,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
   @override
   Future<Result<void>> deleteReceipt(String id) =>
       FirebaseErrorMapper.guard(() async {
-        final uid = _auth.currentUser?.uid;
-        if (uid == null) return;
-        await _receipts(uid).doc(id).delete();
+        await _receipts(_requireUid()).doc(id).delete();
       });
 
   // ---------------------------------------------------------------------------

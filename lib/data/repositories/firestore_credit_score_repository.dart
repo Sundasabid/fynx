@@ -36,10 +36,7 @@ class FirestoreCreditScoreRepository implements CreditScoreRepository {
   Future<Result<List<CreditScoreSnapshot>>> getRecentSnapshots({
     int months = 6,
   }) => FirebaseErrorMapper.guard(() async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) return const <CreditScoreSnapshot>[];
-
-    final snapshot = await _history(uid)
+    final snapshot = await _history(_requireUid())
         .orderBy('savedAt', descending: true)
         .limit(months)
         .get();
