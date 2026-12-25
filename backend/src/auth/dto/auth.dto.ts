@@ -19,6 +19,13 @@ import { MAX_AMOUNT_MINOR } from '../../common/money';
  * experience, the server validates because it is the only side that cannot
  * be bypassed (CLAUDE.md section 9).
  */
+/**
+ * Long rather than complex, and in one place: a reset that accepted a weaker
+ * password than sign-up would be a way around the rule rather than an
+ * exception to it.
+ */
+export const MIN_PASSWORD_LENGTH = 10;
+
 export class SignUpDto {
   /** Client-generated, because an account can be started offline. */
   @IsUUID('4')
@@ -29,11 +36,11 @@ export class SignUpDto {
   email!: string;
 
   /**
-   * Long rather than complex: length is what resists guessing, while
-   * character-class rules mostly produce `Password1!`.
+   * Length is what resists guessing; character-class rules mostly produce
+   * `Password1!`.
    */
   @IsString()
-  @MinLength(10, { message: 'Use at least 10 characters.' })
+  @MinLength(MIN_PASSWORD_LENGTH, { message: 'Use at least 10 characters.' })
   @MaxLength(256)
   password!: string;
 
@@ -61,6 +68,26 @@ export class RefreshDto {
 export class PasswordResetRequestDto {
   @IsEmail({}, { message: 'Enter a valid email address.' })
   email!: string;
+}
+
+/**
+ * The reset form's body, which arrives form-encoded from a browser rather
+ * than as JSON from the app.
+ *
+ * The length rule is deliberately *not* here. Every answer from those routes
+ * is an HTML page, and a rejected DTO would hand a browser the API's JSON
+ * error envelope instead; the controller checks the length itself against
+ * `MIN_PASSWORD_LENGTH` so the answer is still a page the person can read.
+ */
+export class ResetPasswordFormDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(256)
+  token!: string;
+
+  @IsString()
+  @MaxLength(256)
+  password!: string;
 }
 
 export class ResendVerificationDto {

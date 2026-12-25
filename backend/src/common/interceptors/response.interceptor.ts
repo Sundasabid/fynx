@@ -4,8 +4,10 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, ok } from '../dto/api-response.dto';
+import { RAW_RESPONSE_KEY } from '../decorators/raw-response.decorator';
 
 /**
  * Wraps every successful handler's return value in the response envelope, so
@@ -14,15 +16,26 @@ import { ApiResponse, ok } from '../dto/api-response.dto';
  *
  * A handler returns its payload; if it wants to set the envelope's `message`
  * it returns `{ data, message }` instead, which this unwraps.
+ *
+ * `@RawResponse()` opts out, for the two pages opened from an email: HTML has
+ * nowhere to put `success` and `errors`.
  */
 @Injectable()
 export class ResponseInterceptor<T>
-  implements NestInterceptor<T, ApiResponse<unknown>>
+  implements NestInterceptor<T, ApiResponse<unknown> | T>
 {
+  constructor(private readonly reflector: Reflector) {}
+
   intercept(
-    _context: ExecutionContext,
+    context: ExecutionContext,
     next: CallHandler<T>,
-  ): Observable<ApiResponse<unknown>> {
+  ): Observable<ApiResponse<unknown> | T> {
+    const raw = this.reflector.getAllAndOverride<boolean>(RAW_RESPONSE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (raw) return next.handle();
+
     return next.handle().pipe(
       map((payload) => {
         if (isEnveloped(payload)) return payload;

@@ -1,7 +1,7 @@
 import { Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { json } from 'express';
+import { json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { buildValidationPipe } from './common/pipes/validation.pipe';
@@ -32,8 +32,17 @@ async function bootstrap(): Promise<void> {
     json({ limit: MAX_VOICE_BODY_BYTES }),
   );
   app.use(json({ limit: '256kb' }));
+  // The reset form is the only form-encoded body in the server, and it holds
+  // two short strings.
+  app.use(urlencoded({ extended: false, limit: '8kb' }));
 
-  app.setGlobalPrefix('api');
+  // The two pages opened from an email sit outside the prefix and outside
+  // versioning, so the link in the message reads `/verify-email` rather than
+  // `/api/v1/auth/verify-email`. A link a person is asked to trust should
+  // look like one.
+  app.setGlobalPrefix('api', {
+    exclude: ['verify-email', 'reset-password'],
+  });
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(buildValidationPipe());
 

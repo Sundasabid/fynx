@@ -169,6 +169,42 @@ coverage against `lib/domain/repositories/`.
 `PATCH` endpoints apply only the fields present in the body. The app sends
 just what changed.
 
+**The two links, and the two pages they open.** The app sends people to their
+inbox and nothing more — the forgot-password screen says "check your inbox" —
+so the link has to do the work itself. There is no web front end and no
+deep-link handler, so the server serves those two pages:
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/verify-email?token=` | Redeems the token, confirms the address, renders a page |
+| GET | `/reset-password?token=` | Renders the form. **Never** resets anything: a link scanner fetches this URL |
+| POST | `/reset-password` | Form-encoded. Sets the password, revokes every session, renders a page |
+
+Both sit outside the `/api/v1` prefix, so a link a person is asked to trust
+reads `https://…/verify-email?token=…`, and both answer with HTML rather than
+the envelope — the one exception in the server, marked with `@RawResponse()`.
+
+Rules these follow:
+
+- **One message for every failure.** Unknown, expired and already-used all
+  render "that link didn't work". A page that distinguishes them tells whoever
+  holds the link whether the address is registered.
+- **Single use, claimed in one statement.** The token is found and marked used
+  by the same conditional `UPDATE`, because mail clients and corporate link
+  scanners fetch a URL more than once and two fetches must not both succeed.
+- **Only the hash is stored**, so reading the database cannot mint a link.
+- **The purpose is part of the claim**, so a verification token cannot be
+  spent to reset a password.
+- **A reset revokes every session.** Someone resetting a password is often
+  doing it because another person has the old one.
+- **The link is built from `PUBLIC_APP_URL`**, never from the request's Host
+  header, which a forged header would otherwise redirect.
+
+With `SMTP_URL` empty the link is printed to the server console instead of
+being sent, so the flows can be walked with no mail account. That transport
+refuses to run in production: a verification link in a log file is a way into
+an account for anyone who can read logs.
+
 `AuthRepository.user` is a `Stream<UserEntity>`. There is no WebSocket
 requirement: the data source will poll `GET /me` on sign-in and after each
 mutation, and push the result into a `BehaviorSubject`. If you later add

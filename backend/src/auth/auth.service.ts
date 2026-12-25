@@ -6,10 +6,16 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
+import {
+  passwordResetMail,
+  verificationMail,
+} from '../mail/mail.templates';
 import { DEFAULT_CATEGORIES } from '../categories/default-categories';
 import { TokenPair, TokensService } from './tokens.service';
 import {
@@ -72,6 +78,8 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: TokensService,
+    private readonly mail: MailService,
+    private readonly config: ConfigService,
   ) {}
 
   // ------------------------------------------------------------ sign up ---
@@ -363,9 +371,15 @@ export class AuthService {
       return;
     }
 
-    await this.issueToken(user.id, 'password_reset');
-    // TODO(mail): send the link. Until the mailer is wired, the token is
-    // only in the database — it is deliberately never logged or returned.
+    const token = await this.issueToken(user.id, 'password_reset');
+
+    // The token never leaves this method except inside the message. It is not
+    // logged, not returned, and not in the response of any endpoint: a reset
+    // link that reaches anywhere but the inbox is a password reset anyone can
+    // perform.
+    await this.mail.send(
+      passwordResetMail(email.toLowerCase(), this.link('reset-password', token)),
+    );
   }
 
   async resendVerification(email: string, password: string): Promise<void> {
@@ -387,11 +401,117 @@ export class AuthService {
 
   private async issueVerificationLink(
     userId: string,
-    _email: string,
+    email: string,
     purpose: 'email_verification' | 'email_change' = 'email_verification',
   ): Promise<void> {
-    await this.issueToken(userId, purpose);
-    // TODO(mail): send the link.
+    const token = await this.issueToken(userId, purpose);
+
+    // The answer is not checked. Sign-up has already created the account by
+    // the time this runs, so failing the request now would leave the person
+    // unable to sign in *or* ask for another link; the service logs the
+    // failure and "resend verification" is the way out.
+    await this.mail.send(
+      verificationMail(email.toLowerCase(), this.link('verify-email', token)),
+    );
+  }
+
+  /**
+   * Builds a link into the app from `PUBLIC_APP_URL`.
+   *
+   * Built from configuration rather than from the request, so a forged Host
+   * header cannot turn a verification mail into a link to someone else's
+   * server with a valid token on the end of it.
+   */
+  private link(path: string, token: string): string {
+    const base = (
+      this.config.get<string>('PUBLIC_APP_URL') ?? 'http://localhost:3000'
+    ).replace(/\/+$/, '');
+
+    return `${base}/${path}?token=${encodeURIComponent(token)}`;
+  }
+
+  /**
+   * Redeems a token from a link.
+   *
+   * Returns the user id, or null for anything that is not a live token of
+   * that purpose: unknown, expired, already used, or issued for something
+   * else. The caller cannot tell those apart, which is deliberate — a link
+   * that reports "expired" rather than "unknown" confirms that the address
+   * it was sent to is registered.
+   *
+   * Marking it used is part of the same statement as finding it, so two
+   * clicks on one link cannot both succeed. Mail clients and link scanners
+   * fetch a URL more than once as a matter of course.
+   */
+  private async redeemToken(
+    token: string,
+    purpose: 'email_verification' | 'email_change' | 'password_reset',
+  ): Promise<string | null> {
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+
+    const { count } = await this.prisma.verificationToken.updateMany({
+      where: {
+        tokenHash,
+        purpose,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { usedAt: new Date() },
+    });
+
+    if (count === 0) return null;
+
+    const redeemed = await this.prisma.verificationToken.findFirst({
+      where: { tokenHash, purpose },
+      select: { userId: true },
+    });
+
+    return redeemed?.userId ?? null;
+  }
+
+  /**
+   * Confirms an address from a link.
+   *
+   * Idempotent in effect: a second click finds the token used and answers
+   * false, which the page turns into "this link has already been used or has
+   * expired" rather than an error.
+   */
+  async verifyEmail(token: string): Promise<boolean> {
+    const userId = await this.redeemToken(token, 'email_verification');
+    if (!userId) return false;
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { emailVerified: true },
+    });
+
+    this.logger.log('An email address was verified');
+    return true;
+  }
+
+  /**
+   * Sets a new password from a reset link.
+   *
+   * Every existing session is revoked in the same breath. Someone resetting
+   * a password is often doing it because another person has the old one, and
+   * leaving that person's phone signed in would make the reset cosmetic.
+   */
+  async resetPassword(token: string, newPassword: string): Promise<boolean> {
+    const userId = await this.redeemToken(token, 'password_reset');
+    if (!userId) return false;
+
+    const passwordHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id,
+    });
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+    await this.tokens.revokeAll(userId);
+
+    this.logger.log('A password was reset from a link');
+    return true;
   }
 
   /**

@@ -18,6 +18,7 @@ import { CopilotModule } from './copilot/copilot.module';
 import { CreditScoreModule } from './credit-score/credit-score.module';
 import { ChatModule } from './chat/chat.module';
 import { AiModule } from './ai/ai.module';
+import { MailModule } from './mail/mail.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -38,6 +39,15 @@ import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
         JWT_ACCESS_TTL: Joi.string().default('15m'),
         JWT_REFRESH_TTL: Joi.string().default('30d'),
         GEMINI_API_KEY: Joi.string().allow('').default(''),
+
+        // Empty is allowed, and means "print the link to the console": a
+        // developer can walk sign-up and password reset end to end without
+        // an SMTP account. MailService refuses that transport in production.
+        SMTP_URL: Joi.string().allow('').default(''),
+        MAIL_FROM: Joi.string().email().default('no-reply@fynx.app'),
+        PUBLIC_APP_URL: Joi.string()
+          .uri({ scheme: ['http', 'https'] })
+          .default('http://localhost:3000'),
         PORT: Joi.number().default(3000),
         NODE_ENV: Joi.string()
           .valid('development', 'test', 'production')
@@ -48,6 +58,7 @@ import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
 
     PrismaModule,
+    MailModule,
 
     AuthModule,
     TransactionsModule,

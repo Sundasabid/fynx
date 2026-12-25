@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
+import { AuthPagesController } from './auth-pages.controller';
 import { AuthService } from './auth.service';
 import { TokensService } from './tokens.service';
 
@@ -10,7 +11,7 @@ import { TokensService } from './tokens.service';
   // sign and verify call passes its own, because access and refresh tokens
   // are signed with different keys.
   imports: [JwtModule.register({ global: true })],
-  controllers: [AuthController],
+  controllers: [AuthController, AuthPagesController],
   providers: [AuthService, TokensService],
   exports: [TokensService],
 })
