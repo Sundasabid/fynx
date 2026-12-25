@@ -85,11 +85,14 @@ class ChatRemoteDataSource {
   /// merchants and amounts into every turn, re-sent once per model in the
   /// fallback chain, with no size limit. A client cannot inflate what it
   /// does not send.
-  Future<String> chat({
+  /// Answers with the reply text and, if the assistant asked to change
+  /// something, the raw proposal — which the repository validates before
+  /// anything is shown to the user.
+  Future<ChatAnswerDto> chat({
     required String message,
     required List<ChatMessageDto> history,
   }) {
-    return _client.post<String>(
+    return _client.post<ChatAnswerDto>(
       '/ai/chat',
       body: {
         'message': message,
@@ -98,7 +101,7 @@ class ChatRemoteDataSource {
             {'role': turn.role.name, 'text': turn.text},
         ],
       },
-      fromData: (data) => _text(data, 'text'),
+      fromData: ChatAnswerDto.read,
     );
   }
 

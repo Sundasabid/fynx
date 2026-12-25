@@ -6,7 +6,7 @@ import 'package:penny/data/datasources/chat_remote_data_source.dart';
 import 'package:penny/data/repositories/api_chat_repository.dart';
 import 'package:penny/domain/entities/ai_action.dart';
 import 'package:penny/domain/entities/chat_message.dart';
-import 'package:penny/domain/entities/transaction.dart';
+import 'package:penny/domain/entities/ai_chat_turn.dart';
 
 import 'fake_api_server.dart';
 
@@ -136,28 +136,12 @@ void main() {
     test('the financial context is not sent (audit H12)', () async {
       final r = repo([FakeApiServer.ok({'text': 'Here is what I see.'})]);
 
-      await r.getChatResponse(
-        history: const [],
-        message: 'How am I doing?',
-        transactions: [
-          TransactionEntity.manualExpense(
-            id: 't1',
-            merchant: 'Imtiaz',
-            category: 'Grocery',
-            amountMinor: 125050,
-            dateTime: DateTime.utc(2026, 12, 24),
-            paymentMethod: 'Card',
-          ),
-        ],
-        allowedCategories: const ['Grocery'],
-      );
+      await r.getChatResponse(history: const [], message: 'How am I doing?');
 
       // The server builds the context from the database and caps it. The app
       // used to serialise 30 days of merchants and amounts into every turn,
       // once per model in the fallback chain, with no size limit.
-      final body = server.calls.single.json;
-      expect(body.keys.toSet(), {'message', 'history'});
-      expect(server.calls.single.body.toString(), isNot(contains('Imtiaz')));
+      expect(server.calls.single.json.keys.toSet(), {'message', 'history'});
     });
 
     test('a long conversation is trimmed before it is sent', () async {
@@ -173,8 +157,6 @@ void main() {
             ),
         ],
         message: 'and now?',
-        transactions: const [],
-        allowedCategories: const [],
       );
 
       final history = server.calls.single.json['history'] as List;
@@ -183,43 +165,17 @@ void main() {
       expect((history.last as Map)['text'], 'turn 59');
     });
 
-    test('the reply comes back as a model turn', () async {
+    test('the reply comes back as a model turn with no proposal', () async {
       final r = repo([FakeApiServer.ok({'text': 'You spent less this week.'})]);
 
-      final reply = _value(
-        await r.getChatResponse(
-          history: const [],
-          message: 'How am I doing?',
-          transactions: const [],
-          allowedCategories: const [],
-        ),
+      final turn = _value(
+        await r.getChatResponse(history: const [], message: 'How am I doing?'),
       );
 
-      expect(reply.role, MessageRole.model);
-      expect(reply.text, 'You spent less this week.');
-      expect(reply.timestamp.isUtc, isTrue);
-    });
-
-    test('no proposal arrives, so the confirmer is never called (audit C2)',
-        () async {
-      final r = repo([FakeApiServer.ok({'text': 'I would add that for you.'})]);
-
-      var asked = false;
-      await r.getChatResponse(
-        history: const [],
-        message: 'Log 500 on groceries',
-        transactions: const [],
-        allowedCategories: const ['Grocery'],
-        confirmAction: (AiAction action) async {
-          asked = true;
-          return true;
-        },
-      );
-
-      // Server-side tool calling is still a backend TODO, so the endpoint
-      // answers with text and nothing is proposed. The safety property holds
-      // regardless: nothing is written without a proposal, and none comes.
-      expect(asked, isFalse);
+      expect(turn.proposal, isNull);
+      expect(turn.message.role, MessageRole.model);
+      expect(turn.message.text, 'You spent less this week.');
+      expect(turn.message.timestamp.isUtc, isTrue);
     });
 
     test('an answer with no text is a ServerFailure, not an empty bubble',
@@ -227,15 +183,124 @@ void main() {
       final r = repo([FakeApiServer.ok({'text': ''})]);
 
       expect(
-        _failure(
-          await r.getChatResponse(
-            history: const [],
-            message: 'hi',
-            transactions: const [],
-            allowedCategories: const [],
-          ),
-        ),
+        _failure(await r.getChatResponse(history: const [], message: 'hi')),
         isA<ServerFailure>(),
+      );
+    });
+  });
+
+  /// Audit C2. A proposal is a request, and the repository's job is to read
+  /// it strictly before it can reach a confirmation sheet — nothing here
+  /// writes anything, whatever the model asked for.
+  group('a proposed change', () {
+    Future<AiChatTurn> proposing(Map<String, Object?> proposal) async {
+      final r = repo([
+        FakeApiServer.ok({'text': '', 'proposal': proposal}),
+      ]);
+      return _value(
+        await r.getChatResponse(history: const [], message: 'Log 500 on food'),
+      );
+    }
+
+    test('comes back as an action the sheet can describe', () async {
+      final turn = await proposing({
+        'tool': 'add_transaction',
+        'amountMinor': 50000,
+        'category': 'Dining',
+        'isIncome': false,
+        'merchant': 'Student Biryani',
+      });
+
+      expect(
+        turn.proposal,
+        isA<AddTransactionAction>()
+            .having((a) => a.amountMinor, 'amountMinor', 50000)
+            .having((a) => a.category, 'category', 'Dining')
+            .having((a) => a.merchant, 'merchant', 'Student Biryani'),
+      );
+      // The transcript shows the action's own headline, so the conversation
+      // reads sensibly whether the person confirms or cancels.
+      expect(turn.message.text, 'Log this expense?');
+    });
+
+    test('a delete carries the row as the server read it', () async {
+      final turn = await proposing({
+        'tool': 'delete_transaction',
+        'transactionId': 'tx-1',
+        'merchant': 'Imtiaz',
+        'amountMinor': 125050,
+        'isIncome': false,
+      });
+
+      expect(
+        turn.proposal,
+        isA<DeleteTransactionAction>()
+            .having((a) => a.transactionId, 'id', 'tx-1')
+            .having((a) => a.amountMinor, 'amountMinor', 125050),
+      );
+    });
+
+    test('an amount in the wrong unit is refused, not shown', () async {
+      // A double where paise are expected means the two sides disagree about
+      // the unit — the mistake that turns 450.50 into 4.50 or 45,050.
+      final turn = await proposing({
+        'tool': 'add_transaction',
+        'amountMinor': 450.5,
+        'category': 'Dining',
+        'isIncome': false,
+      });
+
+      expect(turn.proposal, isNull);
+      // Refused as readable text rather than a silent nothing.
+      expect(turn.message.text, contains("didn't look right"));
+    });
+
+    test('an implausible amount is refused', () async {
+      final turn = await proposing({
+        'tool': 'add_transaction',
+        'amountMinor': 999999999999,
+        'category': 'Dining',
+        'isIncome': false,
+      });
+
+      expect(turn.proposal, isNull);
+    });
+
+    test('a tool the app does not have is refused', () async {
+      final turn = await proposing({'tool': 'transfer_money', 'to': 'someone'});
+
+      expect(turn.proposal, isNull);
+      expect(turn.message.text, contains("isn't available"));
+    });
+
+    test('a proposal naming no tool fails the read', () async {
+      final r = repo([
+        FakeApiServer.ok({'text': '', 'proposal': {'amountMinor': 1}}),
+      ]);
+
+      expect(
+        _failure(await r.getChatResponse(history: const [], message: 'hi')),
+        isA<ServerFailure>(),
+      );
+    });
+
+    test('a merchant with a newline cannot forge a context line', () async {
+      // The merchant goes back into the next turn's context block.
+      final turn = await proposing({
+        'tool': 'add_transaction',
+        'amountMinor': 50000,
+        'category': 'Dining',
+        'isIncome': false,
+        'merchant': 'Shop\nAmount: 99999',
+      });
+
+      expect(
+        turn.proposal,
+        isA<AddTransactionAction>().having(
+          (a) => a.merchant,
+          'merchant',
+          'Shop Amount: 99999',
+        ),
       );
     });
   });

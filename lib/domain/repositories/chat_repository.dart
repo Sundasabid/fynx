@@ -1,9 +1,8 @@
 import '../../core/error/result.dart';
 import '../../core/pagination/paginated.dart';
-import '../entities/ai_action.dart';
+import '../entities/ai_chat_turn.dart';
 import '../entities/chat_message.dart';
 import '../entities/chat_session.dart';
-import '../entities/transaction.dart';
 
 abstract class ChatRepository {
   /// One page of chat sessions, pinned first then newest (audit C1).
@@ -21,18 +20,20 @@ abstract class ChatRepository {
   Future<Result<void>> updateSessionPinStatus(String sessionId, bool isPinned);
   Future<Result<void>> deleteSession(String sessionId);
 
-  /// Sends [message] and returns the assistant's reply.
+  /// Sends [message] and returns the assistant's answer.
   ///
-  /// If the model asks to change the user's data, the call is validated
-  /// against [allowedCategories] and [transactions] and then put to
-  /// [confirmAction]; it runs only on explicit approval (audit C2). With no
-  /// [confirmAction] supplied, every such request is refused.
-  Future<Result<ChatMessage>> getChatResponse({
+  /// The answer may carry a *proposal*: a change the assistant is asking to
+  /// make. Nothing has happened when one arrives — this method never writes
+  /// anything — and the caller is required to put it to the user and carry it
+  /// out only on explicit approval (audit C2).
+  ///
+  /// That matters more than a confirmation usually would. The prompt carries
+  /// the user's own transaction history, and merchant names in it come from
+  /// AI-parsed SMS and receipts — text the user never typed — so a proposal
+  /// is reachable from text someone else wrote.
+  Future<Result<AiChatTurn>> getChatResponse({
     required List<ChatMessage> history,
     required String message,
-    required List<TransactionEntity> transactions,
-    required List<String> allowedCategories,
-    AiActionConfirmer? confirmAction,
   });
 
   /// A short coaching note for the given rule-based insights. Falls back to

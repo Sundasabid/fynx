@@ -1,7 +1,12 @@
 import 'package:equatable/equatable.dart';
 
 /// Where the transaction came from.
-enum TransactionSource { manual, receipt, sms, voice }
+/// Where a transaction came from.
+///
+/// `ai` means the chat assistant proposed it and the user approved it. It is
+/// kept distinct from `manual` so such a row stays identifiable after the
+/// fact, however ordinary it looks once it is in the ledger (audit C2).
+enum TransactionSource { manual, receipt, sms, voice, ai }
 
 /// Core business object used by Bloc & UseCases
 class TransactionEntity extends Equatable {

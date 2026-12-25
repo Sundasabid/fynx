@@ -37,6 +37,10 @@ enum TransactionSource {
   receipt
   sms
   voice
+  /// Proposed by the chat assistant and approved by the user. Kept distinct
+  /// from `manual` so a row the assistant asked for stays identifiable after
+  /// the fact, however ordinary it looks.
+  ai
 }
 
 enum BillingCycle {

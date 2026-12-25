@@ -37,6 +37,7 @@ import '../domain/repositories/receipt_repository.dart';
 import '../domain/repositories/subscription_repository.dart';
 import '../domain/repositories/transaction_repository.dart';
 import '../domain/repositories/vault_repository.dart';
+import '../domain/usecases/chat/apply_ai_action.dart';
 import '../domain/usecases/forwarded_sms/delete_forwarded_sms.dart';
 import '../domain/usecases/forwarded_sms/save_forwarded_sms.dart';
 import '../domain/usecases/receipt/delete_receipt.dart';
@@ -182,6 +183,16 @@ void registerDependencies({
     () => DeleteForwardedSmsUseCase(
       forwardedSmsRepository: di<ForwardedSmsRepository>(),
       transactionRepository: di<TransactionRepository>(),
+    ),
+  );
+  // Three repositories: the four changes the assistant can propose touch
+  // transactions, budgets and the profile. Deciding which write each one
+  // needs is business logic, so it is not the chat bloc's (audit C2).
+  di.registerLazySingleton<ApplyAiAction>(
+    () => ApplyAiAction(
+      transactions: di<TransactionRepository>(),
+      budgets: di<BudgetRepository>(),
+      auth: di<AuthRepository>(),
     ),
   );
 }

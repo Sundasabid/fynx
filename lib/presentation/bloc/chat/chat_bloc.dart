@@ -4,16 +4,25 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/error/result.dart';
 import '../../../core/pagination/paginated.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../domain/entities/ai_action.dart';
+import '../../../domain/entities/ai_chat_turn.dart';
 import '../../../domain/entities/chat_message.dart';
 import '../../../domain/entities/chat_session.dart';
 import '../../../domain/repositories/chat_repository.dart';
+import '../../../domain/usecases/chat/apply_ai_action.dart';
 import 'chat_event.dart';
 import 'chat_state.dart';
 
 class ChatBloc extends Bloc<ChatEvent, ChatState> {
   final ChatRepository chatRepository;
 
-  ChatBloc({required this.chatRepository}) : super(ChatState.initial()) {
+  /// Carries out a change the user has approved. A use case rather than more
+  /// repositories on this bloc: the four actions touch three kinds of data,
+  /// and deciding which write each one needs is business logic (CLAUDE.md §2).
+  final ApplyAiAction applyAiAction;
+
+  ChatBloc({required this.chatRepository, required this.applyAiAction})
+    : super(ChatState.initial()) {
     on<SendMessageRequested>(_onSendMessage);
     on<LoadSessionsRequested>(_onLoadSessions);
     on<LoadMoreSessionsRequested>(_onLoadMoreSessions);
@@ -319,28 +328,105 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     // 3. Ask the model. The repository turns a provider error into a
     //    Failure, so nothing here stringifies an exception (audit H2).
-    switch (await chatRepository.getChatResponse(
+    final answer = await chatRepository.getChatResponse(
       history: updatedMessages,
       message: event.message,
-      transactions: event.transactions,
-      allowedCategories: event.allowedCategories,
-      confirmAction: event.confirmAction,
-    )) {
+    );
+
+    if (answer case Err(:final failure)) {
+      emit(state.copyWith(isLoading: false, failure: failure));
+      return;
+    }
+
+    final turn = (answer as Ok<AiChatTurn>).value;
+    await _append(sessionId, updatedMessages, turn.message, emit);
+
+    final proposal = turn.proposal;
+    if (proposal == null) return;
+
+    // 4. The assistant asked to change something. Nothing has happened yet.
+    await _runProposal(
+      sessionId: sessionId,
+      messages: List<ChatMessage>.from(updatedMessages)..add(turn.message),
+      proposal: proposal,
+      confirm: event.confirmAction,
+      emit: emit,
+    );
+  }
+
+  /// Puts a proposed change to the user and carries it out if they agree.
+  ///
+  /// The order here is the audit C2 requirement: ask, then write. Anything
+  /// other than an explicit `true` — a dismissed sheet, a page that has gone
+  /// away, no confirmer at all — is a refusal, which is why the default is
+  /// `false` rather than "assume yes when there is nobody to ask".
+  Future<void> _runProposal({
+    required String sessionId,
+    required List<ChatMessage> messages,
+    required AiAction proposal,
+    required AiActionConfirmer? confirm,
+    required Emitter<ChatState> emit,
+  }) async {
+    final approved = confirm == null ? false : await confirm(proposal);
+
+    if (!approved) {
+      await _append(
+        sessionId,
+        messages,
+        _modelMessage('No problem — I left everything as it was.'),
+        emit,
+      );
+      return;
+    }
+
+    final applied = await applyAiAction(proposal);
+
+    switch (applied) {
       case Ok(:final value):
-        if (await chatRepository.saveMessage(sessionId, value)
-            case Err(:final failure)) {
-          AppLogger.error('chat', 'reply not saved', failure);
-        }
-        emit(
-          state.copyWith(
-            messages: List<ChatMessage>.from(updatedMessages)..add(value),
-            isLoading: false,
-          ),
-        );
+        await _append(sessionId, messages, _modelMessage(value), emit);
       case Err(:final failure):
-        emit(state.copyWith(isLoading: false, failure: failure));
+        // The change was approved and then failed. Said plainly, because the
+        // user has every reason to think it went through.
+        AppLogger.error('chat', 'an approved change failed', failure);
+        await _append(
+          sessionId,
+          messages,
+          _modelMessage(
+            "I couldn't make that change: ${failure.userMessage}",
+          ),
+          emit,
+        );
     }
   }
+
+  /// Adds one message to the transcript and saves it.
+  ///
+  /// A save failure is logged, not surfaced: the message is already on screen
+  /// and the conversation should not stop over a transcript row.
+  Future<void> _append(
+    String sessionId,
+    List<ChatMessage> before,
+    ChatMessage message,
+    Emitter<ChatState> emit,
+  ) async {
+    if (await chatRepository.saveMessage(sessionId, message)
+        case Err(:final failure)) {
+      AppLogger.error('chat', 'a message was not saved', failure);
+    }
+
+    emit(
+      state.copyWith(
+        messages: List<ChatMessage>.from(before)..add(message),
+        isLoading: false,
+      ),
+    );
+  }
+
+  ChatMessage _modelMessage(String text) => ChatMessage(
+    text: text,
+    role: MessageRole.model,
+    timestamp: DateTime.now(),
+  );
 
   ChatSession? _sessionById(String id) {
     for (final session in state.sessions) {

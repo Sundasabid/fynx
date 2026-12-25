@@ -10,8 +10,6 @@ import '../../../domain/entities/chat_message.dart';
 import '../../bloc/chat/chat_bloc.dart';
 import '../../bloc/chat/chat_event.dart';
 import '../../bloc/chat/chat_state.dart';
-import '../../bloc/category/category_bloc.dart';
-import '../../bloc/transaction_bloc.dart';
 import 'widgets/ai_action_confirm_sheet.dart';
 
 class ChatPage extends StatefulWidget {
@@ -624,25 +622,12 @@ class _ChatPageState extends State<ChatPage> {
     final text = _controller.text;
     if (text.trim().isEmpty) return;
 
-    final transactions = context.read<TransactionBloc>().state.recentTransactions;
-
-    // The assistant's category argument is matched against this list and
-    // refused if it is not in it, so a category the user never created can
-    // never be written (audit C2).
-    final allowedCategories = context
-        .read<CategoryBloc>()
-        .state
-        .categories
-        .map((c) => c.name)
-        .toList(growable: false);
-
+    // Neither the transactions nor the categories are sent. The server
+    // builds the assistant's context from the database and checks a proposed
+    // category and transaction id against the user's real rows (audit H12,
+    // C2), so this screen had nothing to add but a copy that could be stale.
     context.read<ChatBloc>().add(
-      SendMessageRequested(
-        message: text,
-        transactions: transactions,
-        allowedCategories: allowedCategories,
-        confirmAction: _confirmAiAction,
-      ),
+      SendMessageRequested(message: text, confirmAction: _confirmAiAction),
     );
 
     _controller.clear();

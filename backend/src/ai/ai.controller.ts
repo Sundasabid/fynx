@@ -3,6 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import {
   AiService,
+  ChatAnswer,
   ExtractionResult,
   VoiceExtractionResult,
 } from './ai.service';
@@ -28,10 +29,17 @@ export class AiController {
 
   @Post('chat')
   @HttpCode(HttpStatus.OK)
+  /**
+   * One chat turn.
+   *
+   * May answer with a *proposal* — a change the assistant is asking to make.
+   * It is never carried out here: the app shows it with Confirm and Cancel
+   * and calls the ordinary write endpoint on approval (audit C2).
+   */
   chat(
     @CurrentUser('id') userId: string,
     @Body() dto: ChatRequestDto,
-  ): Promise<{ text: string }> {
+  ): Promise<ChatAnswer> {
     return this.ai.chat(userId, dto);
   }
 

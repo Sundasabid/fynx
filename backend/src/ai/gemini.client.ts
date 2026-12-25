@@ -34,12 +34,31 @@ export class GeminiClient {
   }
 
   /**
-   * Sends one request, walking the model chain until something answers.
+   * Sends one request and returns text.
    *
-   * Returns the first candidate's concatenated text. Throws 503 when every
-   * model fails, which the app shows as "the assistant is busy, try again".
+   * For every caller that declares no tools. A model with no tools cannot
+   * answer with a call, so this signature is honest rather than lossy.
    */
   async generateText(request: GeminiRequest): Promise<string> {
+    const answer = await this.generate(request);
+
+    if (answer.kind !== 'text') {
+      // Only reachable if a caller declares tools and then asks for text.
+      this.logger.error('A tool call came back where text was expected');
+      throw new ServiceUnavailableException('The assistant is busy right now');
+    }
+
+    return answer.text;
+  }
+
+  /**
+   * Sends one request, walking the model chain until something answers.
+   *
+   * Returns the first candidate's text, or the function call it made. Throws
+   * 503 when every model fails, which the app shows as "the assistant is
+   * busy, try again".
+   */
+  async generate(request: GeminiRequest): Promise<GeminiAnswer> {
     const apiKey = this.config.get<string>('GEMINI_API_KEY');
     if (!apiKey) {
       throw new ServiceUnavailableException('The assistant is not available');
@@ -51,7 +70,7 @@ export class GeminiClient {
       for (let attempt = 0; attempt < 2; attempt++) {
         const result = await this.callOnce(model, apiKey, request);
 
-        if (result.kind === 'text') return result.text;
+        if (result.kind !== 'error') return result;
 
         lastStatus = result.status;
 
@@ -76,7 +95,7 @@ export class GeminiClient {
     model: string,
     apiKey: string,
     request: GeminiRequest,
-  ): Promise<{ kind: 'text'; text: string } | { kind: 'error'; status: number }> {
+  ): Promise<GeminiAnswer | { kind: 'error'; status: number }> {
     const controller = new AbortController();
     const timer = setTimeout(
       () => controller.abort(),
@@ -101,12 +120,23 @@ export class GeminiClient {
                 parts: [{ text: request.systemInstruction }],
               },
             }),
+            ...(request.tools && {
+              tools: [{ functionDeclarations: request.tools }],
+              // The model decides whether to call one. Forcing a call would
+              // make it invent a change out of a question, which is the
+              // failure mode a confirmation sheet exists to catch — better
+              // not to create it in the first place.
+              toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
+            }),
             generationConfig: {
               temperature: request.temperature ?? 0.4,
               maxOutputTokens: request.maxOutputTokens ?? 1024,
-              ...(request.jsonOnly && {
-                responseMimeType: 'application/json',
-              }),
+              // Not with tools: the two are mutually exclusive upstream, and
+              // a declared tool already constrains the shape of an answer.
+              ...(request.jsonOnly &&
+                !request.tools && {
+                  responseMimeType: 'application/json',
+                }),
             },
           }),
           signal: controller.signal,
@@ -118,7 +148,14 @@ export class GeminiClient {
         return { kind: 'error', status: response.status };
       }
 
-      const text = extractText(await response.json());
+      const payload: unknown = await response.json();
+
+      // A call is read first: a model that asks for one often adds a line of
+      // text beside it, and the call is the part that matters.
+      const call = extractCall(payload);
+      if (call) return call;
+
+      const text = extractText(payload);
       if (!text) {
         this.logger.warn(`${model} answered with no usable text`);
         return { kind: 'error', status: 502 };
@@ -148,15 +185,64 @@ export interface GeminiRequest {
   maxOutputTokens?: number;
   /** Asks the model for JSON, so the response does not need unfencing. */
   jsonOnly?: boolean;
+  /**
+   * Function declarations the model may call. Declaring these lets it answer
+   * with a call instead of text; what happens to that call is the caller's
+   * business, and in this server it becomes a proposal, never an action
+   * (see `chat-tools.ts`).
+   */
+  tools?: readonly unknown[];
 }
 
-function extractText(payload: unknown): string | null {
+export type GeminiAnswer =
+  | { kind: 'text'; text: string }
+  | { kind: 'call'; name: string; args: Record<string, unknown> };
+
+/**
+ * Reads a function call out of the first candidate, if it made one.
+ *
+ * The arguments are returned exactly as they arrived, as `unknown` values in
+ * a plain object: they are a model's claim about what the user wants, and
+ * `chat-tools.ts` is where that claim is checked.
+ */
+function extractCall(
+  payload: unknown,
+): { kind: 'call'; name: string; args: Record<string, unknown> } | null {
+  const parts = firstParts(payload);
+  if (!parts) return null;
+
+  for (const part of parts) {
+    const call = (part as { functionCall?: unknown }).functionCall;
+    if (!call || typeof call !== 'object') continue;
+
+    const { name, args } = call as { name?: unknown; args?: unknown };
+    if (typeof name !== 'string' || !name) continue;
+
+    return {
+      kind: 'call',
+      name,
+      args:
+        typeof args === 'object' && args !== null && !Array.isArray(args)
+          ? (args as Record<string, unknown>)
+          : {},
+    };
+  }
+
+  return null;
+}
+
+function firstParts(payload: unknown): unknown[] | null {
   const candidates = (payload as { candidates?: unknown }).candidates;
   if (!Array.isArray(candidates) || candidates.length === 0) return null;
 
   const parts = (candidates[0] as { content?: { parts?: unknown } }).content
     ?.parts;
-  if (!Array.isArray(parts)) return null;
+  return Array.isArray(parts) ? parts : null;
+}
+
+function extractText(payload: unknown): string | null {
+  const parts = firstParts(payload);
+  if (!parts) return null;
 
   const text = parts
     .map((part) => (part as { text?: unknown }).text)

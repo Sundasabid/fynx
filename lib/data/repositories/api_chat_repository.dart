@@ -1,11 +1,11 @@
 import '../../core/error/result.dart';
 import '../../core/pagination/paginated.dart';
 import '../../core/utils/app_logger.dart';
-import '../../domain/entities/ai_action.dart';
+import '../../domain/entities/ai_chat_turn.dart';
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/chat_session.dart';
-import '../../domain/entities/transaction.dart';
 import '../../domain/repositories/chat_repository.dart';
+import '../../domain/usecases/chat/validate_ai_action.dart';
 import '../datasources/chat_remote_data_source.dart';
 import '../error/dio_error_mapper.dart';
 import '../models/chat_dto.dart';
@@ -88,40 +88,59 @@ class ApiChatRepository implements ChatRepository {
   // --------------------------------------------------------- the AI ---
 
   @override
-  Future<Result<ChatMessage>> getChatResponse({
+  Future<Result<AiChatTurn>> getChatResponse({
     required List<ChatMessage> history,
     required String message,
-    required List<TransactionEntity> transactions,
-    required List<String> allowedCategories,
-    AiActionConfirmer? confirmAction,
   }) {
-    // `transactions` and `allowedCategories` are deliberately not sent. The
-    // server builds the financial context from the database and caps it
-    // (audit H12): the app used to serialise 30 days of merchants and
-    // amounts into every turn, re-sent once per model in the fallback chain,
-    // with no size limit. A client cannot inflate what it does not send.
-    //
-    // `confirmAction` is accepted and currently never called, because
-    // `POST /ai/chat` answers with text and no tool call — server-side tool
-    // calling is still a backend TODO. The safety property holds either way:
-    // nothing is written without a proposal, and no proposal arrives, so
-    // the assistant cannot change anyone's data. What is missing is the
-    // feature, not the guard (audit C2).
+    // The user's transactions and categories are not sent. The server builds
+    // the financial context from the database and caps it (audit H12): the
+    // app used to serialise 30 days of merchants and amounts into every turn,
+    // re-sent once per model in the fallback chain, with no size limit. A
+    // client cannot inflate what it does not send.
     return DioErrorMapper.guard(() async {
-      final text = await _remote.chat(
+      final answer = await _remote.chat(
         message: message,
         history: [
           for (final turn in _recent(history)) ChatMessageDto.fromEntity(turn),
         ],
       );
 
-      return ChatMessage(
-        text: text,
-        role: MessageRole.model,
-        timestamp: DateTime.now().toUtc(),
+      if (!answer.hasProposal) return AiChatTurn(message: _reply(answer.text));
+
+      // A proposal is read strictly before it can reach a confirmation sheet.
+      // The server validated it against the user's real categories and rows;
+      // this checks the app is being handed the types and the units it is
+      // about to display (audit C2).
+      final read = AiActionValidator.readProposal(
+        toolName: answer.toolName!,
+        args: answer.args ?? const {},
       );
+
+      return switch (read) {
+        // The headline the action describes itself with, so the transcript
+        // reads sensibly whether the person confirms or cancels.
+        AiActionAccepted(:final action) => AiChatTurn(
+          message: _reply(action.title),
+          proposal: action,
+        ),
+        // A refused proposal becomes ordinary assistant text: something the
+        // person can read is more use than a silent nothing.
+        AiActionRejected(:final reason) => () {
+          AppLogger.error(
+            'chat',
+            'a proposal was refused before it was shown: $reason',
+          );
+          return AiChatTurn(message: _reply(reason));
+        }(),
+      };
     });
   }
+
+  ChatMessage _reply(String text) => ChatMessage(
+    text: text,
+    role: MessageRole.model,
+    timestamp: DateTime.now().toUtc(),
+  );
 
   /// The last [_historyTurns] turns, oldest first.
   Iterable<ChatMessage> _recent(List<ChatMessage> history) =>

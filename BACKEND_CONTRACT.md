@@ -519,9 +519,37 @@ memory for one request and stored nowhere.
   app fences the transaction context and says so in the system prompt
   (audit C2); keep that fence on the server.
 - **A tool call that changes the user's data returns a proposal, not a
-  result.** The app shows a Confirm/Cancel sheet before anything runs
-  (audit C2) and will keep doing so. The endpoint returns the proposed
-  action; the app calls the ordinary write endpoint after approval.
+  result (audit C2).** `POST /ai/chat` answers with `{text}` or with
+  `{text, proposal}`; the two never arrive together, since a proposal is
+  described by the confirmation sheet and model prose beside it would be a
+  second, unchecked description of the same change. Nothing is written
+  server-side: the app shows Confirm/Cancel and, on approval, calls the
+  ordinary write endpoint, so an approved proposal meets the same rules as
+  anything a person typed.
+
+  A proposal carries minor units as integers and the tool's own name:
+
+  ```json
+  { "tool": "add_transaction", "amountMinor": 50000,
+    "category": "Dining", "isIncome": false, "merchant": "Student Biryani" }
+  ```
+
+  The four tools are `add_transaction`, `delete_transaction`, `add_budget`
+  and `update_income`. Each is checked server-side before it is proposed at
+  all: a category must be one of this user's, resolved to *their* spelling;
+  a transaction id must be one of their rows, and the amount and merchant
+  shown are the row as stored, never as the model described it. A refusal
+  comes back as ordinary assistant text, because a reason the user can read
+  is more use than a silent nothing.
+
+  Why this is stricter than a confirmation dialog usually is: the prompt
+  carries the user's own transaction history, and merchant names in it come
+  from AI-parsed SMS and receipts — text the user never typed. A tool call is
+  therefore reachable from text someone else wrote, so "the model asked for
+  it" is not consent.
+
+  An approved `add_transaction` is written with `source: "ai"`, kept distinct
+  from `manual` so the row stays identifiable after the fact.
 - Rate-limit per user. Auth on every route — the voice function was reachable
   with a body-supplied uid before phase 0 (audit H1); don't rebuild that.
 - The coach note, the daily tip, the purchase plan and the weekly challenge
