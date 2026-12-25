@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -12,70 +11,21 @@ import 'package:penny/data/repositories/api_transaction_repository.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 
-/// What the fake server was asked, so a test can assert on the request as
-/// well as on what came back.
-class _Call {
-  _Call(this.method, this.path, this.query, this.body);
-
-  final String method;
-  final String path;
-  final Map<String, dynamic> query;
-  final Object? body;
-}
-
-/// A transport that answers from a script.
-class _Adapter implements HttpClientAdapter {
-  _Adapter(this.reply);
-
-  final ({int status, Object? body}) Function(RequestOptions options) reply;
-  final List<_Call> calls = [];
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    calls.add(
-      _Call(options.method, options.path, options.queryParameters, options.data),
-    );
-    final answer = reply(options);
-    return ResponseBody.fromString(
-      jsonEncode(answer.body),
-      answer.status,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
+import 'fake_api_server.dart';
 
 void main() {
-  late _Adapter adapter;
+  late FakeApiServer server;
   late TransactionRepository repository;
 
   /// Wires the repository to a server that answers [reply].
-  void serve(({int status, Object? body}) Function(RequestOptions o) reply) {
-    adapter = _Adapter(reply);
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: 'https://api.test/api/v1',
-        validateStatus: (status) => status != null && status < 400,
-      ),
-    )..httpClientAdapter = adapter;
-
+  void serve(ApiReply Function(RequestOptions o) reply) {
+    server = FakeApiServer(reply);
     repository = ApiTransactionRepository(
-      TransactionRemoteDataSource(ApiClient(dio: dio)),
+      TransactionRemoteDataSource(server.client),
     );
   }
 
-  ({int status, Object? body}) ok(Object? data) => (
-    status: 200,
-    body: {'success': true, 'message': null, 'data': data, 'errors': null},
-  );
+  const ok = FakeApiServer.ok;
 
   Map<String, Object?> row({
     String id = 'a1',
@@ -112,7 +62,7 @@ void main() {
         ),
       );
 
-      final call = adapter.calls.single;
+      final call = server.calls.single;
       expect(call.method, 'GET');
       expect(call.path, '/transactions');
       expect(call.query, {
@@ -136,7 +86,7 @@ void main() {
 
       // Not `?category=null`: the server would read that as the literal
       // string and match nothing.
-      expect(adapter.calls.single.query, {'limit': 20});
+      expect(server.calls.single.query, {'limit': 20});
     });
 
     test('a null nextCursor is the last page, a value is not', () async {
@@ -225,8 +175,8 @@ void main() {
         ),
       );
 
-      final call = adapter.calls.single;
-      final body = call.body as Map<String, dynamic>;
+      final call = server.calls.single;
+      final body = call.json;
 
       expect(call.method, 'POST');
       expect(call.path, '/transactions');
@@ -254,7 +204,7 @@ void main() {
         ),
       );
 
-      final sent = (adapter.calls.single.body as Map)['dateTime'] as String;
+      final sent = server.calls.single.json['dateTime'] as String;
       expect(sent, endsWith('Z'));
       expect(DateTime.parse(sent), DateTime(2026, 12, 24, 9, 30).toUtc());
     });
@@ -268,7 +218,7 @@ void main() {
         budgetImpactMinor: 125050,
       );
 
-      final call = adapter.calls.single;
+      final call = server.calls.single;
       expect(call.method, 'DELETE');
       expect(call.path, '/transactions/a1');
       // The server derives the category and the impact from the stored row.
@@ -316,12 +266,7 @@ void main() {
   group('errors never reach the caller as exceptions', () {
     test('every status maps to its own Failure', () async {
       Future<Failure> failureFor(int status) async {
-        serve(
-          (_) => (
-            status: status,
-            body: {'success': false, 'message': 'internal detail', 'data': null},
-          ),
-        );
+        serve((_) => FakeApiServer.fail(status));
         return _failure(await repository.getTransactionPage(PageRequest()));
       }
 
@@ -335,13 +280,9 @@ void main() {
 
     test('the server\'s own wording is logged, never shown', () async {
       serve(
-        (_) => (
-          status: 500,
-          body: {
-            'success': false,
-            'message': 'relation "transactions" does not exist',
-            'data': null,
-          },
+        (_) => FakeApiServer.fail(
+          500,
+          message: 'relation "transactions" does not exist',
         ),
       );
 
@@ -355,15 +296,11 @@ void main() {
 
     test('a 422 carries its field errors to the form', () async {
       serve(
-        (_) => (
-          status: 422,
-          body: {
-            'success': false,
-            'message': 'Validation failed',
-            'data': null,
-            'errors': {
-              'amountMinor': ['Amount must be a whole number of paise.'],
-            },
+        (_) => FakeApiServer.fail(
+          422,
+          message: 'Validation failed',
+          errors: {
+            'amountMinor': ['Amount must be a whole number of paise.'],
           },
         ),
       );
