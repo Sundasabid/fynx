@@ -1,24 +1,28 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
-import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
 import '../../core/pagination/paginated.dart';
 import '../../domain/entities/receipt.dart';
 import '../../domain/repositories/receipt_repository.dart';
+import '../datasources/receipt_scanner_data_source.dart';
 import '../error/firebase_error_mapper.dart';
 import '../pagination/firestore_paging.dart';
 import '../services/gemini_receipt_processor.dart';
 import '../../core/money/money.dart';
 
 class ReceiptRepositoryImpl implements ReceiptRepository {
-  ReceiptRepositoryImpl({required this.aiProcessor});
+  ReceiptRepositoryImpl({
+    required this.aiProcessor,
+    ReceiptScannerDataSource scanner = const ReceiptScannerDataSource(),
+  }) : _scanner = scanner;
 
   final GeminiReceiptProcessor aiProcessor;
+
+  /// The camera and the on-device OCR. Shared with the REST implementation,
+  /// because neither of them changes with the backend.
+  final ReceiptScannerDataSource _scanner;
 
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
   FirebaseAuth get _auth => FirebaseAuth.instance;
@@ -206,55 +210,9 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
 
   /// An [Ok] holding null means the user cancelled, which is not a failure.
   @override
-  Future<Result<String?>> pickReceiptImage() async {
-    // The ML Kit document scanner exists on Android only.
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      try {
-        final scanner = DocumentScanner(
-          options: DocumentScannerOptions(
-            mode: ScannerMode.full,
-            isGalleryImport: true,
-            pageLimit: 1,
-          ),
-        );
-        final result = await scanner.scanDocument();
-        if (result.images.isNotEmpty) return Ok(result.images.first);
-        // Cancelled — fall through to image_picker.
-      } catch (_) {
-        // Scanner unavailable — fall through to image_picker.
-      }
-    }
-
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
-      );
-      return Ok(picked?.path);
-    } catch (error) {
-      return Err(
-        UnknownFailure(debugDetail: 'pickReceiptImage: $error'),
-      );
-    }
-  }
+  Future<Result<String?>> pickReceiptImage() => _scanner.pickImage();
 
   @override
-  Future<Result<String>> extractTextFromReceipt(String imageRef) async {
-    final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    try {
-      final recognized = await textRecognizer.processImage(
-        InputImage.fromFilePath(imageRef),
-      );
-      return Ok(recognized.text);
-    } catch (error) {
-      return Err(
-        ServerFailure(
-          message: "We couldn't read that image. Please try another photo.",
-          debugDetail: 'extractTextFromReceipt: $error',
-        ),
-      );
-    } finally {
-      await textRecognizer.close();
-    }
-  }
+  Future<Result<String>> extractTextFromReceipt(String imageRef) =>
+      _scanner.extractText(imageRef);
 }
