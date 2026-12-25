@@ -1,0 +1,79 @@
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AiService, ExtractionResult } from './ai.service';
+import {
+  ChatRequestDto,
+  CoachNoteDto,
+  PurchasePlanDto,
+  ReceiptExtractionDto,
+  SmsParseDto,
+} from './dto/ai.dto';
+
+/**
+ * Everything that calls a model.
+ *
+ * Rate-limited harder than the data routes: these cost money per call and are
+ * the obvious thing to abuse with a stolen token.
+ */
+@Controller('ai')
+@Throttle({ default: { limit: 20, ttl: 60_000 } })
+export class AiController {
+  constructor(private readonly ai: AiService) {}
+
+  @Post('chat')
+  @HttpCode(HttpStatus.OK)
+  chat(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ChatRequestDto,
+  ): Promise<{ text: string }> {
+    return this.ai.chat(userId, dto);
+  }
+
+  @Post('receipts/extract')
+  @HttpCode(HttpStatus.OK)
+  extractReceipt(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ReceiptExtractionDto,
+  ): Promise<ExtractionResult> {
+    return this.ai.extractReceipt(userId, dto);
+  }
+
+  @Post('sms/parse')
+  @HttpCode(HttpStatus.OK)
+  parseSms(
+    @CurrentUser('id') userId: string,
+    @Body() dto: SmsParseDto,
+  ): Promise<ExtractionResult> {
+    return this.ai.parseSms(userId, dto);
+  }
+
+  @Post('tips/daily')
+  @HttpCode(HttpStatus.OK)
+  dailyTip(): Promise<{ text: string }> {
+    return this.ai.dailyTip();
+  }
+
+  @Post('insights/coach-note')
+  @HttpCode(HttpStatus.OK)
+  coachNote(@Body() dto: CoachNoteDto): Promise<{ text: string }> {
+    return this.ai.coachNote(dto);
+  }
+
+  @Post('purchase-plan')
+  @HttpCode(HttpStatus.OK)
+  purchasePlan(
+    @CurrentUser('id') userId: string,
+    @Body() dto: PurchasePlanDto,
+  ): Promise<{ text: string }> {
+    return this.ai.purchasePlan(userId, dto);
+  }
+
+  @Post('challenges/weekly')
+  @HttpCode(HttpStatus.OK)
+  weeklyChallenge(
+    @CurrentUser('id') userId: string,
+  ): Promise<{ text: string }> {
+    return this.ai.weeklyChallenge(userId);
+  }
+}

@@ -1,0 +1,24 @@
+# Local Postgres for development. Nothing here is a production setting:
+# the password is a local-only placeholder and the port is published so a
+# GUI client can reach it. Production credentials come from the environment.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fynx-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fynx
+      POSTGRES_PASSWORD: fynx_local_dev
+      POSTGRES_DB: fynx
+    ports:
+      - '5433:5432'
+    volumes:
+      - fynx-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U fynx -d fynx']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  fynx-pgdata:

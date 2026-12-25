@@ -1,0 +1,436 @@
+// Fynx database schema.
+//
+// Built to BACKEND_CONTRACT.md in the repository root. Two rules run through
+// all of it:
+//
+//  1. Every row belongs to a user, and every query is scoped by the user id
+//     from the verified token — never by an id taken from a request body or
+//     path. The `userId` column and its index exist for that, not for
+//     convenience.
+//  2. Money is a whole number of minor units (paise), in a `BigInt`, and
+//     every such field is named `…Minor`. There is no decimal money type in
+//     this schema, so no rounding error can enter through it.
+//
+// Ids are UUIDs the client may supply, because entries can be made offline.
+// Nothing here uses an autoincrementing integer.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- enums ---
+// The values are the Dart enum names, lowerCamelCase, exactly as the app
+// sends them. Renaming one is a breaking API change.
+
+enum CategoryType {
+  expense
+  income
+}
+
+enum TransactionSource {
+  manual
+  receipt
+  sms
+  voice
+}
+
+enum BillingCycle {
+  weekly
+  monthly
+  yearly
+}
+
+enum DebtType {
+  lended
+  borrowed
+}
+
+enum ForwardedSmsStatus {
+  parsed
+  notTransaction
+  failed
+}
+
+enum MessageRole {
+  user
+  model
+}
+
+// ----------------------------------------------------------------- user ---
+
+model User {
+  id            String  @id @db.Uuid
+  email         String  @unique
+  emailVerified Boolean @default(false) @map("email_verified")
+  passwordHash  String  @map("password_hash")
+
+  fullName    String? @map("full_name")
+  phoneNumber String? @map("phone_number")
+  photoUrl    String? @map("photo_url")
+  bio         String?
+
+  monthlyIncomeMinor BigInt? @map("monthly_income_minor")
+  currency           String  @default("PKR")
+
+  /// Server-owned. Changes only through the award endpoint, never through a
+  /// client-supplied profile write (audit H9).
+  onyxPoints Int @default(0) @map("onyx_points")
+
+  /// Bumped by "log out of all devices". Any access token carrying an older
+  /// version is rejected, which is what makes revocation immediate without
+  /// keeping a blocklist of live access tokens.
+  tokenVersion Int @default(0) @map("token_version")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  preferences      UserPreferences?
+  categories       Category[]
+  transactions     Transaction[]
+  budgets          Budget[]
+  receipts         Receipt[]
+  vaults           Vault[]
+  debts            Debt[]
+  subscriptions    Subscription[]
+  forwardedSms     ForwardedSms[]
+  plannedPurchases PlannedPurchase[]
+  challenges       Challenge[]
+  creditSnapshots  CreditScoreSnapshot[]
+  chatSessions     ChatSession[]
+  refreshTokens    RefreshToken[]
+  onyxLedger       OnyxPointsLedger[]
+  verificationTokens VerificationToken[]
+
+  @@map("users")
+}
+
+model UserPreferences {
+  userId String @id @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  autoScanReceipts  Boolean @default(true) @map("auto_scan_receipts")
+  pushNotifications Boolean @default(true) @map("push_notifications")
+  emailReports      Boolean @default(false) @map("email_reports")
+
+  @@map("user_preferences")
+}
+
+// ------------------------------------------------------------- catalogue ---
+
+model Category {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name          String
+  iconCodePoint String       @map("icon_code_point")
+  colorHex      String       @map("color_hex")
+  type          CategoryType
+  isDefault     Boolean      @default(false) @map("is_default")
+
+  // A user cannot have two expense categories called "Food", whatever the
+  // casing. Prisma's @@unique is case-sensitive, so the real constraint is a
+  // functional unique index on lower(name), declared in the migration
+  // `category_name_case_insensitive` — Prisma cannot express one. The service
+  // checks the same rule first, so a clash becomes a readable 409 rather than
+  // a constraint error.
+  @@index([userId])
+  @@map("categories")
+}
+
+// ----------------------------------------------------------- the ledger ---
+
+model Transaction {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  merchant String
+  /// The category *name*, not a foreign key: renaming a category must not
+  /// rewrite history. Validated against the user's own categories on write.
+  category String
+
+  amountMinor   BigInt            @map("amount_minor")
+  dateTime      DateTime          @map("date_time")
+  paymentMethod String            @map("payment_method")
+  source        TransactionSource
+  isIncome      Boolean           @map("is_income")
+
+  receiptId     String? @map("receipt_id") @db.Uuid
+  smsRecordId   String? @map("sms_record_id") @db.Uuid
+  voiceRecordId String? @map("voice_record_id") @db.Uuid
+
+  receipt Receipt?      @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  sms     ForwardedSms? @relation("SmsTransaction", fields: [smsRecordId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  producedBySms ForwardedSms[] @relation("TransactionFromSms")
+
+  // The history screen's page: newest first, id as the tie-breaker because
+  // transactions share timestamps and a keyset cursor needs a total order.
+  @@index([userId, dateTime(sort: Desc), id(sort: Desc)])
+  @@index([userId, category, dateTime(sort: Desc)])
+  @@index([userId, source, dateTime(sort: Desc)])
+  @@index([userId, isIncome, dateTime(sort: Desc)])
+  @@map("transactions")
+}
+
+model Budget {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  category   String
+  limitMinor BigInt @map("limit_minor")
+  /// Moved only inside the same database transaction as the ledger row that
+  /// caused it (audit C5). Nothing else may write it.
+  spentMinor BigInt @default(0) @map("spent_minor")
+  period     String
+
+  @@unique([userId, category, period])
+  @@index([userId, category])
+  @@map("budgets")
+}
+
+// -------------------------------------------------------------- records ---
+
+model Receipt {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// A durable URL from the upload endpoint, never a device file path: the
+  /// old Firestore rows pointed at paths that died with the install
+  /// (audit H10).
+  imagePath    String   @map("image_path")
+  merchantName String   @map("merchant_name")
+  amountMinor  BigInt   @map("amount_minor")
+  category     String
+  dateTime     DateTime @map("date_time")
+
+  transactions Transaction[]
+
+  @@index([userId, dateTime(sort: Desc), id(sort: Desc)])
+  @@map("receipts")
+}
+
+model ForwardedSms {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// The user's own bank SMS. Never logged, never put in an error response,
+  /// never sent anywhere but the AI call it exists for (audit L9).
+  rawText String             @map("raw_text")
+  status  ForwardedSmsStatus
+
+  merchantName String?  @map("merchant_name")
+  amountMinor  BigInt?  @map("amount_minor")
+  category     String?
+  isIncome     Boolean? @map("is_income")
+  dateTime     DateTime @map("date_time")
+
+  transactionId String?      @map("transaction_id") @db.Uuid
+  transaction   Transaction? @relation("TransactionFromSms", fields: [transactionId], references: [id], onDelete: SetNull)
+
+  sourcedTransactions Transaction[] @relation("SmsTransaction")
+
+  @@index([userId, dateTime(sort: Desc), id(sort: Desc)])
+  @@map("forwarded_sms")
+}
+
+// ---------------------------------------------------------------- goals ---
+
+model Vault {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name              String
+  targetAmountMinor BigInt   @map("target_amount_minor")
+  savedAmountMinor  BigInt   @default(0) @map("saved_amount_minor")
+  colorHex          String   @map("color_hex")
+  iconName          String   @map("icon_name")
+  createdAt         DateTime @map("created_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("vaults")
+}
+
+model Debt {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  personName  String   @map("person_name")
+  phoneNumber String?  @map("phone_number")
+  amountMinor BigInt   @map("amount_minor")
+  dateTime    DateTime @map("date_time")
+  type        DebtType
+  isSettled   Boolean  @default(false) @map("is_settled")
+
+  @@index([userId, dateTime(sort: Desc)])
+  @@map("debts")
+}
+
+model Subscription {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String
+  amountMinor BigInt       @map("amount_minor")
+  nextDueDate DateTime     @map("next_due_date")
+  cycle       BillingCycle
+  category    String
+
+  @@index([userId, nextDueDate])
+  @@map("subscriptions")
+}
+
+// -------------------------------------------------------------- copilot ---
+
+model PlannedPurchase {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String
+  amountMinor BigInt   @map("amount_minor")
+  targetDate  DateTime @map("target_date")
+  createdAt   DateTime @map("created_at")
+  aiAdvice    String?  @map("ai_advice")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("planned_purchases")
+}
+
+model Challenge {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String
+  weekStart   DateTime @map("week_start")
+
+  /// Both server-owned (audit H9): a client that could set these could grant
+  /// itself the points that follow from them. They change only through the
+  /// award endpoint, in the same transaction as the ledger entry.
+  isAccepted  Boolean   @default(false) @map("is_accepted")
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at")
+
+  savingsAmountMinor BigInt? @map("savings_amount_minor")
+
+  ledgerEntries OnyxPointsLedger[]
+
+  @@index([userId, weekStart(sort: Desc)])
+  @@map("challenges")
+}
+
+model CreditScoreSnapshot {
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// 'yyyy-MM'. One snapshot per month, upserted.
+  monthKey     String   @map("month_key")
+  overallScore Int      @map("overall_score")
+  savedAt      DateTime @map("saved_at")
+
+  @@id([userId, monthKey])
+  @@map("credit_score_snapshots")
+}
+
+// ----------------------------------------------------------------- chat ---
+
+model ChatSession {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title     String
+  isPinned  Boolean  @default(false) @map("is_pinned")
+  updatedAt DateTime @map("updated_at")
+
+  messages ChatMessage[]
+
+  // Pinned first, then newest — one index so the order is a scan, not a sort.
+  @@index([userId, isPinned(sort: Desc), updatedAt(sort: Desc)])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  /// The app's ChatMessage has no id; the rows get one anyway, so a list item
+  /// can carry a stable key and a page can be addressed by cursor.
+  id        String      @id @db.Uuid
+  sessionId String      @map("session_id") @db.Uuid
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  role      MessageRole
+  text      String
+  createdAt DateTime    @map("created_at")
+
+  @@index([sessionId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("chat_messages")
+}
+
+// ----------------------------------------------------------- auth tokens ---
+
+model RefreshToken {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Only the hash is stored, so a database leak does not hand over live
+  /// sessions.
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("refresh_tokens")
+}
+
+model VerificationToken {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// 'email_verification' or 'password_reset'.
+  purpose   String
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@index([tokenHash])
+  @@index([userId, purpose])
+  @@map("verification_tokens")
+}
+
+model OnyxPointsLedger {
+  id     String @id @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reason      String
+  challengeId String?    @map("challenge_id") @db.Uuid
+  challenge   Challenge? @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+
+  points    Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  /// The same award cannot land twice, however many times the client retries.
+  @@unique([userId, reason, challengeId])
+  @@index([userId])
+  @@map("onyx_points_ledger")
+}

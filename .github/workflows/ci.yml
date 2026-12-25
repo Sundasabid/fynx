@@ -1,6 +1,8 @@
 name: CI
 
-# Static analysis + tests on every push and pull request.
+# Static analysis + tests on every push and pull request, for the Flutter app
+# and the NestJS backend. The two jobs are independent: a change to one does
+# not wait on the other.
 on:
   push:
   pull_request:
@@ -11,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  analyze-and-test:
-    name: Analyze & test
+  flutter:
+    name: Flutter — analyze & test
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -46,3 +48,65 @@ jobs:
 
       - name: Test
         run: flutter test --reporter=expanded
+
+  backend:
+    name: Backend — typecheck, lint & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fynx
+          POSTGRES_PASSWORD: fynx_ci
+          POSTGRES_DB: fynx_test
+        ports:
+          - 5432:5432
+        # Without the health check the first migration races the server's
+        # own startup and fails on a connection refused.
+        options: >-
+          --health-cmd "pg_isready -U fynx -d fynx_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://fynx:fynx_ci@localhost:5432/fynx_test?schema=public
+      # CI-only values, generated nowhere and secret to nobody: this database
+      # is destroyed with the runner. Real secrets come from the environment.
+      JWT_ACCESS_SECRET: ci-access-secret-not-used-outside-this-runner
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-used-outside-this-runner
+      NODE_ENV: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      # Catches what the tests cannot: a type that only holds because a
+      # value was cast.
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npx jest --ci --runInBand
+
+      - name: End-to-end tests
+        run: npx jest --config test/jest-e2e.json --ci --runInBand

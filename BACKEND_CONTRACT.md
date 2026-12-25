@@ -64,8 +64,10 @@ Keyset (cursor) pagination, not `OFFSET`. The app's contract is
 `lib/core/pagination/paginated.dart`:
 
 - Request: `?cursor=<opaque>&limit=<1..50>`. `cursor` absent means first page.
-  `limit` defaults to 20 and the app clamps it to 50 before sending; the
-  server **must** clamp again.
+  `limit` defaults to 20. The app clamps it to 50 before sending, and the
+  server **refuses** anything above 50 with a 400 rather than quietly serving
+  50 — a caller asking for 1000 rows has a bug worth seeing, and silently
+  returning a different number than was asked for hides it.
 - Response: `data: { "items": [...], "nextCursor": "<opaque>" | null }`.
 - **`nextCursor` must be `null` on the last page, and only then.** The app
   derives `hasNextPage` from it; a non-null cursor on an exhausted list makes
@@ -94,10 +96,16 @@ Keyset (cursor) pagination, not `OFFSET`. The app's contract is
 
 - All timestamps UTC, ISO-8601 with `Z` (`2026-12-24T09:30:00.000Z`). The app
   converts to local time for display only.
-- Money is a JSON number. Store as `numeric(14,2)` so arithmetic is exact;
-  the app models it as `double`. (If you would rather hold integer minor
-  units, say so before you build it — that is a change to the app's domain
-  entities, not just to its data layer.)
+- **Money is an integer count of minor units** — paise, not rupees. `1500`
+  means PKR 15.00. No decimal ever appears in a money field, in the JSON or in
+  the database, so there is no floating-point rounding anywhere in the stack.
+  Decided 2026-12-25; the app's entities are being migrated to match.
+- Every money field is named `…Minor` on the wire and `…_minor` in the
+  database (`amountMinor`, `limitMinor`, `spentMinor`). The suffix is not
+  decoration: it is what stops `1500` from being read as fifteen hundred
+  rupees. Dividing by 100 happens once, at the presentation edge, when a
+  figure is formatted for display.
+- Reject a money value that is not an integer with **422**. Do not round it.
 
 ### 1.6 Enum wire values
 
@@ -212,8 +220,8 @@ strip and the AI's context.
 **`GET /transactions/totals?from=&to=`** — returns `TransactionTotals`:
 
 ```json
-{ "income": 125000.00, "expense": 83400.50,
-  "byCategory": { "food": 21000.00, "transport": 8300.00 },
+{ "incomeMinor": 12500000, "expenseMinor": 8340050,
+  "byCategoryMinor": { "food": 2100000, "transport": 830000 },
   "count": 142 }
 ```
 
@@ -221,12 +229,12 @@ strip and the AI's context.
 exists so screens stop holding thousands of rows in memory to add them up.
 
 **`POST /transactions` must be atomic (audit C5).** In one database
-transaction: insert the row, and move the matching budget's `spent` by the
-transaction's budget impact (`0` when `isIncome` is true, otherwise
-`amount`). The app does this today with a Firestore `WriteBatch` and has a
-test pinning it. The server computes the impact itself from `isIncome` and
-`amount` — it must not trust a client-sent figure. No matching budget is a
-no-op, not an error.
+transaction: insert the row, and move the matching budget's `spent_minor` by
+the transaction's budget impact (`0` when `isIncome` is true, otherwise
+`amountMinor`). The app does this today with a Firestore `WriteBatch` and has
+a test pinning it. The server computes the impact itself from `isIncome` and
+`amountMinor` — it must not trust a client-sent figure. No matching budget is
+a no-op, not an error.
 
 **`DELETE /transactions/:id`** reverses the same two writes atomically. The
 app's interface currently passes `category` and `budgetImpact` because its
@@ -425,7 +433,7 @@ create table users (
   phone_number    text,
   photo_url       text,
   bio             text,
-  monthly_income  numeric(14,2),
+  monthly_income_minor bigint,
   currency        text        not null default 'PKR',
   onyx_points     integer     not null default 0,   -- server-owned
   token_version   integer     not null default 0,   -- bumped by revoke-all
@@ -456,7 +464,7 @@ create table transactions (
   user_id         uuid not null references users on delete cascade,
   merchant        text not null,
   category        text not null,
-  amount          numeric(14,2) not null check (amount > 0),
+  amount_minor    bigint not null check (amount_minor > 0),
   date_time       timestamptz not null,
   payment_method  text not null,
   source          transaction_source not null,     -- manual|receipt|sms|voice
@@ -471,8 +479,8 @@ create table budgets (
   id       uuid primary key,
   user_id  uuid not null references users on delete cascade,
   category text not null,
-  "limit"  numeric(14,2) not null check ("limit" > 0),
-  spent    numeric(14,2) not null default 0,
+  limit_minor bigint not null check (limit_minor > 0),
+  spent_minor bigint not null default 0,
   period   text not null,                          -- 'Monthly' | 'Weekly'
   unique (user_id, category, period)
 );
@@ -482,7 +490,7 @@ create table receipts (
   user_id       uuid not null references users on delete cascade,
   image_path    text not null,                     -- durable URL, not a device path
   merchant_name text not null,
-  amount        numeric(14,2) not null,
+  amount_minor  bigint not null,
   category      text not null,
   date_time     timestamptz not null
 );
@@ -491,8 +499,8 @@ create table vaults (
   id            uuid primary key,
   user_id       uuid not null references users on delete cascade,
   name          text not null,
-  target_amount numeric(14,2) not null check (target_amount > 0),
-  saved_amount  numeric(14,2) not null default 0,
+  target_amount_minor bigint not null check (target_amount_minor > 0),
+  saved_amount_minor  bigint not null default 0,
   color_hex     text not null,
   icon_name     text not null,
   created_at    timestamptz not null
@@ -503,7 +511,7 @@ create table debts (
   user_id      uuid not null references users on delete cascade,
   person_name  text not null,
   phone_number text,
-  amount       numeric(14,2) not null check (amount > 0),
+  amount_minor bigint not null check (amount_minor > 0),
   date_time    timestamptz not null,
   type         debt_type not null,                 -- lended | borrowed
   is_settled   boolean not null default false
@@ -513,7 +521,7 @@ create table subscriptions (
   id            uuid primary key,
   user_id       uuid not null references users on delete cascade,
   name          text not null,
-  amount        numeric(14,2) not null check (amount > 0),
+  amount_minor  bigint not null check (amount_minor > 0),
   next_due_date timestamptz not null,
   cycle         billing_cycle not null,            -- weekly|monthly|yearly
   category      text not null
@@ -525,7 +533,7 @@ create table forwarded_sms (
   raw_text       text not null,                    -- never logged
   status         forwarded_sms_status not null,
   merchant_name  text,
-  amount         numeric(14,2),
+  amount_minor   bigint,
   category       text,
   is_income      boolean,
   date_time      timestamptz not null,
@@ -536,7 +544,7 @@ create table planned_purchases (
   id          uuid primary key,
   user_id     uuid not null references users on delete cascade,
   name        text not null,
-  amount      numeric(14,2) not null check (amount > 0),
+  amount_minor bigint not null check (amount_minor > 0),
   target_date timestamptz not null,
   created_at  timestamptz not null,
   ai_advice   text
@@ -551,7 +559,7 @@ create table challenges (
   is_accepted    boolean not null default false,   -- server-owned
   is_completed   boolean not null default false,   -- server-owned
   completed_at   timestamptz,
-  savings_amount numeric(14,2)
+  savings_amount_minor bigint
 );
 
 create table credit_score_snapshots (
@@ -661,8 +669,8 @@ on the server or they do not exist:
    a request body, a path or a header.
 2. `onyx_points`, `challenges.is_accepted` and `challenges.is_completed`
    change only through the server's own award endpoint.
-3. `budgets.spent` moves only inside the same transaction as the ledger row
-   it belongs to.
+3. `budgets.spent_minor` moves only inside the same transaction as the ledger
+   row it belongs to.
 4. Amount, category and date validated on every AI-extracted record, not just
    on the ones the app happens to check.
 5. Password reset reveals nothing about whether an account exists.
