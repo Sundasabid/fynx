@@ -6,7 +6,6 @@ import 'package:penny/data/repositories/api_subscription_repository.dart';
 import 'package:penny/data/repositories/api_vault_repository.dart';
 import 'package:penny/domain/entities/debt.dart';
 import 'package:penny/domain/entities/subscription.dart';
-import 'package:penny/domain/entities/vault.dart';
 
 import 'fake_api_server.dart';
 
