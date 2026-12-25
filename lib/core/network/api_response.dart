@@ -40,7 +40,7 @@ class ApiResponse<T> {
   /// Reads a decoded JSON body, turning `data` into [T] with [fromData].
   ///
   /// Throws a [Failure] rather than returning a half-read response, because
-  /// every caller is already inside `HttpErrorMapper.guard`, which turns a
+  /// every caller is already inside `DioErrorMapper.guard`, which turns a
   /// thrown Failure into an `Err` unchanged. A body the app cannot read at
   /// all is a [ServerFailure]: the request may well have succeeded, but the
   /// app has no idea what happened, and saying so is better than showing a

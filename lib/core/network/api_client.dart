@@ -15,7 +15,7 @@ import 'token_store.dart';
 /// (audit M7, CLAUDE.md never-ignore rule 10).
 ///
 /// Errors are left to throw: every repository method already runs inside
-/// `HttpErrorMapper.guard`, which turns a `DioException` into the right
+/// `DioErrorMapper.guard`, which turns a `DioException` into the right
 /// [Failure]. Catching here would mean deciding twice.
 class ApiClient {
   ApiClient({required Dio dio}) : _dio = dio;
@@ -35,7 +35,7 @@ class ApiClient {
       sendTimeout: ApiConfig.sendTimeout,
       contentType: Headers.jsonContentType,
       responseType: ResponseType.json,
-      // The app reads the status code itself, through HttpErrorMapper, for
+      // The app reads the status code itself, through DioErrorMapper, for
       // every code the contract defines. dio still throws; this just keeps
       // the response body attached to the exception so the field errors in
       // a 422 survive.
