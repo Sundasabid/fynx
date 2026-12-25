@@ -122,22 +122,31 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          "ACTIVE DEBTS",
-                          style: TextStyle(
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.38),
-                            fontSize: 12,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.bold,
+                        // Flexible on both: at a large system font these
+                        // two labels together are wider than a phone
+                        // (audit M12/M13).
+                        Flexible(
+                          child: Text(
+                            "ACTIVE DEBTS",
+                            style: TextStyle(
+                              color: (isDark ? Colors.white : Colors.black)
+                                  .withValues(alpha: 0.38),
+                              fontSize: 12,
+                              letterSpacing: 2,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                        Text(
-                          "${lended.length + borrowed.length} Items",
-                          style: TextStyle(
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.24),
-                            fontSize: 10,
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: Text(
+                            "${lended.length + borrowed.length} Items",
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              color: (isDark ? Colors.white : Colors.black)
+                                  .withValues(alpha: 0.24),
+                              fontSize: 10,
+                            ),
                           ),
                         ),
                       ],
@@ -253,6 +262,8 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
                   children: [
                     Text(
                       debt.personName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: isDark ? Colors.white : Colors.black87,
                         fontWeight: FontWeight.w900,
@@ -270,12 +281,20 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
                   ],
                 ),
               ),
-              Text(
-                Money.format(debt.amountMinor),
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
+              const SizedBox(width: AppSpacing.sm),
+              // Flexible rather than a bare Text: at a large system font the
+              // amount is wide enough to push the row off the screen, and it
+              // is the one part that must stay readable, so it wraps instead
+              // of being clipped (audit M12).
+              Flexible(
+                child: Text(
+                  Money.format(debt.amountMinor),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                  ),
                 ),
               ),
             ],
