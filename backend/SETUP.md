@@ -42,6 +42,14 @@ knowing before you think something is broken.
 > rejects an unencrypted connection, and without that parameter Prisma fails
 > with a confusing TLS error rather than a clear one.
 
+> **Watch for:** Neon gives you two strings, one with `-pooler` in the host and
+> one without. Both are needed. The pooled one is `DATABASE_URL`, what the API
+> uses; the unpooled one is `DIRECT_URL`, which `prisma migrate` uses and
+> nothing else. Migrations cannot go through the pooler — DDL takes advisory
+> locks that a transaction-mode pooler will not hold, so migrating through the
+> pooled URL hangs or fails halfway. On a plain Postgres set both to the same
+> value; an empty `DIRECT_URL` is rejected rather than ignored.
+
 ---
 
 ## 2. Gemini — the AI features
@@ -139,11 +147,17 @@ Paste these to me and I will fill in `backend/.env`, run the migrations and
 start the server against the real database:
 
 ```
-DATABASE_URL  = postgresql://…        (step 1 — required)
-GEMINI_API_KEY = AIza…                (step 2 — AI features)
-SMTP_URL      = smtps://resend:re_…@smtp.resend.com:465
-MAIL_FROM     = onboarding@resend.dev  (or your verified address)
+DATABASE_URL   = postgresql://…-pooler.…   (step 1 — required)
+DIRECT_URL     = postgresql://…            (step 1 — the same host, no -pooler)
+GEMINI_API_KEY = AIza…                     (step 2 — AI features)
+SMTP_URL       = smtps://resend:re_…@smtp.resend.com:465
+MAIL_FROM      = onboarding@resend.dev     (or your verified address)
 ```
+
+If you would rather use the Neon CLI than copy strings, `neon init` writes both
+of them for you. It needs an API key made in the Neon console under **Account
+settings → API keys** — one that starts with `napi_`. Nothing else about the
+setup changes, and the API works either way.
 
 The two JWT secrets I generate myself with `openssl rand -base64 48` — they are
 not an account and there is nothing to sign up for.

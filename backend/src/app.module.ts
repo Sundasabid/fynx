@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import * as Joi from 'joi';
+import { envSchema } from './config/env.schema';
 
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
@@ -32,39 +32,7 @@ import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
       // Fail at startup, not at the first request that needs a missing value:
       // a server running without a JWT secret is worse than one that refuses
       // to start.
-      validationSchema: Joi.object({
-        DATABASE_URL: Joi.string().uri({ scheme: ['postgresql', 'postgres'] }).required(),
-
-        // Read by the Prisma CLI, not by Nest: the unpooled endpoint that
-        // migrations run against. Validated here so a typo is caught at
-        // boot rather than at the next deploy.
-        DIRECT_URL: Joi.string()
-          .uri({ scheme: ['postgresql', 'postgres'] })
-          .allow('')
-          .default(''),
-        JWT_ACCESS_SECRET: Joi.string().min(32).required(),
-        JWT_REFRESH_SECRET: Joi.string().min(32).required(),
-        JWT_ACCESS_TTL: Joi.string().default('15m'),
-        JWT_REFRESH_TTL: Joi.string().default('30d'),
-        GEMINI_API_KEY: Joi.string().allow('').default(''),
-
-        // Empty is allowed, and means "print the link to the console": a
-        // developer can walk sign-up and password reset end to end without
-        // an SMTP account. MailService refuses that transport in production.
-        SMTP_URL: Joi.string().allow('').default(''),
-        MAIL_FROM: Joi.string().email().default('no-reply@fynx.app'),
-        PUBLIC_APP_URL: Joi.string()
-          .uri({ scheme: ['http', 'https'] })
-          .default('http://localhost:3000'),
-
-        // Where receipt photos are written. A volume in a container; a
-        // relative folder on a laptop.
-        STORAGE_DIR: Joi.string().default('./storage'),
-        PORT: Joi.number().default(3000),
-        NODE_ENV: Joi.string()
-          .valid('development', 'test', 'production')
-          .default('development'),
-      }),
+      validationSchema: envSchema,
     }),
 
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
