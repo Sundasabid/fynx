@@ -12,6 +12,37 @@ import '../../../config/themes/app_dimens.dart';
 /// the theme, so all three follow light and dark mode without an `isDark`
 /// branch in the caller (audit L4).
 
+/// Centres [child], and lets it scroll rather than overflow when the space
+/// is too short for it.
+///
+/// At a system font of 2x on a small phone an icon, a title and two lines of
+/// text are taller than what is left under a header, and a Column in a fixed
+/// box has no answer for that but the yellow stripes (audit M12/M13).
+///
+/// A CustomScrollView holding one SliverFillRemaining is the way to say
+/// "centre it if it fits, scroll it if it does not" without measuring
+/// anything: the sliver is given the viewport height as a minimum and is
+/// free to be taller. A LayoutBuilder here would be wrong — a caller that
+/// puts this inside its own SliverFillRemaining asks the child for its
+/// intrinsic height, and a LayoutBuilder cannot answer that.
+///
+/// Because this is itself a scroll view, a caller placing it in a sliver
+/// uses .
+class _CentredOrScrollable extends StatelessWidget {
+  const _CentredOrScrollable({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        SliverFillRemaining(hasScrollBody: false, child: Center(child: child)),
+      ],
+    );
+  }
+}
+
 /// The first-page loader: a centred spinner, labelled for screen readers.
 class AppLoadingView extends StatelessWidget {
   const AppLoadingView({super.key, this.label = 'Loading'});
@@ -54,7 +85,7 @@ class AppEmptyView extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.color;
 
-    return Center(
+    return _CentredOrScrollable(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
         child: Column(
@@ -117,7 +148,7 @@ class AppErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Center(
+    return _CentredOrScrollable(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
         child: Column(

@@ -353,8 +353,10 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
   }
 
   Widget _buildEmptyState() {
+    // hasScrollBody: true — AppEmptyView scrolls itself when a large system
+    // font makes it taller than the space.
     return const SliverFillRemaining(
-      hasScrollBody: false,
+      hasScrollBody: true,
       child: AppEmptyView(
         icon: Icons.receipt_long_rounded,
         title: 'NO ACTIVE DEBTS',

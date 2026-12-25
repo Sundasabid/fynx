@@ -77,28 +77,38 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
             }
           }
 
-          return Column(
-            children: [
-              _buildSummaryHeader(totalMonthlyMinor, symbol),
-              const SizedBox(height: 16),
-              Expanded(
-                child: subs.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        itemCount: subs.length,
-                        itemBuilder: (context, index) {
-                          return _buildSubscriptionCard(
-                            subs[index],
-                            symbol,
-                            context,
-                          );
-                        },
-                      ),
+          // A Column with the header fixed above an Expanded list used to
+          // overflow at a large system font: the header grows with the font
+          // and the list cannot give it the room (audit M12/M13). The header
+          // scrolls with the rows now, so there is nothing left to overflow.
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: _buildSummaryHeader(totalMonthlyMinor, symbol),
               ),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              if (subs.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: true,
+                  child: _buildEmptyState(),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: subs.length,
+                    itemBuilder: (context, index) {
+                      return _buildSubscriptionCard(
+                        subs[index],
+                        symbol,
+                        context,
+                      );
+                    },
+                  ),
+                ),
             ],
           );
         },

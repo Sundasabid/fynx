@@ -103,7 +103,8 @@ class PaginatedListView<T> extends StatelessWidget {
       case PaginatedStatus.error:
         return [
           SliverFillRemaining(
-            hasScrollBody: false,
+            // AppErrorView scrolls itself when it does not fit.
+            hasScrollBody: true,
             child: AppErrorView(
               message: state.errorMessage ?? 'Something went wrong.',
               onRetry: cubit.loadFirstPage,
