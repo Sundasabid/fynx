@@ -27,9 +27,9 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
           state.copyWith(
             isLoading: false,
             vaults: value,
-            totalSavedInVaults: value.fold<double>(
+            totalSavedInVaultsMinor: value.fold<int>(
               0,
-              (total, vault) => total + vault.savedAmount,
+              (total, vault) => total + vault.savedAmountMinor,
             ),
           ),
         );

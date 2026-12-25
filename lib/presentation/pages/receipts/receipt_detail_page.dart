@@ -9,6 +9,7 @@ import '../../../domain/repositories/receipt_repository.dart';
 import '../../bloc/receipt/receipt_bloc.dart';
 import '../../bloc/receipt/receipt_event.dart';
 import '../../../config/themes/app_colors.dart';
+import 'package:penny/core/money/money.dart';
 
 /// The receipt detail route, reached as `/receipts/:id`.
 ///
@@ -281,7 +282,7 @@ class _ReceiptDetailView extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        "Rs. ${receipt.amount.toStringAsFixed(0)}",
+                        'Rs. ${Money.format(receipt.amountMinor)}',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,

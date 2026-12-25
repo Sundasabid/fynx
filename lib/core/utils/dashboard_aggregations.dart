@@ -1,5 +1,17 @@
 import '../../domain/entities/transaction.dart';
 
+/// Sums over a list of transactions the screen already holds.
+///
+/// Every figure is in minor units (paise) and every sum is an `int`, so a
+/// month of entries adds up to the same number however many there are. The
+/// two functions that return a ratio — [getSavingsRate] and the
+/// percent-change pair — are the exceptions, and they say so in their names.
+///
+/// These fold a list in Dart, which is only correct because the list is the
+/// page the screen is already showing. Totals over everything the user has
+/// ever recorded come from `TransactionRepository.getTotalsBetween`, which
+/// the backend computes.
+
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 bool _isInMonth(DateTime dt, DateTime month) {
@@ -8,79 +20,77 @@ bool _isInMonth(DateTime dt, DateTime month) {
   return !dt.isBefore(first) && dt.isBefore(next);
 }
 
-double monthTotalSpend({
+int monthTotalSpendMinor({
   required DateTime month,
   required List<TransactionEntity> transactions,
 }) {
-  double total = 0;
+  var total = 0;
   for (final tx in transactions) {
     if (tx.isIncome) continue;
     if (!_isInMonth(tx.dateTime, month)) continue;
-    total += tx.amount;
+    total += tx.amountMinor;
   }
   return total;
 }
 
-double allTimeTotalSpend({
-  required List<TransactionEntity> transactions,
-}) {
-  double total = 0;
+int allTimeTotalSpendMinor({required List<TransactionEntity> transactions}) {
+  var total = 0;
   for (final tx in transactions) {
     if (tx.isIncome) continue;
-    total += tx.amount;
+    total += tx.amountMinor;
   }
   return total;
 }
 
-double monthTotalIncome({
+int monthTotalIncomeMinor({
   required DateTime month,
   required List<TransactionEntity> transactions,
 }) {
-  double total = 0;
+  var total = 0;
   for (final tx in transactions) {
     if (!tx.isIncome) continue;
     if (!_isInMonth(tx.dateTime, month)) continue;
-    total += tx.amount;
+    total += tx.amountMinor;
   }
   return total;
 }
 
-double allTimeTotalIncome({
-  required List<TransactionEntity> transactions,
-}) {
-  double total = 0;
+int allTimeTotalIncomeMinor({required List<TransactionEntity> transactions}) {
+  var total = 0;
   for (final tx in transactions) {
     if (!tx.isIncome) continue;
-    total += tx.amount;
+    total += tx.amountMinor;
   }
   return total;
 }
 
-Map<DateTime, double> dailySpendForMonth({
+Map<DateTime, int> dailySpendForMonthMinor({
   required DateTime month,
   required List<TransactionEntity> transactions,
 }) {
-  final Map<DateTime, double> out = {};
+  final out = <DateTime, int>{};
   for (final tx in transactions) {
     if (tx.isIncome) continue;
     if (!_isInMonth(tx.dateTime, month)) continue;
 
     final key = _dateOnly(tx.dateTime);
-    out[key] = (out[key] ?? 0) + tx.amount;
+    out[key] = (out[key] ?? 0) + tx.amountMinor;
   }
   return out;
 }
 
+/// A percentage, not an amount: 0 when there is no previous month to
+/// compare against.
 double percentChangeMonthToMonthSpend({
   required DateTime currentMonth,
   required List<TransactionEntity> transactions,
 }) {
   final prevMonth = DateTime(currentMonth.year, currentMonth.month - 1, 1);
-  final current = monthTotalSpend(
+  final current = monthTotalSpendMinor(
     month: currentMonth,
     transactions: transactions,
   );
-  final previous = monthTotalSpend(
+  final previous = monthTotalSpendMinor(
     month: prevMonth,
     transactions: transactions,
   );
@@ -94,11 +104,11 @@ double percentChangeMonthToMonthIncome({
   required List<TransactionEntity> transactions,
 }) {
   final prevMonth = DateTime(currentMonth.year, currentMonth.month - 1, 1);
-  final current = monthTotalIncome(
+  final current = monthTotalIncomeMinor(
     month: currentMonth,
     transactions: transactions,
   );
-  final previous = monthTotalIncome(
+  final previous = monthTotalIncomeMinor(
     month: prevMonth,
     transactions: transactions,
   );
@@ -107,56 +117,52 @@ double percentChangeMonthToMonthIncome({
   return ((current - previous) / previous) * 100.0;
 }
 
-double getSavingsRate({
-  required double income,
-  required double expense,
-}) {
-  if (income <= 0) return 0;
-  final rate = ((income - expense) / income) * 100;
+/// What share of income was kept, as a percentage from -100 to 100.
+double getSavingsRate({required int incomeMinor, required int expenseMinor}) {
+  if (incomeMinor <= 0) return 0;
+  final rate = ((incomeMinor - expenseMinor) / incomeMinor) * 100;
   return rate.clamp(-100.0, 100.0);
 }
 
-Map<String, double> getTopSpendingCategories({
+Map<String, int> getTopSpendingCategoriesMinor({
   required List<TransactionEntity> transactions,
   int limit = 5,
 }) {
-  final Map<String, double> categories = {};
+  final categories = <String, int>{};
   for (final tx in transactions) {
     if (tx.isIncome) continue;
-    categories[tx.category] = (categories[tx.category] ?? 0) + tx.amount;
+    categories[tx.category] =
+        (categories[tx.category] ?? 0) + tx.amountMinor;
   }
 
   final sortedEntries = categories.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
 
-  final Map<String, double> result = {};
+  final result = <String, int>{};
   for (var i = 0; i < sortedEntries.length && i < limit; i++) {
     result[sortedEntries[i].key] = sortedEntries[i].value;
   }
   return result;
 }
 
-/// Returns daily net cash flow for the last [days] days
-Map<DateTime, double> getDailyNetCashFlow({
+/// Daily net cash flow for the last [days] days, in minor units.
+Map<DateTime, int> getDailyNetCashFlowMinor({
   required List<TransactionEntity> transactions,
   int days = 7,
 }) {
-  final Map<DateTime, double> flow = {};
+  final flow = <DateTime, int>{};
   final now = _dateOnly(DateTime.now());
-  
-  // Initialize map with dates for the last X days
-  for (int i = 0; i < days; i++) {
+
+  for (var i = 0; i < days; i++) {
     flow[now.subtract(Duration(days: i))] = 0;
   }
 
   for (final tx in transactions) {
     final txDate = _dateOnly(tx.dateTime);
     if (flow.containsKey(txDate)) {
-      if (tx.isIncome) {
-        flow[txDate] = (flow[txDate] ?? 0) + tx.amount;
-      } else {
-        flow[txDate] = (flow[txDate] ?? 0) - tx.amount;
-      }
+      flow[txDate] = tx.isIncome
+          ? (flow[txDate] ?? 0) + tx.amountMinor
+          : (flow[txDate] ?? 0) - tx.amountMinor;
     }
   }
   return flow;

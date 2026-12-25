@@ -285,8 +285,10 @@ class _CopilotViewState extends State<_CopilotView> {
                           ),
                           const SizedBox(height: 12),
                           ForecastChart(
-                            actualDailySpend: state.actualDailySpend,
-                            projectedMonthEnd: state.projectedMonthEnd,
+                            actualDailySpendMinor:
+                                state.actualDailySpendMinor,
+                            projectedMonthEndMinor:
+                                state.projectedMonthEndMinor,
                           ),
                           const SizedBox(height: 28),
 
@@ -298,7 +300,7 @@ class _CopilotViewState extends State<_CopilotView> {
                           const SizedBox(height: 12),
                           SubscriptionCard(
                             subscriptions: state.subscriptions,
-                            totalFixedCosts: state.totalFixedCosts,
+                            totalFixedCostsMinor: state.totalFixedCostsMinor,
                           ),
                           const SizedBox(height: 40),
                         ],
@@ -344,9 +346,13 @@ class _CopilotViewState extends State<_CopilotView> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => AddPurchaseSheet(
-        onAdd: (name, amount, date) {
+        onAdd: (name, amountMinor, date) {
           context.read<CopilotBloc>().add(
-            AddPlannedPurchase(name: name, amount: amount, targetDate: date),
+            AddPlannedPurchase(
+              name: name,
+              amountMinor: amountMinor,
+              targetDate: date,
+            ),
           );
         },
       ),

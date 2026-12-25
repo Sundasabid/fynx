@@ -41,12 +41,12 @@ class FirestoreVaultRepository implements VaultRepository {
               VaultEntity(
                 id: doc.id,
                 name: data['name'] ?? 'Vault',
-                targetAmountMinor: Money.fromJson(
-                  data['targetAmountMinor'] ?? data['targetAmount'],
-                ),
-                savedAmountMinor: Money.fromJson(
-                  data['savedAmountMinor'] ?? data['savedAmount'],
-                ),
+                targetAmountMinor: data['targetAmountMinor'] != null
+          ? Money.fromJson(data['targetAmountMinor'])
+          : Money.fromLegacyMajor(data['targetAmount']),
+                savedAmountMinor: data['savedAmountMinor'] != null
+          ? Money.fromJson(data['savedAmountMinor'])
+          : Money.fromLegacyMajor(data['savedAmount']),
                 colorHex: data['colorHex'] ?? '0xFF2196F3',
                 iconName: data['iconName'] ?? 'savings',
                 createdAt:

@@ -62,13 +62,17 @@ class AuthForgotPasswordRequested extends AuthEvent {
 }
 
 class AuthFinancialProfileUpdated extends AuthEvent {
-  final double? monthlyIncome;
+  /// In minor units (paise). See [Money].
+  final int? monthlyIncomeMinor;
   final String? currency;
 
-  const AuthFinancialProfileUpdated({this.monthlyIncome, this.currency});
+  const AuthFinancialProfileUpdated({
+    this.monthlyIncomeMinor,
+    this.currency,
+  });
 
   @override
-  List<Object?> get props => [monthlyIncome, currency];
+  List<Object?> get props => [monthlyIncomeMinor, currency];
 }
 
 /// Saves the user's own profile fields through the repository (audit H3/H11),

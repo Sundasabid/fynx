@@ -30,15 +30,15 @@ class InMemoryTransactionRepository implements TransactionRepository {
   Future<Result<void>> deleteTransaction({
     required String transactionId,
     required String category,
-    required double budgetImpact,
+    required int budgetImpactMinor,
   }) async {
     _store.removeWhere((tx) => tx.id == transactionId);
-    budgetRefunds.add(MapEntry(category, budgetImpact));
+    budgetRefunds.add(MapEntry(category, budgetImpactMinor));
     return const Ok(null);
   }
 
   /// What each delete asked to give back, for assertions.
-  final List<MapEntry<String, double>> budgetRefunds = [];
+  final List<MapEntry<String, int>> budgetRefunds = [];
 
   @override
   Future<Result<PageResult<TransactionEntity>>> getTransactionPage(
@@ -89,22 +89,23 @@ class InMemoryTransactionRepository implements TransactionRepository {
     final rows = _newestFirst
         .where((tx) => !tx.dateTime.isBefore(from) && tx.dateTime.isBefore(to))
         .toList();
-    var income = 0.0;
-    var expense = 0.0;
-    final byCategory = <String, double>{};
+    var incomeMinor = 0;
+    var expenseMinor = 0;
+    final byCategoryMinor = <String, int>{};
     for (final tx in rows) {
       if (tx.isIncome) {
-        income += tx.amount;
+        incomeMinor += tx.amountMinor;
       } else {
-        expense += tx.amount;
-        byCategory[tx.category] = (byCategory[tx.category] ?? 0) + tx.amount;
+        expenseMinor += tx.amountMinor;
+        byCategoryMinor[tx.category] =
+            (byCategoryMinor[tx.category] ?? 0) + tx.amountMinor;
       }
     }
     return Ok(
       TransactionTotals(
-        income: income,
-        expense: expense,
-        byCategory: byCategory,
+        incomeMinor: incomeMinor,
+        expenseMinor: expenseMinor,
+        byCategoryMinor: byCategoryMinor,
         count: rows.length,
       ),
     );

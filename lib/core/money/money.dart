@@ -61,28 +61,38 @@ abstract final class Money {
     return sign * total;
   }
 
-  /// Reads a money value out of JSON or a database row.
+  /// Reads a money value that is already in minor units.
   ///
-  /// The API sends an integer, but a stored document from an older build may
-  /// hold a `double` in major units. A non-integer is read as major units and
-  /// converted, because that is the only thing it can have meant.
+  /// The field's name says the unit, not the value's shape: a JSON number
+  /// arrives as `1250` or `1250.0` for the same amount, and both mean 12.50.
+  /// Anything fractional is rounded, because a tenth of a paisa is not a
+  /// figure anyone can be shown.
   static int fromJson(Object? value, {int fallback = 0}) {
     if (value is int) return value;
-    if (value is double) {
-      // A whole double is still minor units: 1250.0 came from an int that
-      // went through JSON. A fractional one is major units from before the
-      // migration.
-      return value == value.roundToDouble()
-          ? value.toInt()
-          : (value * minorUnitsPerMajor).round();
-    }
-    if (value is String) return tryParse(value) ?? fallback;
+    if (value is double) return value.isFinite ? value.round() : fallback;
+    if (value is String) return int.tryParse(value) ?? fallback;
     return fallback;
   }
 
   /// Reads a value that is allowed to be absent.
   static int? fromJsonOrNull(Object? value) =>
       value == null ? null : fromJson(value);
+
+  /// Reads a figure written by a build from before minor units, where the
+  /// stored number was in major units: `1250.75` meant 1,250.75, not 12.5075.
+  ///
+  /// Only for the old field name. A reader that guessed from the value
+  /// instead would read a whole `1250.0` as 12.50 and be wrong by a hundred
+  /// on every round number — which is most of them.
+  static int fromLegacyMajor(Object? value, {int fallback = 0}) {
+    if (value is num) return value.isFinite ? fromMajor(value) : fallback;
+    if (value is String) return tryParse(value) ?? fallback;
+    return fallback;
+  }
+
+  /// [fromLegacyMajor] for a field that is allowed to be absent.
+  static int? fromLegacyMajorOrNull(Object? value) =>
+      value == null ? null : fromLegacyMajor(value);
 
   // ---------------------------------------------------------- formatting ---
 

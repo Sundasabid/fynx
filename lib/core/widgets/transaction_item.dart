@@ -7,6 +7,7 @@ import '../../presentation/bloc/auth/auth_bloc.dart';
 import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
 import '../utils/currency_helper.dart';
+import 'package:penny/core/money/money.dart';
 
 class TransactionItem extends StatelessWidget {
   final TransactionEntity tx;
@@ -126,7 +127,7 @@ class TransactionItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '$amountPrefix $symbol ${_formatPkr(tx.amount)}',
+                '$amountPrefix $symbol ${Money.format(tx.amountMinor)}',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   color: amountColor,
@@ -170,14 +171,4 @@ class TransactionItem extends StatelessWidget {
     }
   }
 
-  static String _formatPkr(double v) {
-    final s = v.toStringAsFixed(0);
-    final chars = s.split('').reversed.toList();
-    final out = <String>[];
-    for (var i = 0; i < chars.length; i++) {
-      if (i != 0 && i % 3 == 0) out.add(',');
-      out.add(chars[i]);
-    }
-    return out.reversed.join();
-  }
 }

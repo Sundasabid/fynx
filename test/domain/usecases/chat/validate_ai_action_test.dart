@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penny/core/money/money.dart';
 import 'package:penny/domain/entities/ai_action.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/usecases/chat/validate_ai_action.dart';
@@ -6,12 +7,22 @@ import 'package:penny/domain/usecases/chat/validate_ai_action.dart';
 /// The user's own categories. Anything outside this list must be refused.
 const _categories = ['Groceries', 'Dining', 'Transport'];
 
-TransactionEntity _tx(String id, {String merchant = 'Imtiaz', double amount = 1500}) =>
+/// The cap as the model would write it: the tool schema is in major units.
+const _maxAmountMajor =
+    AiActionValidator.maxAmountMinor / Money.minorUnitsPerMajor;
+const _maxMonthlyIncomeMajor =
+    AiActionValidator.maxMonthlyIncomeMinor / Money.minorUnitsPerMajor;
+
+TransactionEntity _tx(
+  String id, {
+  String merchant = 'Imtiaz',
+  num amount = 1500,
+}) =>
     TransactionEntity(
       id: id,
       merchant: merchant,
       category: 'Groceries',
-      amount: amount,
+      amountMinor: Money.fromMajor(amount),
       dateTime: DateTime(2026, 12, 1),
       paymentMethod: 'Cash',
       isIncome: false,
@@ -92,7 +103,7 @@ void main() {
     test('an amount above the cap is refused', () {
       expect(
         _validate('add_transaction', {
-          'amount': AiActionValidator.maxAmount + 1,
+          'amount': _maxAmountMajor + 1,
           'category': 'Dining',
           'isIncome': false,
         }),
@@ -100,10 +111,25 @@ void main() {
       );
     });
 
+    test("the model's extra decimal places are rounded, not refused", () {
+      final result = _validate('add_transaction', {
+        'amount': 12.345,
+        'category': 'Dining',
+        'isIncome': false,
+      });
+
+      expect(result, isA<AiActionAccepted>());
+      final action = (result as AiActionAccepted).action as AddTransactionAction;
+      // 12.345 major units, rounded to the nearest minor unit. A figure the
+      // user typed with three decimals would be refused instead — the model's
+      // precision is not a signal of intent (see Money.tryParse).
+      expect(action.amountMinor, 1235);
+    });
+
     test('the cap itself is accepted', () {
       expect(
         _validate('add_transaction', {
-          'amount': AiActionValidator.maxAmount,
+          'amount': _maxAmountMajor,
           'category': 'Dining',
           'isIncome': false,
         }),
@@ -187,7 +213,7 @@ void main() {
           (result as AiActionAccepted).action as DeleteTransactionAction;
       expect(action.transactionId, 'tx-2');
       expect(action.merchant, 'Shell');
-      expect(action.amount, 4200);
+      expect(action.amountMinor, Money.fromMajor(4200));
     });
   });
 
@@ -202,7 +228,7 @@ void main() {
           isA<AiActionRejected>());
       expect(
         _validate('update_income',
-            {'monthlyIncome': AiActionValidator.maxMonthlyIncome + 1}),
+            {'monthlyIncome': _maxMonthlyIncomeMajor + 1}),
         isA<AiActionRejected>(),
       );
     });
@@ -255,14 +281,19 @@ void main() {
     test('every action type has a title, a button label and details', () {
       final actions = <AiAction>[
         const AddTransactionAction(
-            amount: 500, category: 'Dining', isIncome: false, merchant: 'Cafe'),
+          amountMinor: 50000,
+          category: 'Dining',
+          isIncome: false,
+          merchant: 'Cafe',
+        ),
         const DeleteTransactionAction(
-            transactionId: 'tx-1',
-            merchant: 'Shell',
-            amount: 4200,
-            isIncome: false),
-        const AddBudgetAction(category: 'Groceries', limit: 20000),
-        const UpdateIncomeAction(monthlyIncome: 150000),
+          transactionId: 'tx-1',
+          merchant: 'Shell',
+          amountMinor: 420000,
+          isIncome: false,
+        ),
+        const AddBudgetAction(category: 'Groceries', limitMinor: 2000000),
+        const UpdateIncomeAction(monthlyIncomeMinor: 15000000),
       ];
 
       for (final action in actions) {
@@ -276,15 +307,24 @@ void main() {
     test('delete and income changes are flagged for emphasis', () {
       expect(
         const DeleteTransactionAction(
-                transactionId: 't', merchant: 'm', amount: 1, isIncome: false)
-            .isDestructive,
+          transactionId: 't',
+          merchant: 'm',
+          amountMinor: 1,
+          isIncome: false,
+        ).isDestructive,
         isTrue,
       );
-      expect(const UpdateIncomeAction(monthlyIncome: 1).isDestructive, isTrue);
+      expect(
+        const UpdateIncomeAction(monthlyIncomeMinor: 1).isDestructive,
+        isTrue,
+      );
       expect(
         const AddTransactionAction(
-                amount: 1, category: 'Dining', isIncome: false, merchant: 'm')
-            .isDestructive,
+          amountMinor: 1,
+          category: 'Dining',
+          isIncome: false,
+          merchant: 'm',
+        ).isDestructive,
         isFalse,
       );
     });

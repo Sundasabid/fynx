@@ -13,6 +13,7 @@ import '../../bloc/forwarded_sms/forwarded_sms_event.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/sms_forward_process_helper.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import 'package:penny/core/money/money.dart';
 
 enum _SmsStage { paste, processing, review, error }
 
@@ -95,7 +96,10 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
     }
 
     _merchantController.text = (data['merchantName'] as String?) ?? 'Unknown Merchant';
-    _amountController.text = ((data['amount'] as num?)?.toDouble() ?? 0.0).toString();
+    // The parser answers in major units, which is what the field shows.
+    _amountController.text = Money.toInput(
+      data['amount'] is num ? Money.fromMajor(data['amount'] as num) : 0,
+    );
     _selectedCategory = (data['category'] as String?) ?? 'Others';
     _isIncome = data['isIncome'] == true;
     final dateStr = data['date'] as String?;
@@ -130,8 +134,8 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
   }
 
   void _confirm() {
-    final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
-    if (amount <= 0 || _merchantController.text.trim().isEmpty) {
+    final amountMinor = Money.tryParse(_amountController.text) ?? 0;
+    if (amountMinor <= 0 || _merchantController.text.trim().isEmpty) {
       AppToast.warning(context, 'Amount and merchant name are required.');
       return;
     }
@@ -140,7 +144,7 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
       context,
       rawText: _rawTextController.text.trim(),
       merchantName: _merchantController.text.trim(),
-      amount: amount,
+      amountMinor: amountMinor,
       category: _selectedCategory,
       isIncome: _isIncome,
       dateTime: _selectedDate,

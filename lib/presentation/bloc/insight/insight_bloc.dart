@@ -7,6 +7,7 @@ import '../../../domain/repositories/chat_repository.dart';
 import '../transaction_bloc.dart';
 import 'insight_event.dart';
 import 'insight_state.dart';
+import 'package:penny/core/money/money.dart';
 
 class InsightBloc extends Bloc<InsightEvent, InsightState> {
   final TransactionBloc transactionBloc;
@@ -202,8 +203,11 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
       return "$greeting! You haven't spent anything yet today. Keep the streak going!";
     }
 
-    final totalToday = todayTxs.fold(0.0, (sum, t) => sum + t.amount);
-    if (totalToday > 5000) {
+    final totalTodayMinor = todayTxs.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
+    if (totalTodayMinor > 5000 * Money.minorUnitsPerMajor) {
       return "$greeting! A busy spending day. Fynx is here to help you stay on track.";
     }
 

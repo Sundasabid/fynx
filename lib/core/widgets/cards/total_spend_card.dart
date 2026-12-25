@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../utils/dashboard_aggregations.dart';
 import '../../../domain/entities/transaction.dart';
+import 'package:penny/core/money/money.dart';
 
 class TotalSpendCard extends StatefulWidget {
   const TotalSpendCard({
@@ -83,14 +84,16 @@ class _TotalSpendCardState extends State<TotalSpendCard>
 
   @override
   Widget build(BuildContext context) {
-    double totalSpend = 0;
+    int totalSpendMinor = 0;
     double pct = 0;
 
     if (_isAllTime) {
-      totalSpend = allTimeTotalSpend(transactions: widget.transactions);
+      totalSpendMinor = allTimeTotalSpendMinor(
+        transactions: widget.transactions,
+      );
       pct = 0;
     } else {
-      totalSpend = monthTotalSpend(
+      totalSpendMinor = monthTotalSpendMinor(
         month: _selectedMonth,
         transactions: widget.transactions,
       );
@@ -372,7 +375,10 @@ class _TotalSpendCardState extends State<TotalSpendCard>
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    _formatWithCommas(totalSpend.round()),
+                                    Money.format(
+                                      totalSpendMinor,
+                                      showDecimals: false,
+                                    ),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 48,
@@ -405,16 +411,6 @@ class _TotalSpendCardState extends State<TotalSpendCard>
     );
   }
 
-  static String _formatWithCommas(int n) {
-    final s = n.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      final idxFromEnd = s.length - i;
-      buf.write(s[i]);
-      if (idxFromEnd > 1 && idxFromEnd % 3 == 1) buf.write(',');
-    }
-    return buf.toString();
-  }
 }
 
 class _CardPatternPainter extends CustomPainter {

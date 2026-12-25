@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penny/core/money/money.dart';
 import 'package:penny/core/utils/analytics_aggregator.dart';
 import 'package:penny/core/utils/export_service.dart';
 import 'package:penny/domain/entities/transaction.dart';
@@ -11,7 +12,7 @@ void main() {
           id: '1',
           merchant: 'Corner Store',
           category: 'Groceries',
-          amount: 450.5,
+          amountMinor: Money.fromMajor(450.5),
           dateTime: DateTime(2026, 3, 10, 14, 30),
           paymentMethod: 'Cash',
         ),
@@ -19,7 +20,7 @@ void main() {
           id: '2',
           merchant: 'Employer',
           category: 'Salary',
-          amount: 50000,
+          amountMinor: Money.fromMajor(50000),
           dateTime: DateTime(2026, 3, 1, 9, 0),
           paymentMethod: 'Bank',
         ),
@@ -32,10 +33,10 @@ void main() {
       expect(lines[1], contains('Corner Store'));
       expect(lines[1], contains('Groceries'));
       expect(lines[1], contains('Expense'));
-      expect(lines[1], contains('450.5'));
+      expect(lines[1], contains('450.50'));
       expect(lines[2], contains('Employer'));
       expect(lines[2], contains('Income'));
-      expect(lines[2], contains('50000'));
+      expect(lines[2], contains('50000.00'));
     });
 
     test('produces just the header row for an empty transaction list', () {
@@ -51,7 +52,7 @@ void main() {
           id: '1',
           merchant: 'Smith, Jones & Co',
           category: 'Services',
-          amount: 100,
+          amountMinor: Money.fromMajor(100),
           dateTime: DateTime(2026, 3, 10),
           paymentMethod: 'Card',
         ),
@@ -68,20 +69,24 @@ void main() {
     test('includes both the category breakdown and monthly trends sections', () {
       final csv = ExportService.analyticsSummaryCsv(
         categoryTotals: const [
-          CategoryTotal(category: 'Food', total: 1200),
-          CategoryTotal(category: 'Transport', total: 800),
+          CategoryTotal(category: 'Food', totalMinor: 120000),
+          CategoryTotal(category: 'Transport', totalMinor: 80000),
         ],
         monthlyTotals: [
-          MonthlyTotal(month: DateTime(2026, 2, 1), income: 50000, expense: 20000),
+          MonthlyTotal(
+            month: DateTime(2026, 2, 1),
+            incomeMinor: 5000000,
+            expenseMinor: 2000000,
+          ),
         ],
       );
 
       expect(csv, contains('Category Breakdown'));
       expect(csv, contains('Food'));
-      expect(csv, contains('1200'));
+      expect(csv, contains('1200.00'));
       expect(csv, contains('Monthly Trends'));
       expect(csv, contains('February 2026'));
-      expect(csv, contains('50000'));
+      expect(csv, contains('50000.00'));
     });
   });
 }

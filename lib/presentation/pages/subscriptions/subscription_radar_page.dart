@@ -13,6 +13,7 @@ import '../../bloc/subscription/subscription_event.dart';
 import '../../bloc/subscription/subscription_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class SubscriptionRadarPage extends StatefulWidget {
   const SubscriptionRadarPage({super.key});
@@ -62,20 +63,25 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
 
           final subs = state.subscriptions;
 
-          double totalMonthly = 0.0;
-          for (var s in subs) {
-            if (s.cycle == BillingCycle.monthly) {
-              totalMonthly += s.amount;
-            } else if (s.cycle == BillingCycle.yearly) {
-              totalMonthly += s.amount / 12;
-            } else if (s.cycle == BillingCycle.weekly) {
-              totalMonthly += s.amount * 4;
+          // What the subscriptions cost in a month, normalised: a yearly
+          // bill is divided, a weekly one multiplied. Integer division
+          // truncates the odd paisa, which is the right side to err on for
+          // a figure the user reads as "about this much a month".
+          var totalMonthlyMinor = 0;
+          for (final s in subs) {
+            switch (s.cycle) {
+              case BillingCycle.monthly:
+                totalMonthlyMinor += s.amountMinor;
+              case BillingCycle.yearly:
+                totalMonthlyMinor += s.amountMinor ~/ 12;
+              case BillingCycle.weekly:
+                totalMonthlyMinor += s.amountMinor * 4;
             }
           }
 
           return Column(
             children: [
-              _buildSummaryHeader(totalMonthly, symbol),
+              _buildSummaryHeader(totalMonthlyMinor, symbol),
               const SizedBox(height: 16),
               Expanded(
                 child: subs.isEmpty
@@ -109,7 +115,7 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
     );
   }
 
-  Widget _buildSummaryHeader(double total, String symbol) {
+  Widget _buildSummaryHeader(int totalMinor, String symbol) {
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(24),
@@ -141,7 +147,7 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '$symbol${total.toStringAsFixed(2)}',
+            '$symbol${Money.format(totalMinor)}',
             style: const TextStyle(
               fontSize: 42,
               fontWeight: FontWeight.bold,
@@ -236,7 +242,7 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '$symbol${sub.amount.toStringAsFixed(2)}',
+                  '$symbol${Money.format(sub.amountMinor)}',
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,

@@ -6,6 +6,7 @@ import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/currency_helper.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import 'package:penny/core/money/money.dart';
 
 class FinancialProfilePage extends StatefulWidget {
   const FinancialProfilePage({super.key});
@@ -25,7 +26,10 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
     super.initState();
     final user = context.read<AuthBloc>().state.user;
     if (user.isNotEmpty) {
-      _incomeCtrl.text = user.monthlyIncome?.toStringAsFixed(0) ?? '';
+      final incomeMinor = user.monthlyIncomeMinor;
+      _incomeCtrl.text = incomeMinor == null
+          ? ''
+          : Money.toInput(incomeMinor);
       _selectedCurrency = user.currency ?? 'PKR';
     }
   }
@@ -37,11 +41,11 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
   }
 
   void _save() {
-    final income = double.tryParse(_incomeCtrl.text.trim());
+    final incomeMinor = Money.tryParse(_incomeCtrl.text);
 
     context.read<AuthBloc>().add(
       AuthFinancialProfileUpdated(
-        monthlyIncome: income,
+        monthlyIncomeMinor: incomeMinor,
         currency: _selectedCurrency,
       ),
     );

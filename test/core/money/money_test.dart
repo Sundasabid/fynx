@@ -55,25 +55,51 @@ void main() {
       expect(Money.fromJson(-1250), -1250);
     });
 
-    test('reads a fractional double as the major units it must have been', () {
-      expect(Money.fromJson(12.5), 1250);
-      expect(Money.fromJson(12.55), 1255);
-    });
-
-    test('reads a whole double as minor units, as JSON would have sent it', () {
+    test('takes a whole double as minor units too', () {
+      // JSON has one number type: 1250 and 1250.0 are the same amount.
       expect(Money.fromJson(1250.0), 1250);
+      expect(Money.fromJson(1250.4), 1250);
     });
 
     test('falls back when the value is missing or unreadable', () {
       expect(Money.fromJson(null), 0);
       expect(Money.fromJson('nonsense'), 0);
       expect(Money.fromJson(null, fallback: 500), 500);
+      expect(Money.fromJson(double.nan), 0);
+      expect(Money.fromJson(double.infinity), 0);
       expect(Money.fromJsonOrNull(null), isNull);
       expect(Money.fromJsonOrNull(1250), 1250);
     });
 
-    test('reads a numeric string', () {
-      expect(Money.fromJson('12.50'), 1250);
+    test('reads a string of minor units', () {
+      expect(Money.fromJson('1250'), 1250);
+    });
+  });
+
+  group('Money.fromLegacyMajor', () {
+    test('reads the old field as the major units it held', () {
+      expect(Money.fromLegacyMajor(1250), 125000);
+      expect(Money.fromLegacyMajor(1250.75), 125075);
+      expect(Money.fromLegacyMajor(0), 0);
+    });
+
+    test('is not the same reading as fromJson, and must not be', () {
+      // The field name says the unit. A reader that guessed from the value
+      // would see a whole 1250.0 and answer 12.50 — wrong by a hundred on
+      // every round figure, which is most of them.
+      expect(Money.fromJson(1250.0), isNot(Money.fromLegacyMajor(1250.0)));
+    });
+
+    test('falls back when the value is missing or unreadable', () {
+      expect(Money.fromLegacyMajor(null), 0);
+      expect(Money.fromLegacyMajor('nonsense'), 0);
+      expect(Money.fromLegacyMajor(double.nan), 0);
+      expect(Money.fromLegacyMajorOrNull(null), isNull);
+      expect(Money.fromLegacyMajorOrNull(12.5), 1250);
+    });
+
+    test('reads a string written the way a person would', () {
+      expect(Money.fromLegacyMajor('1,250.75'), 125075);
     });
   });
 

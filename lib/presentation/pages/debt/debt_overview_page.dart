@@ -11,6 +11,7 @@ import '../../../core/widgets/penny_outline_button.dart';
 import '../../../config/themes/app_dimens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class DebtOverviewPage extends StatelessWidget {
   const DebtOverviewPage({super.key});
@@ -48,13 +49,13 @@ class DebtOverviewPage extends StatelessWidget {
                 .where((d) => d.type == DebtType.borrowed && !d.isSettled)
                 .toList();
 
-            final totalLended = lended.fold(
-              0.0,
-              (sum, item) => sum + item.amount,
+            final totalLendedMinor = lended.fold(
+              0,
+              (total, item) => total + item.amountMinor,
             );
-            final totalBorrowed = borrowed.fold(
-              0.0,
-              (sum, item) => sum + item.amount,
+            final totalBorrowedMinor = borrowed.fold(
+              0,
+              (total, item) => total + item.amountMinor,
             );
 
             return CustomScrollView(
@@ -66,14 +67,14 @@ class DebtOverviewPage extends StatelessWidget {
                       children: [
                         _buildSummaryCard(
                           "LENDED",
-                          totalLended,
+                          totalLendedMinor,
                           const Color(0xFF00FF88),
                           isDark,
                         ),
                         const SizedBox(width: 12),
                         _buildSummaryCard(
                           "BORROWED",
-                          totalBorrowed,
+                          totalBorrowedMinor,
                           Colors.orangeAccent,
                           isDark,
                         ),
@@ -143,7 +144,7 @@ class DebtOverviewPage extends StatelessWidget {
 
   Widget _buildSummaryCard(
     String label,
-    double amount,
+    int amountMinor,
     Color color,
     bool isDark,
   ) {
@@ -169,7 +170,7 @@ class DebtOverviewPage extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              NumberFormat.simpleCurrency(decimalDigits: 0).format(amount),
+              Money.format(amountMinor, showDecimals: false),
               style: TextStyle(
                 color: isDark ? Colors.white : Colors.black87,
                 fontSize: 24,
@@ -239,9 +240,7 @@ class DebtOverviewPage extends StatelessWidget {
                 ),
               ),
               Text(
-                NumberFormat.simpleCurrency(
-                  decimalDigits: 1,
-                ).format(debt.amount),
+                Money.format(debt.amountMinor),
                 style: TextStyle(
                   color: color,
                   fontWeight: FontWeight.w900,
@@ -263,7 +262,7 @@ class DebtOverviewPage extends StatelessWidget {
                     () => CommunicationHelper.sendReminder(
                       phoneNumber: debt.phoneNumber!,
                       personName: debt.personName,
-                      amount: debt.amount,
+                      amountMinor: debt.amountMinor,
                       isLended: true,
                     ),
                   ),

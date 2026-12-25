@@ -13,6 +13,7 @@ import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class SmsHistoryPage extends StatefulWidget {
   const SmsHistoryPage({super.key});
@@ -130,9 +131,10 @@ class _SmsHistoryTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            if (record.amount != null)
+            if (record.amountMinor != null)
               Text(
-                '${record.isIncome == true ? '+' : '-'} ${record.amount!.round()}',
+                '${record.isIncome == true ? '+' : '-'} '
+                '${Money.format(record.amountMinor!)}',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: record.isIncome == true ? AppColors.neon : AppColors.danger,

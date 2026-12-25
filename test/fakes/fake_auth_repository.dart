@@ -36,7 +36,7 @@ class FakeAuthRepositoryBase implements AuthRepository {
 
   @override
   Future<Result<void>> updateFinancialProfile({
-    double? monthlyIncome,
+    int? monthlyIncomeMinor,
     String? currency,
   }) => throw UnimplementedError();
 

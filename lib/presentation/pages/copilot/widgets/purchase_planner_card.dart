@@ -5,6 +5,7 @@ import '../../../../domain/entities/planned_purchase.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class PurchasePlannerCard extends StatelessWidget {
   final PlannedPurchase purchase;
@@ -74,7 +75,8 @@ class PurchasePlannerCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${purchase.amount.round()} PKR • ${daysLeft > 0 ? "$daysLeft days remaining" : "Goal reached!"}',
+                      '${Money.format(purchase.amountMinor)} PKR • '
+                      '${daysLeft > 0 ? "$daysLeft days remaining" : "Goal reached!"}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: Colors.grey,

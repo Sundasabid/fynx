@@ -9,6 +9,7 @@ import '../../domain/entities/transaction.dart';
 import '../widgets/feedback/app_toast.dart';
 import 'package:uuid/uuid.dart';
 import 'app_logger.dart';
+import 'package:penny/core/money/money.dart';
 
 class ReceiptProcessHelper {
   static void processScanResult(BuildContext context, Map<String, dynamic> result) {
@@ -32,8 +33,10 @@ class ReceiptProcessHelper {
         ? (result['merchantName'] as String)
         : 'Unknown Merchant';
     
+    // The scanner reports major units, as the AI read them off the
+    // receipt, so convert once here at the edge.
     final rawAmount = result['amount'] ?? result['totalAmount'];
-    final amount = (rawAmount as num?)?.toDouble() ?? 0.0;
+    final amountMinor = rawAmount is num ? Money.fromMajor(rawAmount) : 0;
     
     final category = (result['category'] as String?)?.trim().isNotEmpty == true
         ? (result['category'] as String)
@@ -49,7 +52,7 @@ class ReceiptProcessHelper {
         receiptId: receiptId,
         imagePath: imagePath,
         merchantName: merchantName,
-        amount: amount,
+        amountMinor: amountMinor,
         category: category,
         dateTime: dateTime,
       ),
@@ -69,7 +72,7 @@ class ReceiptProcessHelper {
           id: 'tx_$receiptId',
           merchant: merchantName,
           category: category,
-          amount: amount,
+          amountMinor: amountMinor,
           dateTime: dateTime,
           paymentMethod: 'Cash',
           isIncome: false,

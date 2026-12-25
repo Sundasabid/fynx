@@ -17,6 +17,7 @@ import '../../../domain/entities/category.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../../core/utils/currency_helper.dart';
+import 'package:penny/core/money/money.dart';
 
 class BalancePage extends StatefulWidget {
   const BalancePage({super.key});
@@ -59,30 +60,31 @@ class _BalancePageState extends State<BalancePage> {
                     );
                     final symbol = CurrencyHelper.getSymbol(userCurrency);
 
-                    double totalIncome = 0;
-                    double totalExpense = 0;
+                    var totalIncomeMinor = 0;
+                    var totalExpenseMinor = 0;
                     for (final tx in filteredTxs) {
                       if (tx.isIncome) {
-                        totalIncome += tx.amount;
+                        totalIncomeMinor += tx.amountMinor;
                       } else {
-                        totalExpense += tx.amount;
+                        totalExpenseMinor += tx.amountMinor;
                       }
                     }
 
-                    final balance = totalIncome - totalExpense;
+                    final balanceMinor = totalIncomeMinor - totalExpenseMinor;
 
                     // Safe to Spend Logic
-                    final lockedInVaults = vaultState.totalSavedInVaults;
-                    final safeToSpend = balance - lockedInVaults;
+                    final lockedInVaultsMinor =
+                        vaultState.totalSavedInVaultsMinor;
+                    final safeToSpendMinor = balanceMinor - lockedInVaultsMinor;
 
                     final savingsRate = getSavingsRate(
-                      income: totalIncome,
-                      expense: totalExpense,
+                      incomeMinor: totalIncomeMinor,
+                      expenseMinor: totalExpenseMinor,
                     );
-                    final topCategories = getTopSpendingCategories(
+                    final topCategories = getTopSpendingCategoriesMinor(
                       transactions: filteredTxs,
                     );
-                    final dailyFlow = getDailyNetCashFlow(
+                    final dailyFlow = getDailyNetCashFlowMinor(
                       transactions: allTxs,
                       days: 7,
                     );
@@ -97,15 +99,19 @@ class _BalancePageState extends State<BalancePage> {
                         // Balance Card (Overhauled for Vaults)
                         _buildBalanceCard(
                           isDark,
-                          balance,
-                          lockedInVaults,
-                          safeToSpend,
+                          balanceMinor,
+                          lockedInVaultsMinor,
+                          safeToSpendMinor,
                           symbol,
                         ),
                         const SizedBox(height: 24),
 
                         // Quick Stats
-                        _buildQuickStats(totalIncome, totalExpense, symbol),
+                        _buildQuickStats(
+                          totalIncomeMinor,
+                          totalExpenseMinor,
+                          symbol,
+                        ),
                         const SizedBox(height: 32),
 
                         // Cash Flow Chart
@@ -177,9 +183,9 @@ class _BalancePageState extends State<BalancePage> {
 
   Widget _buildBalanceCard(
     bool isDark,
-    double balance,
-    double locked,
-    double safe,
+    int balanceMinor,
+    int lockedMinor,
+    int safeMinor,
     String symbol,
   ) {
     return Container(
@@ -286,7 +292,7 @@ class _BalancePageState extends State<BalancePage> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          _formatWithCommas(safe.round()),
+                          Money.format(safeMinor),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 56,
@@ -327,7 +333,7 @@ class _BalancePageState extends State<BalancePage> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                '$symbol ${_formatWithCommas(balance.round())}',
+                                '$symbol ${Money.format(balanceMinor)}',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 17,
@@ -368,7 +374,8 @@ class _BalancePageState extends State<BalancePage> {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    '$symbol ${_formatWithCommas(locked.round())}',
+                                    '$symbol '
+                                    '${Money.format(lockedMinor)}',
                                     style: const TextStyle(
                                       color: Colors.orangeAccent,
                                       fontSize: 17,
@@ -392,13 +399,17 @@ class _BalancePageState extends State<BalancePage> {
     );
   }
 
-  Widget _buildQuickStats(double income, double expense, String symbol) {
+  Widget _buildQuickStats(
+    int incomeMinor,
+    int expenseMinor,
+    String symbol,
+  ) {
     return Row(
       children: [
         Expanded(
           child: _StatCard(
             title: 'INCOME',
-            amount: income,
+            amountMinor: incomeMinor,
             symbol: symbol,
             icon: Icons.south_west_rounded,
             color: AppColors.neon,
@@ -408,7 +419,7 @@ class _BalancePageState extends State<BalancePage> {
         Expanded(
           child: _StatCard(
             title: 'EXPENSE',
-            amount: expense,
+            amountMinor: expenseMinor,
             symbol: symbol,
             icon: Icons.north_east_rounded,
             color: Colors.redAccent,
@@ -425,12 +436,13 @@ class _BalancePageState extends State<BalancePage> {
     );
   }
 
-  Widget _buildCashFlowChart(Map<DateTime, double> dailyFlow, bool isDark) {
+  Widget _buildCashFlowChart(Map<DateTime, int> dailyFlow, bool isDark) {
     final sortedDates = dailyFlow.keys.toList()..sort();
     final barGroups = sortedDates.asMap().entries.map((entry) {
       final index = entry.key;
       final date = entry.value;
-      final amount = dailyFlow[date] ?? 0;
+      // The bar's height is a measurement, not an amount: major units.
+      final amount = (dailyFlow[date] ?? 0).asMajorDouble;
 
       return BarChartGroupData(
         x: index,
@@ -515,7 +527,7 @@ class _BalancePageState extends State<BalancePage> {
   }
 
   Widget _buildTopSpendingList(
-    Map<String, double> topCategories,
+    Map<String, int> topCategories,
     CategoryState catState,
     bool isDark,
     String symbol,
@@ -562,7 +574,7 @@ class _BalancePageState extends State<BalancePage> {
                 ),
               ),
               Text(
-                '$symbol ${_formatWithCommas(entry.value.round())}',
+                '$symbol ${Money.format(entry.value)}',
                 style: const TextStyle(fontWeight: FontWeight.w900),
               ),
             ],
@@ -579,7 +591,7 @@ class _BalancePageState extends State<BalancePage> {
     String symbol,
   ) {
     final expenses = txs.where((t) => !t.isIncome).toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+      ..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
     final largestExpense = expenses.isNotEmpty ? expenses.first : null;
 
     return SingleChildScrollView(
@@ -598,7 +610,7 @@ class _BalancePageState extends State<BalancePage> {
           _HighlightCard(
             title: 'Largest Expense',
             value: largestExpense != null
-                ? '$symbol ${_formatWithCommas(largestExpense.amount.round())}'
+                ? '$symbol ${Money.format(largestExpense.amountMinor)}'
                 : '-',
             subtitle: largestExpense?.category ?? 'No data',
             icon: Icons.trending_down_rounded,
@@ -633,28 +645,20 @@ class _BalancePageState extends State<BalancePage> {
     );
   }
 
-  String _formatWithCommas(int n) {
-    String s = n.toString();
-    if (s.length <= 3) return s;
-    final buffer = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      if (i != 0 && (s.length - i) % 3 == 0) buffer.write(',');
-      buffer.write(s[i]);
-    }
-    return buffer.toString();
-  }
 }
 
 class _StatCard extends StatelessWidget {
   final String title;
-  final double amount;
+
+  /// In minor units (paise). See [Money].
+  final int amountMinor;
   final String symbol;
   final IconData icon;
   final Color color;
 
   const _StatCard({
     required this.title,
-    required this.amount,
+    required this.amountMinor,
     required this.symbol,
     required this.icon,
     required this.color,
@@ -697,7 +701,7 @@ class _StatCard extends StatelessWidget {
           const SizedBox(height: 4),
           FittedBox(
             child: Text(
-              '$symbol ${NumberFormat('#,###').format(amount.round())}',
+              '$symbol ${Money.format(amountMinor)}',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
             ),
           ),

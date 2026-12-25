@@ -5,6 +5,7 @@ import '../../../../domain/entities/vault.dart';
 import '../../../core/widgets/penny_primary_button.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
+import 'package:penny/core/money/money.dart';
 
 class FundVaultModal extends StatefulWidget {
   final VaultEntity vault;
@@ -17,12 +18,17 @@ class FundVaultModal extends StatefulWidget {
 }
 
 class _FundVaultModalState extends State<FundVaultModal> {
-  late double _allocateValue;
+  /// In minor units (paise). See [Money].
+  late int _allocateValueMinor;
+
+  /// The slider and the arrow buttons move in whole tens of the major
+  /// unit, which is what someone transferring into a jar expects.
+  static const int _stepMinor = 10 * Money.minorUnitsPerMajor;
 
   @override
   void initState() {
     super.initState();
-    _allocateValue = 0;
+    _allocateValueMinor = 0;
   }
 
   @override
@@ -30,8 +36,9 @@ class _FundVaultModalState extends State<FundVaultModal> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = _colorFromHex(widget.vault.colorHex);
     // Calculate remaining amount needed
-    final remaining = (widget.vault.targetAmount - widget.vault.savedAmount)
-        .clamp(0.0, double.infinity);
+    final remainingMinor =
+        (widget.vault.targetAmountMinor - widget.vault.savedAmountMinor)
+            .clamp(0, Money.maxMinor);
 
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
@@ -116,7 +123,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  _allocateValue.toStringAsFixed(0),
+                  Money.format(_allocateValueMinor, showDecimals: false),
                   style: TextStyle(
                     fontSize: 72,
                     fontWeight: FontWeight.w900,
@@ -143,12 +150,11 @@ class _FundVaultModalState extends State<FundVaultModal> {
                 _buildArrowButton(
                   icon: Icons.remove_circle_outline_rounded,
                   color: color,
-                  isEnabled: _allocateValue > 0,
+                  isEnabled: _allocateValueMinor > 0,
                   onPressed: () => setState(() {
-                    double nextValue =
-                        (_allocateValue / 10).floorToDouble() * 10;
-                    if (nextValue == _allocateValue) nextValue -= 10;
-                    _allocateValue = nextValue.clamp(0.0, remaining);
+                    var next = (_allocateValueMinor ~/ _stepMinor) * _stepMinor;
+                    if (next == _allocateValueMinor) next -= _stepMinor;
+                    _allocateValueMinor = next.clamp(0, remainingMinor);
                   }),
                 ),
                 Expanded(
@@ -170,15 +176,21 @@ class _FundVaultModalState extends State<FundVaultModal> {
                         overlayRadius: 30,
                       ),
                     ),
+                    // Slider speaks in doubles, so the major-unit figure is
+                    // what it is given and what comes back is converted.
                     child: Slider(
-                      value: _allocateValue,
+                      value: _allocateValueMinor.asMajorDouble,
                       min: 0,
-                      max: remaining > 0 ? remaining : 100,
-                      divisions: remaining > 10
-                          ? (remaining / 10).round().clamp(1, 100)
+                      max: remainingMinor > 0
+                          ? remainingMinor.asMajorDouble
+                          : 100,
+                      divisions: remainingMinor > _stepMinor
+                          ? (remainingMinor ~/ _stepMinor).clamp(1, 100)
                           : 10,
-                      onChanged: remaining > 0
-                          ? (val) => setState(() => _allocateValue = val)
+                      onChanged: remainingMinor > 0
+                          ? (val) => setState(
+                              () => _allocateValueMinor = Money.fromMajor(val),
+                            )
                           : null,
                     ),
                   ),
@@ -186,21 +198,24 @@ class _FundVaultModalState extends State<FundVaultModal> {
                 _buildArrowButton(
                   icon: Icons.add_circle_outline_rounded,
                   color: color,
-                  isEnabled: _allocateValue < remaining,
+                  isEnabled: _allocateValueMinor < remainingMinor,
                   onPressed: () => setState(() {
-                    double nextValue =
-                        (_allocateValue / 10).ceilToDouble() * 10;
-                    if (nextValue == _allocateValue) nextValue += 10;
-                    _allocateValue = nextValue.clamp(0.0, remaining);
+                    var next =
+                        ((_allocateValueMinor + _stepMinor - 1) ~/
+                            _stepMinor) *
+                        _stepMinor;
+                    if (next == _allocateValueMinor) next += _stepMinor;
+                    _allocateValueMinor = next.clamp(0, remainingMinor);
                   }),
                 ),
               ],
             ),
 
             const SizedBox(height: 16),
-            remaining > 0
+            remainingMinor > 0
                 ? Text(
-                    'Remaining needed: ${widget.symbol}${remaining.toStringAsFixed(0)}',
+                    'Remaining needed: ${widget.symbol}'
+                    '${Money.format(remainingMinor, showDecimals: false)}',
                     style: TextStyle(
                       color: isDark ? Colors.grey : const Color(0xFF667085),
                       fontSize: 14,
@@ -227,10 +242,12 @@ class _FundVaultModalState extends State<FundVaultModal> {
 
             PennyPrimaryButton(
               text: 'TRANSFER FUNDS',
-              onPressed: _allocateValue > 0
+              onPressed: _allocateValueMinor > 0
                   ? () {
                       final updated = widget.vault.copyWith(
-                        savedAmount: widget.vault.savedAmount + _allocateValue,
+                        savedAmountMinor:
+                            widget.vault.savedAmountMinor +
+                            _allocateValueMinor,
                       );
                       context.read<VaultBloc>().add(
                         UpdateVaultRequested(updated),
@@ -243,7 +260,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
             const SizedBox(height: 24),
 
             // Quick Withdraw Button
-            if (widget.vault.savedAmount > 0)
+            if (widget.vault.savedAmountMinor > 0)
               TextButton(
                 onPressed: () {
                   _showWithdrawConfirm(context, color);
@@ -297,7 +314,9 @@ class _FundVaultModalState extends State<FundVaultModal> {
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
         content: Text(
-          'This will transfer all ${widget.symbol}${widget.vault.savedAmount.toStringAsFixed(0)} back to your safe-to-spend balance.',
+          'This will transfer all ${widget.symbol}'
+          '${Money.format(widget.vault.savedAmountMinor, showDecimals: false)} '
+          'back to your safe-to-spend balance.',
         ),
         actions: [
           TextButton(
@@ -309,7 +328,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
           ),
           TextButton(
             onPressed: () {
-              final updated = widget.vault.copyWith(savedAmount: 0.0);
+              final updated = widget.vault.copyWith(savedAmountMinor: 0);
               context.read<VaultBloc>().add(UpdateVaultRequested(updated));
               Navigator.pop(ctx); // Close dialog
               Navigator.pop(context); // Close modal

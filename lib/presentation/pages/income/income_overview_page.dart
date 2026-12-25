@@ -14,6 +14,7 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../../core/utils/currency_helper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class IncomeOverviewPage extends StatefulWidget {
   const IncomeOverviewPage({super.key});
@@ -65,14 +66,14 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
             final incomeList = tx.where((t) => t.isIncome).toList();
             incomeList.sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
-            double totalIncome = 0;
+            var totalIncomeMinor = 0;
             double pct = 0;
 
             if (_isAllTime) {
-              totalIncome = allTimeTotalIncome(transactions: tx);
+              totalIncomeMinor = allTimeTotalIncomeMinor(transactions: tx);
               pct = 0;
             } else {
-              totalIncome = monthTotalIncome(
+              totalIncomeMinor = monthTotalIncomeMinor(
                 month: _selectedMonth,
                 transactions: tx,
               );
@@ -311,7 +312,10 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    _formatWithCommas(totalIncome.round()),
+                                    Money.format(
+                                      totalIncomeMinor,
+                                      showDecimals: false,
+                                    ),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 36,
@@ -412,14 +416,4 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
     );
   }
 
-  String _formatWithCommas(int n) {
-    final s = n.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      final idxFromEnd = s.length - i;
-      buf.write(s[i]);
-      if (idxFromEnd > 1 && idxFromEnd % 3 == 1) buf.write(',');
-    }
-    return buf.toString();
-  }
 }

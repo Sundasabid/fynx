@@ -69,7 +69,9 @@ class FirestoreDebtRepository implements DebtRepository {
       id: data['id'] ?? doc.id,
       personName: data['personName'] ?? 'Unknown',
       phoneNumber: data['phoneNumber'],
-      amountMinor: Money.fromJson(data['amountMinor'] ?? data['amount']),
+      amountMinor: data['amountMinor'] != null
+          ? Money.fromJson(data['amountMinor'])
+          : Money.fromLegacyMajor(data['amount']),
       dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
       type: data['type'] == 'DebtType.borrowed'
           ? DebtType.borrowed

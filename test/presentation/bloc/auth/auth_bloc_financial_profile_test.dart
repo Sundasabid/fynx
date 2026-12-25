@@ -32,7 +32,7 @@ class FakeAuthRepository extends FakeAuthRepositoryBase {
 
   @override
   Future<Result<void>> updateFinancialProfile({
-    double? monthlyIncome,
+    int? monthlyIncomeMinor,
     String? currency,
   }) async {
     final failure = failWith;
@@ -41,7 +41,7 @@ class FakeAuthRepository extends FakeAuthRepositoryBase {
     // Simulates the real repo: writes "to Firestore" but does NOT push
     // anything onto the `user` stream — that's the whole point of the bug.
     currentUser = currentUser.copyWith(
-      monthlyIncome: monthlyIncome,
+      monthlyIncomeMinor: monthlyIncomeMinor,
       currency: currency,
     );
     return const Ok(null);

@@ -144,9 +144,9 @@ class FirestoreTransactionRepository implements TransactionRepository {
 
     for (final doc in snapshot.docs) {
       final data = doc.data();
-      final amountMinor = Money.fromJson(
-        data['amountMinor'] ?? data['amount'],
-      );
+      final amountMinor = data['amountMinor'] != null
+          ? Money.fromJson(data['amountMinor'])
+          : Money.fromLegacyMajor(data['amount']);
       if (data['isIncome'] == true) {
         incomeMinor += amountMinor;
       } else {
@@ -252,7 +252,9 @@ class FirestoreTransactionRepository implements TransactionRepository {
     return TransactionEntity(
       id: data['id'] ?? doc.id,
       merchant: data['merchant'] ?? 'Unknown',
-      amountMinor: Money.fromJson(data['amountMinor'] ?? data['amount']),
+      amountMinor: data['amountMinor'] != null
+          ? Money.fromJson(data['amountMinor'])
+          : Money.fromLegacyMajor(data['amount']),
       dateTime: (data['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
       isIncome: data['isIncome'] ?? false,
       category: data['category'] ?? 'General',

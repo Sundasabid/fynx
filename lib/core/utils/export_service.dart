@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../domain/entities/transaction.dart';
 import 'analytics_aggregator.dart';
+import 'package:penny/core/money/money.dart';
 
 enum ExportDataset { history, analytics }
 
@@ -40,7 +41,7 @@ class ExportService {
           t.merchant,
           t.category,
           t.isIncome ? 'Income' : 'Expense',
-          t.amount,
+          Money.toInput(t.amountMinor),
           t.paymentMethod,
         ],
     ];
@@ -54,11 +55,17 @@ class ExportService {
     final rows = <List<dynamic>>[
       ['Category Breakdown'],
       ['Category', 'Total Expense'],
-      for (final c in categoryTotals) [c.category, c.total],
+      for (final c in categoryTotals)
+        [c.category, Money.toInput(c.totalMinor)],
       [],
       ['Monthly Trends'],
       ['Month', 'Income', 'Expense'],
-      for (final m in monthlyTotals) [_monthFmt.format(m.month), m.income, m.expense],
+      for (final m in monthlyTotals)
+        [
+          _monthFmt.format(m.month),
+          Money.toInput(m.incomeMinor),
+          Money.toInput(m.expenseMinor),
+        ],
     ];
     return Csv().encode(rows);
   }
@@ -73,17 +80,22 @@ class ExportService {
     required DateTime end,
   }) async {
     final doc = pw.Document();
-    final totalIncome = transactions.where((t) => t.isIncome).fold(0.0, (s, t) => s + t.amount);
-    final totalExpense = transactions.where((t) => !t.isIncome).fold(0.0, (s, t) => s + t.amount);
+    final totalIncomeMinor = transactions
+        .where((t) => t.isIncome)
+        .fold(0, (total, t) => total + t.amountMinor);
+    final totalExpenseMinor = transactions
+        .where((t) => !t.isIncome)
+        .fold(0, (total, t) => total + t.amountMinor);
 
     doc.addPage(
       pw.MultiPage(
         header: (context) => _pdfHeader('Transaction History', start, end),
         build: (context) => [
           _pdfSummaryRow({
-            'Total Income': '${totalIncome.round()} PKR',
-            'Total Expense': '${totalExpense.round()} PKR',
-            'Net': '${(totalIncome - totalExpense).round()} PKR',
+            'Total Income': '${Money.format(totalIncomeMinor)} PKR',
+            'Total Expense': '${Money.format(totalExpenseMinor)} PKR',
+            'Net':
+                '${Money.format(totalIncomeMinor - totalExpenseMinor)} PKR',
             'Transactions': '${transactions.length}',
           }),
           pw.SizedBox(height: 16),
@@ -98,7 +110,8 @@ class ExportService {
                   t.merchant,
                   t.category,
                   t.isIncome ? 'Income' : 'Expense',
-                  '${t.isIncome ? '+' : '-'}${t.amount.round()}',
+                  '${t.isIncome ? '+' : '-'}'
+                      '${Money.format(t.amountMinor)}',
                 ],
             ],
           ),
@@ -115,7 +128,10 @@ class ExportService {
     required DateTime end,
   }) async {
     final doc = pw.Document();
-    final totalExpense = categoryTotals.fold(0.0, (s, c) => s + c.total);
+    final totalExpenseMinor = categoryTotals.fold(
+      0,
+      (total, c) => total + c.totalMinor,
+    );
 
     doc.addPage(
       pw.MultiPage(
@@ -130,8 +146,10 @@ class ExportService {
               for (final c in categoryTotals)
                 [
                   c.category,
-                  '${c.total.round()} PKR',
-                  totalExpense == 0 ? '0%' : '${(c.total / totalExpense * 100).round()}%',
+                  '${Money.format(c.totalMinor)} PKR',
+                  totalExpenseMinor == 0
+                      ? '0%'
+                      : '${(c.totalMinor / totalExpenseMinor * 100).round()}%',
                 ],
             ],
           ),
@@ -143,7 +161,11 @@ class ExportService {
             headers: ['Month', 'Income', 'Expense'],
             data: [
               for (final m in monthlyTotals)
-                [_monthFmt.format(m.month), '${m.income.round()} PKR', '${m.expense.round()} PKR'],
+                [
+                  _monthFmt.format(m.month),
+                  '${Money.format(m.incomeMinor)} PKR',
+                  '${Money.format(m.expenseMinor)} PKR',
+                ],
             ],
           ),
         ],

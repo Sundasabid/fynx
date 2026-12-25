@@ -18,6 +18,7 @@ import '../../domain/entities/category.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:uuid/uuid.dart';
+import 'package:penny/core/money/money.dart';
 
 class AddExpensePage extends StatefulWidget {
   const AddExpensePage({super.key});
@@ -30,7 +31,8 @@ class _AddExpensePageState extends State<AddExpensePage> {
   final TextEditingController _merchantCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
 
-  double _amount = 0;
+  /// In minor units (paise). See [Money].
+  int _amountMinor = 0;
   DateTime _selectedDate = DateTime.now();
   String _selectedCategory = 'Groceries';
   String _paymentMethod = 'Card';
@@ -56,7 +58,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   void _saveExpense() {
     final merchant = _merchantCtrl.text.trim();
-    if (_amount <= 0) {
+    if (_amountMinor <= 0) {
       AppToast.warning(context, 'Enter a valid amount.');
       return;
     }
@@ -71,7 +73,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
       id: const Uuid().v4(),
       merchant: merchant,
       category: _selectedCategory,
-      amount: _amount,
+      amountMinor: _amountMinor,
       dateTime: _selectedDate,
       paymentMethod: _paymentMethod,
       isIncome: false,
@@ -128,25 +130,14 @@ class _AddExpensePageState extends State<AddExpensePage> {
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
-  String _formatAmount(double v) {
-    final n = v.round().toString();
-    final chars = n.split('').reversed.toList();
-    final out = <String>[];
-    for (int i = 0; i < chars.length; i++) {
-      if (i != 0 && i % 3 == 0) out.add(',');
-      out.add(chars[i]);
-    }
-    return out.reversed.join();
-  }
-
   Future<void> _openAmountSheet() async {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final controller = TextEditingController(
-      text: _amount <= 0 ? '' : _amount.round().toString(),
+      text: _amountMinor <= 0 ? '' : Money.toInput(_amountMinor),
     );
 
-    final result = await showModalBottomSheet<double>(
+    final result = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -249,8 +240,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 height: 56,
                 child: ElevatedButton(
                   onPressed: () {
-                    final raw = controller.text.trim();
-                    final parsed = double.tryParse(raw);
+                    // Refuses more than two decimal places rather than
+                    // rounding the user's own figure (see Money.tryParse).
+                    final parsed = Money.tryParse(controller.text);
                     if (parsed == null || parsed <= 0) {
                       AppToast.warning(ctx, 'Enter a valid amount.');
                       return;
@@ -270,7 +262,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
     );
 
     if (result != null) {
-      setState(() => _amount = result);
+      setState(() => _amountMinor = result);
     }
   }
 
@@ -396,7 +388,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            _formatAmount(_amount),
+                            Money.format(_amountMinor),
                             style: theme.textTheme.displaySmall?.copyWith(
                               fontWeight: FontWeight.w900,
                               color: AppColors.neon,

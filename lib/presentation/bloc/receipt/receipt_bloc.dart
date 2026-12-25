@@ -33,7 +33,7 @@ class ReceiptBloc extends Bloc<ReceiptEvent, ReceiptState> {
         id: event.receiptId,
         imagePath: event.imagePath,
         merchantName: event.merchantName,
-        amount: event.amount,
+        amountMinor: event.amountMinor,
         category: event.category,
         dateTime: event.dateTime,
       ),

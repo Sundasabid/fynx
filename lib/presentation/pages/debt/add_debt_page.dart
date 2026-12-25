@@ -9,6 +9,7 @@ import '../../bloc/debt/debt_bloc.dart';
 import '../../bloc/debt/debt_event.dart';
 import '../../bloc/debt/debt_state.dart';
 import '../../../domain/entities/debt.dart';
+import 'package:penny/core/money/money.dart';
 
 class AddDebtPage extends StatefulWidget {
   const AddDebtPage({super.key});
@@ -90,7 +91,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
       id: const Uuid().v4(),
       personName: personName,
       phoneNumber: phoneNumber,
-      amount: double.tryParse(_amountController.text) ?? 0.0,
+      amountMinor: Money.tryParse(_amountController.text) ?? 0,
       dateTime: DateTime.now(),
       type: _selectedType,
     );

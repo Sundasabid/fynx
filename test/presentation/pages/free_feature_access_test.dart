@@ -18,6 +18,7 @@ import 'package:penny/presentation/pages/transaction_history_page.dart';
 import 'package:penny/presentation/pages/vault/create_vault_page.dart';
 
 import '../../fakes/in_memory_transaction_repository.dart';
+import 'package:penny/core/money/money.dart';
 
 class _TransactionBloc extends MockBloc<TransactionEvent, TransactionState>
     implements TransactionBloc {}
@@ -28,8 +29,8 @@ class _VaultBloc extends MockBloc<VaultEvent, VaultState>
 VaultEntity _vault(String id) => VaultEntity(
   id: id,
   name: id,
-  targetAmount: 1000,
-  savedAmount: 0,
+  targetAmountMinor: Money.fromMajor(1000),
+  savedAmountMinor: 0,
   colorHex: '#00E5FF',
   iconName: 'savings',
   createdAt: DateTime(2026),
@@ -129,7 +130,7 @@ void main() {
         verify(() => bloc.add(captureAny())).captured.single
             as AddVaultRequested;
     expect(event.vault.name, 'Third goal');
-    expect(event.vault.targetAmount, 2500);
+    expect(event.vault.targetAmountMinor, Money.fromMajor(2500));
     expect(find.text('New vault'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

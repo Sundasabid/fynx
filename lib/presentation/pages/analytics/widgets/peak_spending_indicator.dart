@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
+import 'package:penny/core/money/money.dart';
 
 /// Highlights the single weekday the user spends the most on average — a
 /// compact stat callout, not a full chart.
@@ -55,7 +56,8 @@ class PeakSpendingIndicator extends StatelessWidget {
                   Text('Not enough data yet.', style: theme.textTheme.bodyMedium)
                 else
                   Text(
-                    '${_weekdayName(peakDay.weekday)} — avg ${peakDay.average.round()} PKR',
+                    '${_weekdayName(peakDay.weekday)} — avg '
+                    '${Money.format(peakDay.averageMinor)} PKR',
                     style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                   ),
               ],

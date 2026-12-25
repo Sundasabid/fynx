@@ -9,6 +9,7 @@ import '../../../domain/repositories/subscription_repository.dart';
 import '../../../domain/repositories/transaction_repository.dart';
 import 'subscription_event.dart';
 import 'subscription_state.dart';
+import 'package:penny/core/money/money.dart';
 
 class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   SubscriptionBloc({
@@ -49,7 +50,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     await notificationService.scheduleBillReminder(
       id: event.subscription.id.hashCode,
       title: 'Upcoming Bill: ${event.subscription.name}',
-      body: _dueSoonBody(event.subscription.amount),
+      body: _dueSoonBody(event.subscription.amountMinor),
       scheduledDate: event.subscription.nextDueDate,
     );
 
@@ -83,7 +84,7 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     final tx = TransactionEntity.manualExpense(
       id: const Uuid().v4(),
       merchant: '${sub.name} (Subscription)',
-      amount: sub.amount,
+      amountMinor: sub.amountMinor,
       category: sub.category,
       dateTime: DateTime.now(),
       paymentMethod: 'Auto-Pay',
@@ -122,15 +123,15 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
     await notificationService.scheduleBillReminder(
       id: updatedSub.id.hashCode,
       title: 'Upcoming Bill: ${updatedSub.name}',
-      body: _dueSoonBody(updatedSub.amount),
+      body: _dueSoonBody(updatedSub.amountMinor),
       scheduledDate: updatedSub.nextDueDate,
     );
 
     await _reload(emit);
   }
 
-  String _dueSoonBody(double amount) =>
-      r'Your $' '${amount.toStringAsFixed(2)} bill is due soon.';
+  String _dueSoonBody(int amountMinor) =>
+      r'Your $' '${Money.format(amountMinor)} bill is due soon.';
 
   /// Re-reads the list, soonest due date first.
   Future<void> _reload(

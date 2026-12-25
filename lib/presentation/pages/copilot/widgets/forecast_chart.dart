@@ -2,22 +2,25 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import 'package:penny/core/money/money.dart';
 
 class ForecastChart extends StatelessWidget {
-  final List<double> actualDailySpend;
-  final double projectedMonthEnd;
+  /// Both in minor units (paise). The chart converts to major units at
+  /// each plotted point, because that is what the axis labels read.
+  final List<int> actualDailySpendMinor;
+  final int projectedMonthEndMinor;
 
   const ForecastChart({
     super.key,
-    required this.actualDailySpend,
-    required this.projectedMonthEnd,
+    required this.actualDailySpendMinor,
+    required this.projectedMonthEndMinor,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    if (actualDailySpend.isEmpty || actualDailySpend.length < 3) {
+    if (actualDailySpendMinor.isEmpty || actualDailySpendMinor.length < 3) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
@@ -47,35 +50,44 @@ class ForecastChart extends StatelessWidget {
 
     // Build cumulative actual spend
     final cumulativeActual = <FlSpot>[];
-    double runningTotal = 0;
-    for (int i = 0; i < actualDailySpend.length; i++) {
-      runningTotal += actualDailySpend[i];
-      cumulativeActual.add(FlSpot(i.toDouble(), runningTotal));
+    var runningTotalMinor = 0;
+    for (var i = 0; i < actualDailySpendMinor.length; i++) {
+      runningTotalMinor += actualDailySpendMinor[i];
+      cumulativeActual.add(
+        FlSpot(i.toDouble(), runningTotalMinor.asMajorDouble),
+      );
     }
 
     // Build projected line (from last actual point to projected month end)
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final dailyAvg = runningTotal / actualDailySpend.length;
+    final dailyAvgMinor = runningTotalMinor ~/ actualDailySpendMinor.length;
     final projectedSpots = <FlSpot>[];
-    double projectedRunning = runningTotal;
-    for (int i = actualDailySpend.length; i < daysInMonth; i++) {
-      projectedRunning += dailyAvg;
-      projectedSpots.add(FlSpot(i.toDouble(), projectedRunning));
+    var projectedRunningMinor = runningTotalMinor;
+    for (var i = actualDailySpendMinor.length; i < daysInMonth; i++) {
+      projectedRunningMinor += dailyAvgMinor;
+      projectedSpots.add(
+        FlSpot(i.toDouble(), projectedRunningMinor.asMajorDouble),
+      );
     }
 
     // Add the bridge point
     if (projectedSpots.isNotEmpty) {
       projectedSpots.insert(
         0,
-        FlSpot(actualDailySpend.length.toDouble() - 1, runningTotal),
+        FlSpot(
+          actualDailySpendMinor.length.toDouble() - 1,
+          runningTotalMinor.asMajorDouble,
+        ),
       );
     }
 
     final maxY =
-        (projectedSpots.isNotEmpty ? projectedSpots.last.y : runningTotal) *
+        (projectedSpots.isNotEmpty
+            ? projectedSpots.last.y
+            : runningTotalMinor.asMajorDouble) *
         1.15;
-    final todayIndex = actualDailySpend.length - 1;
+    final todayIndex = actualDailySpendMinor.length - 1;
 
     return Container(
       width: double.infinity,
@@ -112,7 +124,7 @@ class ForecastChart extends StatelessWidget {
                   ),
                 ],
               ),
-              if (projectedMonthEnd > 0)
+              if (projectedMonthEndMinor > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
@@ -123,7 +135,7 @@ class ForecastChart extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Text(
-                    'Est. ${projectedMonthEnd.round()} PKR',
+                    'Est. ${Money.format(projectedMonthEndMinor)} PKR',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -285,8 +297,10 @@ class ForecastChart extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    runningTotal > 0
-                        ? 'Based on your recent habits, you are on track to spend ~${projectedMonthEnd.round()} PKR by the end of this month.'
+                    runningTotalMinor > 0
+                        ? 'Based on your recent habits, you are on track to '
+                              'spend ~${Money.format(projectedMonthEndMinor)} '
+                              'PKR by the end of this month.'
                         : 'Fynx needs a few more transactions to build a reliable spending forecast.',
                     style: const TextStyle(
                       fontSize: 11,

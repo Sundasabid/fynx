@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
+import 'package:penny/core/money/money.dart';
 
 /// Income vs. expense grouped bars, one pair per month — same card
 /// convention as `forecast_chart.dart` so this reads as the same visual
@@ -18,12 +19,19 @@ class MonthlyTrendsChart extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    // The chart's axis is in major units, because that is what the labels
+    // read; the comparison that finds the tallest bar stays on integers.
     final maxY = months.isEmpty
         ? 100.0
         : months
-                .map((m) => m.income > m.expense ? m.income : m.expense)
-                .fold<double>(0, (a, b) => a > b ? a : b) *
-            1.2;
+                  .map(
+                    (m) => m.incomeMinor > m.expenseMinor
+                        ? m.incomeMinor
+                        : m.expenseMinor,
+                  )
+                  .fold<int>(0, (a, b) => a > b ? a : b)
+                  .asMajorDouble *
+              1.2;
 
     return Container(
       width: double.infinity,
@@ -122,13 +130,13 @@ class MonthlyTrendsChart extends StatelessWidget {
                         x: i,
                         barRods: [
                           BarChartRodData(
-                            toY: months[i].income,
+                            toY: months[i].incomeMinor.asMajorDouble,
                             color: AppColors.neon,
                             width: 8,
                             borderRadius: BorderRadius.circular(3),
                           ),
                           BarChartRodData(
-                            toY: months[i].expense,
+                            toY: months[i].expenseMinor.asMajorDouble,
                             color: AppColors.danger,
                             width: 8,
                             borderRadius: BorderRadius.circular(3),

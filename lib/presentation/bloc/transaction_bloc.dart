@@ -61,7 +61,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     if (await repository.deleteTransaction(
           transactionId: tx.id,
           category: tx.category,
-          budgetImpact: tx.budgetImpact,
+          budgetImpactMinor: tx.budgetImpactMinor,
         )
         case Err(:final failure)) {
       emit(state.copyWith(isLoading: false, failure: failure));

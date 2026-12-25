@@ -8,6 +8,7 @@ import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/transaction_bloc.dart';
+import 'package:penny/core/money/money.dart';
 
 /// The savings plan for one purchase, reached as `/purchases/:id`.
 ///
@@ -411,7 +412,7 @@ class _PurchasePlanView extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          '${purchase.amount.round()} PKR Target',
+          '${Money.format(purchase.amountMinor)} PKR Target',
           style: const TextStyle(
             fontSize: 16,
             color: AppColors.neon,

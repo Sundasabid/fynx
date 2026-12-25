@@ -18,6 +18,7 @@ import 'package:penny/domain/repositories/transaction_repository.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
 import 'package:penny/presentation/bloc/transaction_event.dart';
 import 'package:penny/presentation/bloc/transaction_state.dart';
+import 'package:penny/core/money/money.dart';
 
 class FakeTransactionRepository implements TransactionRepository {
   final List<TransactionEntity> _store = [];
@@ -82,18 +83,19 @@ class FakeTransactionRepository implements TransactionRepository {
 
   /// Every delete the bloc asked for, so a test can check it passed the
   /// category and refund the repository needs for its atomic write.
-  final List<({String id, String category, double budgetImpact})> deletes = [];
+  final List<({String id, String category, int budgetImpactMinor})> deletes =
+      [];
 
   @override
   Future<Result<void>> deleteTransaction({
     required String transactionId,
     required String category,
-    required double budgetImpact,
+    required int budgetImpactMinor,
   }) async {
     deletes.add((
       id: transactionId,
       category: category,
-      budgetImpact: budgetImpact,
+      budgetImpactMinor: budgetImpactMinor,
     ));
     final failure = failWith;
     if (failure != null) return Err(failure);
@@ -115,7 +117,7 @@ void main() {
     id: 'tx_1',
     merchant: 'Corner Store',
     category: 'other',
-    amount: 500,
+    amountMinor: Money.fromMajor(500),
     dateTime: DateTime.now(),
     paymentMethod: 'Cash',
     isIncome: false,
@@ -172,7 +174,7 @@ void main() {
       expect(txRepo.deletes, hasLength(1));
       expect(txRepo.deletes.single.id, 'tx_1');
       expect(txRepo.deletes.single.category, 'other');
-      expect(txRepo.deletes.single.budgetImpact, 500);
+      expect(txRepo.deletes.single.budgetImpactMinor, Money.fromMajor(500));
     },
   );
 }

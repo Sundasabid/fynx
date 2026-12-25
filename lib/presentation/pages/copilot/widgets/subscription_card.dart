@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../bloc/copilot/copilot_state.dart';
+import 'package:penny/core/money/money.dart';
 
 class SubscriptionCard extends StatelessWidget {
   final List<DetectedSubscription> subscriptions;
-  final double totalFixedCosts;
+  /// In minor units (paise). See [Money].
+  final int totalFixedCostsMinor;
 
   const SubscriptionCard({
     super.key,
     required this.subscriptions,
-    required this.totalFixedCosts,
+    required this.totalFixedCostsMinor,
   });
 
   @override
@@ -95,7 +97,7 @@ class SubscriptionCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '${totalFixedCosts.round()} PKR/avg',
+                    '${Money.format(totalFixedCostsMinor)} PKR/avg',
                     style: TextStyle(
                       color: AppColors.info,
                       fontSize: 11,
@@ -181,7 +183,7 @@ class _SubscriptionRow extends StatelessWidget {
             ),
           ),
           Text(
-            '~${subscription.avgAmount.round()} PKR',
+            '~${Money.format(subscription.avgAmountMinor)} PKR',
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 14,

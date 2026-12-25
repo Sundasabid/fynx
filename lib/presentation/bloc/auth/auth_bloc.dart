@@ -129,7 +129,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Emitter<AuthState> emit,
   ) async {
     final result = await _authRepository.updateFinancialProfile(
-      monthlyIncome: event.monthlyIncome,
+      monthlyIncomeMinor: event.monthlyIncomeMinor,
       currency: event.currency,
     );
     if (result case Err(:final failure)) {
@@ -143,7 +143,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(
       AuthState.authenticated(
         state.user.copyWith(
-          monthlyIncome: event.monthlyIncome,
+          monthlyIncomeMinor: event.monthlyIncomeMinor,
           currency: event.currency,
         ),
       ),

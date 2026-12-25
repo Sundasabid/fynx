@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/budget.dart';
+import 'package:penny/core/money/money.dart';
 
 /// "How much can I spend today without breaking my budgets" — total
 /// remaining budget across every category, divided by the days left in the
@@ -57,11 +58,16 @@ class SafeToSpendWidget extends StatelessWidget {
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final daysLeft = (daysInMonth - now.day + 1).clamp(1, daysInMonth);
 
-    final totalRemaining = budgets.fold<double>(0, (sum, b) => sum + b.remaining);
+    final totalRemainingMinor = budgets.fold<int>(
+      0,
+      (total, b) => total + b.remainingMinor,
+    );
     final anyExceeded = budgets.any((b) => b.isExceeded);
-    final safePerDay = totalRemaining <= 0 ? 0.0 : totalRemaining / daysLeft;
+    final safePerDayMinor = totalRemainingMinor <= 0
+        ? 0
+        : totalRemainingMinor ~/ daysLeft;
 
-    if (anyExceeded && totalRemaining <= 0) {
+    if (anyExceeded && totalRemainingMinor <= 0) {
       return Row(
         children: [
           const Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: AppIconSize.md),
@@ -80,11 +86,12 @@ class SafeToSpendWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${safePerDay.round()} PKR / day',
+          '${Money.format(safePerDayMinor)} PKR / day',
           style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
         ),
         Text(
-          '${totalRemaining.round()} PKR left across ${budgets.length} budget${budgets.length == 1 ? '' : 's'}, '
+          '${Money.format(totalRemainingMinor)} PKR left across '
+          '${budgets.length} budget${budgets.length == 1 ? '' : 's'}, '
           '$daysLeft day${daysLeft == 1 ? '' : 's'} remaining this month',
           style: theme.textTheme.bodySmall,
         ),

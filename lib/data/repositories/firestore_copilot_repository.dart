@@ -46,9 +46,9 @@ class FirestoreCopilotRepository implements CopilotRepository {
               PlannedPurchase(
                 id: doc.id,
                 name: data['name'] ?? '',
-                amountMinor: Money.fromJson(
-                  data['amountMinor'] ?? data['amount'],
-                ),
+                amountMinor: data['amountMinor'] != null
+          ? Money.fromJson(data['amountMinor'])
+          : Money.fromLegacyMajor(data['amount']),
                 targetDate:
                     (data['targetDate'] as Timestamp?)?.toDate() ??
                     DateTime.now(),
@@ -109,9 +109,9 @@ class FirestoreCopilotRepository implements CopilotRepository {
                 isAccepted: data['isAccepted'] ?? false,
                 isCompleted: data['isCompleted'] ?? false,
                 completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
-                savingsAmountMinor: Money.fromJsonOrNull(
-                  data['savingsAmountMinor'] ?? data['savingsAmount'],
-                ),
+                savingsAmountMinor: data['savingsAmountMinor'] != null
+          ? Money.fromJson(data['savingsAmountMinor'])
+          : Money.fromLegacyMajorOrNull(data['savingsAmount']),
               ),
             );
           } catch (_) {

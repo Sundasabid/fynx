@@ -1,6 +1,7 @@
 import '../../domain/entities/transaction.dart';
 import '../../domain/entities/insight.dart';
 import 'dashboard_aggregations.dart';
+import 'package:penny/core/money/money.dart';
 
 class InsightEngine {
   final List<TransactionEntity> transactions;
@@ -62,11 +63,13 @@ class InsightEngine {
 
   InsightEntity? _calculateProjections() {
     final now = DateTime.now();
-    final spendThisMonth = monthTotalSpend(
+    final spendThisMonthMinor = monthTotalSpendMinor(
       month: currentMonth,
       transactions: transactions,
     );
-    if (spendThisMonth <= 0 || now.month != currentMonth.month) return null;
+    if (spendThisMonthMinor <= 0 || now.month != currentMonth.month) {
+      return null;
+    }
 
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final elapsedDays = now.day;
@@ -75,23 +78,29 @@ class InsightEngine {
       return null; // Wait for at least 5 days for data sanity
     }
 
-    final dailyAvg = spendThisMonth / elapsedDays;
-    final projectedTotal = dailyAvg * daysInMonth;
-    final avgMonthlySpend = _getAverageMonthlySpend(lastMonths: 3);
+    final projectedTotalMinor =
+        (spendThisMonthMinor ~/ elapsedDays) * daysInMonth;
+    final avgMonthlySpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
 
-    if (avgMonthlySpend > 0) {
-      final diff = projectedTotal - avgMonthlySpend;
-      if (diff > 1000) {
+    if (avgMonthlySpendMinor > 0) {
+      final diffMinor = projectedTotalMinor - avgMonthlySpendMinor;
+      // Worth telling the user about once the gap passes 1,000 major units.
+      if (diffMinor > 1000 * Money.minorUnitsPerMajor) {
         return InsightEntity(
           id: 'projection_high',
           title: 'Month-End Projection',
           description:
-              'At your current pace, you\'ll spend ${projectedTotal.round()} PKR by month-end, which is ${diff.round()} PKR above your average.',
+              'At your current pace, you\'ll spend '
+              '${Money.format(projectedTotalMinor)} PKR by month-end, which '
+              'is ${Money.format(diffMinor)} PKR above your average.',
           type: InsightType.projection,
           impact: InsightImpact.warning,
           priority: InsightPriority.medium,
           createdAt: DateTime.now(),
-          metadata: {'projected': projectedTotal, 'diff': diff},
+          metadata: {
+            'projected_minor': projectedTotalMinor,
+            'diff_minor': diffMinor,
+          },
         );
       }
     }
@@ -110,24 +119,29 @@ class InsightEngine {
 
     if (monthTxs.isEmpty) return [];
 
-    final totalOut = monthTxs
+    final totalOutMinor = monthTxs
         .where((t) => !t.isIncome)
-        .fold(0.0, (sum, t) => sum + t.amount);
-    final totalIn = monthTxs
+        .fold(0, (total, t) => total + t.amountMinor);
+    final totalInMinor = monthTxs
         .where((t) => t.isIncome)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .fold(0, (total, t) => total + t.amountMinor);
 
     return [
       InsightEntity(
         id: 'summary_overview',
         title: 'Activity Overview',
         description:
-            'In ${_monthName(analysisMonth)}, you tracked ${totalOut.round()} PKR in expenses and ${totalIn.round()} PKR in income.',
+            'In ${_monthName(analysisMonth)}, you tracked '
+            '${Money.format(totalOutMinor)} PKR in expenses and '
+            '${Money.format(totalInMinor)} PKR in income.',
         type: InsightType.tip,
         impact: InsightImpact.positive,
         priority: InsightPriority.low,
         createdAt: DateTime.now(),
-        metadata: {'total_out': totalOut, 'total_in': totalIn},
+        metadata: {
+          'total_out_minor': totalOutMinor,
+          'total_in_minor': totalInMinor,
+        },
       ),
     ];
   }
@@ -157,14 +171,14 @@ class InsightEngine {
     final elapsedDays = now.day;
     final timeRatio = elapsedDays / daysInMonth;
 
-    final totalSpend = monthTotalSpend(
+    final totalSpendMinor = monthTotalSpendMinor(
       month: currentMonth,
       transactions: transactions,
     );
-    final avgSpend = _getAverageMonthlySpend(lastMonths: 3);
+    final avgSpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
 
-    if (avgSpend <= 0 || totalSpend <= 0) return null;
-    final spendRatio = totalSpend / avgSpend;
+    if (avgSpendMinor <= 0 || totalSpendMinor <= 0) return null;
+    final spendRatio = totalSpendMinor / avgSpendMinor;
 
     if (spendRatio > timeRatio + 0.1) {
       return InsightEntity(
@@ -194,18 +208,20 @@ class InsightEngine {
         )
         .toList();
 
-    final Map<String, List<double>> catHistory = {};
+    final catHistory = <String, List<int>>{};
     for (final tx in transactions) {
       if (tx.isIncome) continue;
-      catHistory.putIfAbsent(tx.category, () => []).add(tx.amount);
+      catHistory.putIfAbsent(tx.category, () => []).add(tx.amountMinor);
     }
 
     for (final tx in monthTxs) {
       final history = catHistory[tx.category] ?? [];
       if (history.length < 2) continue;
-      final avg = history.reduce((a, b) => a + b) / history.length;
+      final avgMinor = history.reduce((a, b) => a + b) ~/ history.length;
 
-      if (tx.amount > (avg * 1.3)) {
+      // 30% above the category's own average, compared without leaving
+      // whole minor units: 13/10 rather than 1.3.
+      if (tx.amountMinor > (avgMinor * 13) ~/ 10) {
         anomalies.add(
           InsightEntity(
             id: 'anomaly_${tx.id}',
@@ -219,8 +235,8 @@ class InsightEngine {
             category: tx.category,
             createdAt: DateTime.now(),
             metadata: {
-              'amount': tx.amount,
-              'average': avg,
+              'amount_minor': tx.amountMinor,
+              'average_minor': avgMinor,
               'merchant': tx.merchant,
             },
           ),
@@ -228,8 +244,8 @@ class InsightEngine {
       }
     }
     anomalies.sort(
-      (a, b) => (b.metadata['amount'] as double).compareTo(
-        a.metadata['amount'] as double,
+      (a, b) => (b.metadata['amount_minor'] as int).compareTo(
+        a.metadata['amount_minor'] as int,
       ),
     );
     return anomalies.take(3).toList();
@@ -239,7 +255,7 @@ class InsightEngine {
     final List<InsightEntity> trends = [];
     final prevMonth = DateTime(targetMonth.year, targetMonth.month - 1, 1);
 
-    final currentCatTotals = getTopSpendingCategories(
+    final currentCatTotals = getTopSpendingCategoriesMinor(
       transactions: transactions
           .where(
             (t) =>
@@ -250,7 +266,7 @@ class InsightEngine {
           .toList(),
       limit: 10,
     );
-    final prevCatTotals = getTopSpendingCategories(
+    final prevCatTotals = getTopSpendingCategoriesMinor(
       transactions: transactions
           .where(
             (t) =>
@@ -264,11 +280,12 @@ class InsightEngine {
 
     for (final entry in currentCatTotals.entries) {
       final cat = entry.key;
-      final currentAmount = entry.value;
-      final prevAmount = prevCatTotals[cat] ?? 0;
+      final currentAmountMinor = entry.value;
+      final prevAmountMinor = prevCatTotals[cat] ?? 0;
 
-      if (prevAmount > 0) {
-        final growth = ((currentAmount - prevAmount) / prevAmount) * 100;
+      if (prevAmountMinor > 0) {
+        final growth =
+            ((currentAmountMinor - prevAmountMinor) / prevAmountMinor) * 100;
         if (growth > 15) {
           trends.add(
             InsightEntity(
@@ -282,7 +299,10 @@ class InsightEngine {
               actionType: InsightActionType.setBudget,
               category: cat,
               createdAt: DateTime.now(),
-              metadata: {'growth': growth, 'amount': currentAmount},
+              metadata: {
+                'growth': growth,
+                'amount_minor': currentAmountMinor,
+              },
             ),
           );
         }
@@ -297,10 +317,14 @@ class InsightEngine {
     final income = transactions.where((t) => t.isIncome).toList();
 
     if (expenses.isNotEmpty && income.isNotEmpty) {
-      final totalOut = expenses.fold(0.0, (sum, t) => sum + t.amount);
-      final totalIn = income.fold(0.0, (sum, t) => sum + t.amount);
-      final savingsRate = totalIn > 0
-          ? ((totalIn - totalOut) / totalIn * 100).clamp(0.0, 100.0)
+      final totalOutMinor = expenses.fold(
+        0,
+        (total, t) => total + t.amountMinor,
+      );
+      final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
+      final savingsRate = totalInMinor > 0
+          ? ((totalInMinor - totalOutMinor) / totalInMinor * 100)
+                .clamp(0.0, 100.0)
           : 0.0;
 
       globals.add(
@@ -320,22 +344,25 @@ class InsightEngine {
     return globals;
   }
 
-  double _getAverageMonthlySpend({int lastMonths = 3}) {
-    double total = 0;
-    int count = 0;
+  /// Mean spend over the last [lastMonths] months that had any, in minor
+  /// units. Months with nothing recorded are left out rather than counted
+  /// as zero, so one quiet month does not halve the average.
+  int _getAverageMonthlySpendMinor({int lastMonths = 3}) {
+    var total = 0;
+    var count = 0;
     final now = DateTime.now();
-    for (int i = 1; i <= lastMonths; i++) {
+    for (var i = 1; i <= lastMonths; i++) {
       final targetMonth = DateTime(now.year, now.month - i, 1);
-      final spend = monthTotalSpend(
+      final spendMinor = monthTotalSpendMinor(
         month: targetMonth,
         transactions: transactions,
       );
-      if (spend > 0) {
-        total += spend;
+      if (spendMinor > 0) {
+        total += spendMinor;
         count++;
       }
     }
-    return count > 0 ? total / count : 0;
+    return count > 0 ? total ~/ count : 0;
   }
 
   InsightEntity? _calculateRunway() {
@@ -343,11 +370,14 @@ class InsightEngine {
     final income = transactions.where((t) => t.isIncome).toList();
     if (expenses.isEmpty || income.isEmpty) return null;
 
-    final totalOut = expenses.fold(0.0, (sum, t) => sum + t.amount);
-    final totalIn = income.fold(0.0, (sum, t) => sum + t.amount);
-    final balance = totalIn - totalOut;
+    final totalOutMinor = expenses.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
+    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
+    final balanceMinor = totalInMinor - totalOutMinor;
 
-    if (balance <= 0) return null;
+    if (balanceMinor <= 0) return null;
 
     // Calculate daily average spend from last 30 days
     final now = DateTime.now();
@@ -358,12 +388,15 @@ class InsightEngine {
 
     if (recentExpenses.isEmpty) return null;
 
-    final recentTotal = recentExpenses.fold(0.0, (sum, t) => sum + t.amount);
-    final dailyAvg = recentTotal / 30;
+    final recentTotalMinor = recentExpenses.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
+    final dailyAvgMinor = recentTotalMinor ~/ 30;
 
-    if (dailyAvg <= 0) return null;
+    if (dailyAvgMinor <= 0) return null;
 
-    final daysRemaining = (balance / dailyAvg).floor();
+    final daysRemaining = balanceMinor ~/ dailyAvgMinor;
     final runoutDate = now.add(Duration(days: daysRemaining));
 
     if (daysRemaining < 60) {
@@ -372,7 +405,10 @@ class InsightEngine {
         id: 'runway_prediction',
         title: 'Financial Runway Alert',
         description:
-            'At your current spending rate of ${dailyAvg.round()} PKR/day, your funds will last until ${runoutDate.day} ${_monthName(runoutDate)}${now.year != runoutDate.year ? " ${runoutDate.year}" : ""}.',
+            'At your current spending rate of '
+            '${Money.format(dailyAvgMinor)} PKR/day, your funds will last '
+            'until ${runoutDate.day} ${_monthName(runoutDate)}'
+            '${now.year != runoutDate.year ? " ${runoutDate.year}" : ""}.',
         type: InsightType.projection,
         impact: daysRemaining < 15
             ? InsightImpact.warning
@@ -392,26 +428,40 @@ class InsightEngine {
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final income = transactions.where((t) => t.isIncome).toList();
 
-    final totalOut = expenses.fold(0.0, (sum, t) => sum + t.amount);
-    final totalIn = income.fold(0.0, (sum, t) => sum + t.amount);
-    final balance = totalIn - totalOut;
+    final totalOutMinor = expenses.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
+    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
+    final balanceMinor = totalInMinor - totalOutMinor;
 
-    // Savings Milestones (e.g., 5k, 10k, 25k, 50k, 100k)
-    final targets = [5000.0, 10000.0, 25000.0, 50000.0, 100000.0];
-    for (final target in targets) {
-      if (balance >= target && balance < target + 5000) {
+    // Savings milestones, in minor units: 5k, 10k, 25k, 50k, 100k.
+    const targetsMinor = [
+      5000 * Money.minorUnitsPerMajor,
+      10000 * Money.minorUnitsPerMajor,
+      25000 * Money.minorUnitsPerMajor,
+      50000 * Money.minorUnitsPerMajor,
+      100000 * Money.minorUnitsPerMajor,
+    ];
+    const windowMinor = 5000 * Money.minorUnitsPerMajor;
+
+    for (final targetMinor in targetsMinor) {
+      if (balanceMinor >= targetMinor &&
+          balanceMinor < targetMinor + windowMinor) {
         // Show when just reached
         milestones.add(
           InsightEntity(
-            id: 'milestone_${target.toInt()}',
+            id: 'milestone_${targetMinor ~/ Money.minorUnitsPerMajor}',
             title: 'Savings Milestone Reached!',
             description:
-                'Congratulations! You\'ve officially saved over ${target.toInt()} PKR. You\'re building a solid financial future.',
+                'Congratulations! You\'ve officially saved over '
+                '${Money.format(targetMinor, showDecimals: false)} PKR. '
+                'You\'re building a solid financial future.',
             type: InsightType.tip,
             impact: InsightImpact.positive,
             priority: InsightPriority.high,
             createdAt: DateTime.now(),
-            metadata: {'target': target},
+            metadata: {'target_minor': targetMinor},
           ),
         );
       }
@@ -430,24 +480,29 @@ class InsightEngine {
         )
         .toList();
 
-    final avgMonthlySpend = _getAverageMonthlySpend(lastMonths: 3);
-    if (avgMonthlySpend <= 0) return [];
+    final avgMonthlySpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
+    if (avgMonthlySpendMinor <= 0) return [];
 
     for (final tx in monthTxs) {
-      if (tx.amount > (avgMonthlySpend * 0.25)) {
+      if (tx.amountMinor > avgMonthlySpendMinor ~/ 4) {
         // Single expense > 25% of avg monthly
         large.add(
           InsightEntity(
             id: 'large_expense_${tx.id}',
             title: 'Significant Single Expense',
             description:
-                'Your payment of ${tx.amount.round()} PKR at ${tx.merchant} represents a large portion of your typical monthly spending.',
+                'Your payment of ${Money.format(tx.amountMinor)} PKR at '
+                '${tx.merchant} represents a large portion of your typical '
+                'monthly spending.',
             type: InsightType.anomaly,
             impact: InsightImpact.neutral,
             priority: InsightPriority.medium,
             createdAt: DateTime.now(),
             category: tx.category,
-            metadata: {'amount': tx.amount, 'merchant': tx.merchant},
+            metadata: {
+              'amount_minor': tx.amountMinor,
+              'merchant': tx.merchant,
+            },
           ),
         );
       }

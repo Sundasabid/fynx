@@ -127,9 +127,9 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
       rawText: data['rawText'] ?? '',
       status: _parseStatus(data['status']),
       merchantName: data['merchantName'],
-      amountMinor: Money.fromJsonOrNull(
-        data['amountMinor'] ?? data['amount'],
-      ),
+      amountMinor: data['amountMinor'] != null
+          ? Money.fromJson(data['amountMinor'])
+          : Money.fromLegacyMajorOrNull(data['amount']),
       category: data['category'],
       isIncome: data['isIncome'],
       dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),

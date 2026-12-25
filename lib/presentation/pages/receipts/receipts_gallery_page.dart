@@ -20,6 +20,7 @@ import '../../../domain/repositories/receipt_repository.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class ReceiptsGalleryPage extends StatefulWidget {
   const ReceiptsGalleryPage({super.key});
@@ -148,9 +149,9 @@ class _GalleryHeader extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: _HeaderStats(
             count: state.items.length,
-            total: state.items.fold<double>(
+            totalMinor: state.items.fold<int>(
               0,
-              (sum, r) => sum + r.amount.toDouble(),
+              (total, r) => total + r.amountMinor,
             ),
           ),
         );
@@ -172,7 +173,7 @@ class _ReceiptCard extends StatelessWidget {
 
     final merchant = receipt.merchantName;
     final category = receipt.category;
-    final amount = receipt.amount.toDouble();
+    final amountMinor = receipt.amountMinor;
     final dt = receipt.dateTime;
 
     return Container(
@@ -260,7 +261,7 @@ class _ReceiptCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      'PKR ${_fmtMoney(amount)}',
+                      'PKR ${Money.format(amountMinor)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -317,9 +318,10 @@ class _CategoryChip extends StatelessWidget {
 
 class _HeaderStats extends StatelessWidget {
   final int count;
-  final double total;
+  /// In minor units (paise). See [Money].
+  final int totalMinor;
 
-  const _HeaderStats({required this.count, required this.total});
+  const _HeaderStats({required this.count, required this.totalMinor});
 
   @override
   Widget build(BuildContext context) {
@@ -337,7 +339,7 @@ class _HeaderStats extends StatelessWidget {
           child: _StatCard(
             title: 'Total Spend',
             value: 'PKR',
-            subtitle: _fmtMoney(total),
+            subtitle: Money.format(totalMinor),
             icon: Icons.payments_rounded,
             highlight: true,
           ),
@@ -536,14 +538,4 @@ class _PennyFab extends StatelessWidget {
   }
 }
 
-String _fmtMoney(num v) {
-  final n = v.round();
-  final s = n.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < s.length; i++) {
-    final idxFromEnd = s.length - i;
-    buf.write(s[i]);
-    if (idxFromEnd > 1 && idxFromEnd % 3 == 1) buf.write(',');
-  }
-  return buf.toString();
-}
+

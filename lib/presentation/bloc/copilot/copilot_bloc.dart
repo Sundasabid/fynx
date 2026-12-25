@@ -12,6 +12,7 @@ import '../transaction_bloc.dart';
 import 'copilot_event.dart';
 import 'copilot_state.dart';
 import 'package:uuid/uuid.dart';
+import 'package:penny/core/money/money.dart';
 
 class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   final TransactionBloc transactionBloc;
@@ -76,9 +77,12 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     final score = _calculateHealthScore(transactions);
     final subs = _detectSubscriptions(transactions);
-    final totalFixed = subs.fold(0.0, (sum, s) => sum + s.avgAmount);
-    final dailySpend = _getDailySpendThisMonth(transactions);
-    final projected = _getProjectedMonthEnd(transactions);
+    final totalFixedMinor = subs.fold(
+      0,
+      (total, s) => total + s.avgAmountMinor,
+    );
+    final dailySpendMinor = _getDailySpendThisMonthMinor(transactions);
+    final projectedMinor = _getProjectedMonthEndMinor(transactions);
 
     emit(CopilotLoaded(
       healthScore: score,
@@ -87,9 +91,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       activeChallenge: activeChallenge,
       isChallengeLoading: false,
       subscriptions: subs,
-      totalFixedCosts: totalFixed,
-      actualDailySpend: dailySpend,
-      projectedMonthEnd: projected,
+      totalFixedCostsMinor: totalFixedMinor,
+      actualDailySpendMinor: dailySpendMinor,
+      projectedMonthEndMinor: projectedMinor,
     ));
   }
 
@@ -113,7 +117,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       // devices add a purchase in the same millisecond (audit M5).
       id: const Uuid().v4(),
       name: event.name,
-      amount: event.amount,
+      amountMinor: event.amountMinor,
       targetDate: event.targetDate,
       createdAt: DateTime.now(),
       isAiLoading: true,
@@ -125,19 +129,25 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final transactions = transactionBloc.state.recentTransactions;
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final income = transactions.where((t) => t.isIncome).toList();
-    final totalIn = income.fold(0.0, (sum, t) => sum + t.amount);
-    final totalOut = expenses.fold(0.0, (sum, t) => sum + t.amount);
-    final balance = totalIn - totalOut;
+    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
+    final totalOutMinor = expenses.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
+    final balanceMinor = totalInMinor - totalOutMinor;
 
-    // Category breakdown
-    final catSpend = <String, double>{};
+    // Category breakdown. Summed as minor units, written into the prompt
+    // as major ones — the model reasons about what it reads.
+    final catSpend = <String, int>{};
     for (final tx in expenses) {
-      catSpend[tx.category] = (catSpend[tx.category] ?? 0) + tx.amount;
+      catSpend[tx.category] = (catSpend[tx.category] ?? 0) + tx.amountMinor;
     }
-    final catSummary = catSpend.entries
-        .toList()
+    final catSummary = catSpend.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final topCats = catSummary.take(6).map((e) => '${e.key}: ${e.value.round()} PKR').join(', ');
+    final topCats = catSummary
+        .take(6)
+        .map((e) => '${e.key}: ${Money.format(e.value)} PKR')
+        .join(', ');
 
     final daysUntil = event.targetDate.difference(DateTime.now()).inDays;
 
@@ -146,9 +156,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     final plan = await chatRepository.getPurchasePlan(
       purchaseName: event.name,
-      amount: event.amount,
+      amountMinor: event.amountMinor,
       targetDate: event.targetDate,
-      financialSummary: 'Balance: ${balance.round()} PKR. '
+      financialSummary: 'Balance: ${Money.format(balanceMinor)} PKR. '
           'Monthly categories: $topCats. '
           'Days until target: $daysUntil.',
     );
@@ -284,11 +294,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     final transactions = transactionBloc.state.recentTransactions;
     final expenses = transactions.where((t) => !t.isIncome).toList();
-    final catSpend = <String, double>{};
+    final catSpend = <String, int>{};
     for (final tx in expenses) {
-      catSpend[tx.category] = (catSpend[tx.category] ?? 0) + tx.amount;
+      catSpend[tx.category] = (catSpend[tx.category] ?? 0) + tx.amountMinor;
     }
-    final summary = catSpend.entries.take(5).map((e) => '${e.key}: ${e.value.round()} PKR').join(', ');
+    final summary = catSpend.entries
+        .take(5)
+        .map((e) => '${e.key}: ${Money.format(e.value)} PKR')
+        .join(', ');
 
     final generated = await chatRepository.generateWeeklyChallenge(
       spendingSummary: summary,
@@ -378,22 +391,28 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final income = transactions.where((t) => t.isIncome).toList();
-    final totalIn = income.fold(0.0, (sum, t) => sum + t.amount);
-    final totalOut = expenses.fold(0.0, (sum, t) => sum + t.amount);
+    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
+    final totalOutMinor = expenses.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
 
     // 1. Savings Rate (40% weight)
     double savingsScore = 0;
-    if (totalIn > 0) {
-      final rate = ((totalIn - totalOut) / totalIn).clamp(0.0, 1.0);
+    if (totalInMinor > 0) {
+      final rate = ((totalInMinor - totalOutMinor) / totalInMinor)
+          .clamp(0.0, 1.0);
       savingsScore = rate * 100;
     }
 
     // 2. Spending Consistency (30% weight) — low variance = good
     double consistencyScore = 50;
     if (expenses.length > 5) {
-      final amounts = expenses.map((e) => e.amount).toList();
+      final amounts = expenses.map((e) => e.amountMinor).toList();
       final avg = amounts.reduce((a, b) => a + b) / amounts.length;
-      final variance = amounts.map((a) => (a - avg) * (a - avg)).reduce((a, b) => a + b) / amounts.length;
+      final variance =
+          amounts.map((a) => (a - avg) * (a - avg)).reduce((a, b) => a + b) /
+          amounts.length;
       final stdDev = variance > 0 ? (variance * 0.5) : 0.0; // approximate
       consistencyScore = (100 - (stdDev / avg * 100)).clamp(0.0, 100.0);
     }
@@ -411,47 +430,50 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
   List<DetectedSubscription> _detectSubscriptions(List<TransactionEntity> transactions) {
     final expenses = transactions.where((t) => !t.isIncome).toList();
-    final merchantCount = <String, List<double>>{};
+    final merchantCount = <String, List<int>>{};
 
     for (final tx in expenses) {
       final key = tx.merchant.toLowerCase().trim();
       if (key.isEmpty || key == 'unknown') continue;
-      merchantCount.putIfAbsent(key, () => []).add(tx.amount);
+      merchantCount.putIfAbsent(key, () => []).add(tx.amountMinor);
     }
 
     final subs = <DetectedSubscription>[];
     for (final entry in merchantCount.entries) {
       if (entry.value.length >= 3) { // At least 3 transactions = recurring
-        final avg = entry.value.reduce((a, b) => a + b) / entry.value.length;
+        final avgMinor =
+            entry.value.reduce((a, b) => a + b) ~/ entry.value.length;
         subs.add(DetectedSubscription(
           merchant: entry.key[0].toUpperCase() + entry.key.substring(1),
-          avgAmount: avg,
+          avgAmountMinor: avgMinor,
           occurrences: entry.value.length,
         ));
       }
     }
-    subs.sort((a, b) => b.avgAmount.compareTo(a.avgAmount));
+    subs.sort((a, b) => b.avgAmountMinor.compareTo(a.avgAmountMinor));
     return subs.take(10).toList();
   }
 
-  List<double> _getDailySpendThisMonth(List<TransactionEntity> transactions) {
+  List<int> _getDailySpendThisMonthMinor(
+    List<TransactionEntity> transactions,
+  ) {
     final now = DateTime.now();
     final daysElapsed = now.day;
-    final dailySpend = List<double>.filled(daysElapsed, 0);
+    final dailySpend = List<int>.filled(daysElapsed, 0);
 
     for (final tx in transactions) {
       if (tx.isIncome) continue;
       if (tx.dateTime.month == now.month && tx.dateTime.year == now.year) {
         final dayIndex = tx.dateTime.day - 1;
         if (dayIndex >= 0 && dayIndex < daysElapsed) {
-          dailySpend[dayIndex] += tx.amount;
+          dailySpend[dayIndex] += tx.amountMinor;
         }
       }
     }
     return dailySpend;
   }
 
-  double _getProjectedMonthEnd(List<TransactionEntity> transactions) {
+  int _getProjectedMonthEndMinor(List<TransactionEntity> transactions) {
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final expenses = transactions.where((t) =>
@@ -462,8 +484,10 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     if (expenses.isEmpty || now.day < 3) return 0;
 
-    final totalSoFar = expenses.fold(0.0, (sum, t) => sum + t.amount);
-    final dailyAvg = totalSoFar / now.day;
-    return dailyAvg * daysInMonth;
+    final totalSoFarMinor = expenses.fold(
+      0,
+      (total, t) => total + t.amountMinor,
+    );
+    return (totalSoFarMinor ~/ now.day) * daysInMonth;
   }
 }

@@ -1,16 +1,20 @@
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:io';
+import 'package:penny/core/money/money.dart';
 
 class CommunicationHelper {
   static Future<void> sendReminder({
     required String phoneNumber,
     required String personName,
-    required double amount,
+    required int amountMinor,
     required bool isLended,
   }) async {
+    final amount = Money.format(amountMinor);
     final message = isLended
-        ? "Hi $personName, just a friendly reminder about the $amount you borrowed. Thanks!"
-        : "Hi $personName, I'm just checking in regarding the $amount I borrowed from you.";
+        ? 'Hi $personName, just a friendly reminder about the $amount you '
+              'borrowed. Thanks!'
+        : "Hi $personName, I'm just checking in regarding the $amount I "
+              'borrowed from you.';
 
     final formattedPhone = _formatPhone(phoneNumber);
     final whatsappUrl = Uri.parse(

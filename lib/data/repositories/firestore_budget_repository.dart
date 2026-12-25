@@ -38,12 +38,12 @@ class FirestoreBudgetRepository implements BudgetRepository {
               BudgetEntity(
                 id: doc.id,
                 category: data['category'] ?? '',
-                limitMinor: Money.fromJson(
-                  data['limitMinor'] ?? data['limit'],
-                ),
-                spentMinor: Money.fromJson(
-                  data['spentMinor'] ?? data['spent'],
-                ),
+                limitMinor: data['limitMinor'] != null
+          ? Money.fromJson(data['limitMinor'])
+          : Money.fromLegacyMajor(data['limit']),
+                spentMinor: data['spentMinor'] != null
+          ? Money.fromJson(data['spentMinor'])
+          : Money.fromLegacyMajor(data['spent']),
                 period: data['period'] ?? 'Monthly',
               ),
             );

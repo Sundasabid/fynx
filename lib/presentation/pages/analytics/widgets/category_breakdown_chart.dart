@@ -4,6 +4,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
 import '../../../../domain/entities/category.dart';
+import 'package:penny/core/money/money.dart';
 
 /// Expense-by-category pie chart. Segment colors come from each category's
 /// own `colorHex` (the same source of truth `balance_page.dart` already
@@ -42,7 +43,10 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final total = widget.breakdown.fold<double>(0, (sum, c) => sum + c.total);
+    final totalMinor = widget.breakdown.fold<int>(
+      0,
+      (total, c) => total + c.totalMinor,
+    );
 
     return Container(
       width: double.infinity,
@@ -94,7 +98,8 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
                       sections: [
                         for (int i = 0; i < widget.breakdown.length; i++)
                           PieChartSectionData(
-                            value: widget.breakdown[i].total,
+                            value: widget.breakdown[i].totalMinor
+                                .asMajorDouble,
                             color: _colorFor(widget.breakdown[i].category),
                             radius: _touchedIndex == i ? 34 : 28,
                             showTitle: false,
@@ -130,7 +135,9 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
                                 ),
                               ),
                               Text(
-                                total == 0 ? '0%' : '${(entry.total / total * 100).round()}%',
+                                totalMinor == 0
+                                    ? '0%'
+                                    : '${(entry.totalMinor / totalMinor * 100).round()}%',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontWeight: FontWeight.w800,
                                 ),

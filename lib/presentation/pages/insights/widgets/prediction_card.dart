@@ -3,6 +3,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
 import '../../../../domain/entities/transaction.dart';
+import 'package:penny/core/money/money.dart';
 
 /// Always-available month-end spending projection — unlike the generic
 /// insight feed's "Month-End Projection" entry (only appears when the
@@ -24,12 +25,15 @@ class PredictionCard extends StatelessWidget {
     // the last is the current, in-progress month.
     final months = AnalyticsAggregator.monthlyTrends(transactions, months: 4, now: now);
     final currentMonth = months.last;
-    final priorMonths = months.take(3).where((m) => m.expense > 0).toList();
+    final priorMonths = months
+        .take(3)
+        .where((m) => m.expenseMinor > 0)
+        .toList();
 
     final elapsedDays = now.day;
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
 
-    if (currentMonth.expense <= 0 || elapsedDays < 3) {
+    if (currentMonth.expenseMinor <= 0 || elapsedDays < 3) {
       return _card(
         isDark,
         child: Text(
@@ -39,13 +43,16 @@ class PredictionCard extends StatelessWidget {
       );
     }
 
-    final dailyAvg = currentMonth.expense / elapsedDays;
-    final projected = dailyAvg * daysInMonth;
-    final baseline = priorMonths.isEmpty
+    final projectedMinor =
+        (currentMonth.expenseMinor ~/ elapsedDays) * daysInMonth;
+    final baselineMinor = priorMonths.isEmpty
         ? null
-        : priorMonths.fold<double>(0, (s, m) => s + m.expense) / priorMonths.length;
-    final diff = baseline == null ? null : projected - baseline;
-    final isOverBaseline = (diff ?? 0) > 0;
+        : priorMonths.fold<int>(0, (total, m) => total + m.expenseMinor) ~/
+              priorMonths.length;
+    final diffMinor = baselineMinor == null
+        ? null
+        : projectedMinor - baselineMinor;
+    final isOverBaseline = (diffMinor ?? 0) > 0;
 
     return _card(
       isDark,
@@ -53,12 +60,12 @@ class PredictionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${projected.round()} PKR',
+            '${Money.format(projectedMinor)} PKR',
             style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
           ),
           Text('projected by month-end', style: theme.textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
-          if (baseline != null)
+          if (baselineMinor != null)
             Row(
               children: [
                 Icon(
@@ -69,7 +76,9 @@ class PredictionCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    '${diff!.abs().round()} PKR ${isOverBaseline ? 'above' : 'below'} your recent 3-month average',
+                    '${Money.format(diffMinor!.abs())} PKR '
+                    '${isOverBaseline ? 'above' : 'below'} your recent '
+                    '3-month average',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: isOverBaseline ? AppColors.danger : AppColors.neon,
                       fontWeight: FontWeight.w800,

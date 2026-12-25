@@ -11,35 +11,42 @@ class VaultState extends Equatable {
   /// The only error text the UI may show: short, friendly and free of any
   /// backend detail (audit H2).
   String? get errorMessage => failure?.userMessage;
-  final double totalSavedInVaults;
+  /// In minor units (paise). See [Money].
+  final int totalSavedInVaultsMinor;
 
   const VaultState({
     required this.isLoading,
     required this.vaults,
     this.failure,
-    required this.totalSavedInVaults,
+    required this.totalSavedInVaultsMinor,
   });
 
   factory VaultState.initial() => const VaultState(
         isLoading: false,
         vaults: [],
-        totalSavedInVaults: 0.0,
+        totalSavedInVaultsMinor: 0,
       );
 
   VaultState copyWith({
     bool? isLoading,
     List<VaultEntity>? vaults,
     Failure? failure,
-    double? totalSavedInVaults,
+    int? totalSavedInVaultsMinor,
   }) {
     return VaultState(
       isLoading: isLoading ?? this.isLoading,
       vaults: vaults ?? this.vaults,
       failure: failure,
-      totalSavedInVaults: totalSavedInVaults ?? this.totalSavedInVaults,
+      totalSavedInVaultsMinor:
+          totalSavedInVaultsMinor ?? this.totalSavedInVaultsMinor,
     );
   }
 
   @override
-  List<Object?> get props => [isLoading, vaults, failure, totalSavedInVaults];
+  List<Object?> get props => [
+    isLoading,
+    vaults,
+    failure,
+    totalSavedInVaultsMinor,
+  ];
 }

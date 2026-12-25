@@ -10,6 +10,7 @@ import 'fund_vault_modal.dart';
 import 'liquid_jar_painter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import 'package:penny/core/money/money.dart';
 
 class VaultsOverviewPage extends StatefulWidget {
   const VaultsOverviewPage({super.key});
@@ -155,8 +156,10 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
     String symbol,
     BuildContext context,
   ) {
-    final progress = (vault.savedAmount / vault.targetAmount).clamp(0.0, 1.0);
-    final isFull = vault.savedAmount >= vault.targetAmount;
+    final progress = vault.targetAmountMinor == 0
+        ? 0.0
+        : (vault.savedAmountMinor / vault.targetAmountMinor).clamp(0.0, 1.0);
+    final isFull = vault.savedAmountMinor >= vault.targetAmountMinor;
     final color = _colorFromHex(vault.colorHex);
 
     return GestureDetector(
@@ -254,7 +257,8 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
                   Text(
                     isFull
                         ? 'FULLY FUNDED'
-                        : 'SAVED: $symbol${vault.savedAmount.toStringAsFixed(0)}',
+                        : 'SAVED: $symbol'
+                              '${Money.format(vault.savedAmountMinor, showDecimals: false)}',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -290,7 +294,8 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'GOAL: $symbol${vault.targetAmount.toStringAsFixed(0)}',
+                    'GOAL: $symbol'
+                    '${Money.format(vault.targetAmountMinor, showDecimals: false)}',
                     style: const TextStyle(
                       fontSize: 10,
                       color: Colors.grey,

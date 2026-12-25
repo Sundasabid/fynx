@@ -29,7 +29,7 @@ Future<void> _pumpHost(
 
 void main() {
   const addExpense = AddTransactionAction(
-    amount: 1250.5,
+    amountMinor: 125050,
     category: 'Dining',
     isIncome: false,
     merchant: 'Cafe Zouk',
@@ -40,7 +40,7 @@ void main() {
     await _pumpHost(tester, addExpense, (_) {});
 
     expect(find.text('Log this expense?'), findsOneWidget);
-    expect(find.text('1250.50'), findsOneWidget);
+    expect(find.text('1,250.50'), findsOneWidget);
     expect(find.text('Dining'), findsOneWidget);
     expect(find.text('Cafe Zouk'), findsOneWidget);
     expect(find.text('Add expense'), findsOneWidget);
@@ -85,7 +85,7 @@ void main() {
     const delete = DeleteTransactionAction(
       transactionId: 'tx-1',
       merchant: 'Shell',
-      amount: 4200,
+      amountMinor: 420000,
       isIncome: false,
     );
 
@@ -99,11 +99,11 @@ void main() {
   testWidgets('an income rewrite names the new figure', (tester) async {
     await _pumpHost(
       tester,
-      const UpdateIncomeAction(monthlyIncome: 185000),
+      const UpdateIncomeAction(monthlyIncomeMinor: 18500000),
       (_) {},
     );
 
     expect(find.text('Update your monthly income?'), findsOneWidget);
-    expect(find.text('185000.00'), findsOneWidget);
+    expect(find.text('185,000.00'), findsOneWidget);
   });
 }

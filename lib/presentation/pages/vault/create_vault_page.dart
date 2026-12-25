@@ -8,6 +8,7 @@ import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
+import 'package:penny/core/money/money.dart';
 
 class CreateVaultPage extends StatefulWidget {
   const CreateVaultPage({super.key});
@@ -40,9 +41,9 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
 
   void _submit() {
     final name = _nameCtrl.text.trim();
-    final amount = double.tryParse(_amountCtrl.text.trim()) ?? 0.0;
+    final amountMinor = Money.tryParse(_amountCtrl.text) ?? 0;
 
-    if (name.isEmpty || amount <= 0) {
+    if (name.isEmpty || amountMinor <= 0) {
       AppToast.warning(context, 'Please enter valid vault details!');
       return;
     }
@@ -50,8 +51,8 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
     final newVault = VaultEntity(
       id: const Uuid().v4(),
       name: name,
-      targetAmount: amount,
-      savedAmount: 0.0,
+      targetAmountMinor: amountMinor,
+      savedAmountMinor: 0,
       colorHex: _selectedColor,
       iconName: 'savings',
       createdAt: DateTime.now(),

@@ -13,6 +13,7 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/subscription/subscription_bloc.dart';
 import '../../bloc/subscription/subscription_event.dart';
+import 'package:penny/core/money/money.dart';
 
 class AddSubscriptionPage extends StatefulWidget {
   const AddSubscriptionPage({super.key});
@@ -38,10 +39,9 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
 
   void _submit(String fallbackCategory) {
     final name = _nameCtrl.text.trim();
-    final amountText = _amountCtrl.text.trim();
-    final amount = double.tryParse(amountText) ?? 0.0;
+    final amountMinor = Money.tryParse(_amountCtrl.text) ?? 0;
 
-    if (name.isEmpty || amount <= 0) {
+    if (name.isEmpty || amountMinor <= 0) {
       AppToast.warning(context, 'Please enter valid details!');
       return;
     }
@@ -49,7 +49,7 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
     final sub = SubscriptionEntity(
       id: const Uuid().v4(),
       name: name,
-      amount: amount,
+      amountMinor: amountMinor,
       nextDueDate: _selectedDate,
       cycle: _selectedCycle,
       category: _selectedCategory ?? fallbackCategory,

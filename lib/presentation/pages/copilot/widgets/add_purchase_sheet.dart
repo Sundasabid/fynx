@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../../core/widgets/penny_primary_button.dart';
+import 'package:penny/core/money/money.dart';
 
 class AddPurchaseSheet extends StatefulWidget {
-  final Function(String name, double amount, DateTime targetDate) onAdd;
+  /// [amountMinor] is in minor units (paise). See [Money].
+  final void Function(String name, int amountMinor, DateTime targetDate)
+  onAdd;
   const AddPurchaseSheet({super.key, required this.onAdd});
 
   @override
@@ -156,12 +159,12 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
               text: 'Ask Fynx for a Plan',
               onPressed: () {
                 final name = _nameController.text.trim();
-                final amount = double.tryParse(_amountController.text.trim());
-                if (name.isEmpty || amount == null || amount <= 0) {
+                final amountMinor = Money.tryParse(_amountController.text);
+                if (name.isEmpty || amountMinor == null || amountMinor <= 0) {
                   AppToast.warning(context, 'Please fill in all fields correctly.');
                   return;
                 }
-                widget.onAdd(name, amount, _targetDate);
+                widget.onAdd(name, amountMinor, _targetDate);
                 Navigator.pop(context);
               },
             ),

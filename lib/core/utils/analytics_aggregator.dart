@@ -1,47 +1,54 @@
 import '../../domain/entities/transaction.dart';
 
-/// Total expense for one category within a period.
+/// Total expense for one category within a period, in minor units (paise).
 class CategoryTotal {
   final String category;
-  final double total;
+  final int totalMinor;
 
-  const CategoryTotal({required this.category, required this.total});
+  const CategoryTotal({required this.category, required this.totalMinor});
 }
 
-/// Income vs. expense totals for one calendar month.
+/// Income vs. expense totals for one calendar month, in minor units.
 class MonthlyTotal {
   /// First day of the month this total covers.
   final DateTime month;
-  final double income;
-  final double expense;
+  final int incomeMinor;
+  final int expenseMinor;
 
   const MonthlyTotal({
     required this.month,
-    required this.income,
-    required this.expense,
+    required this.incomeMinor,
+    required this.expenseMinor,
   });
 }
 
-/// This-period vs. previous-period expense comparison.
+/// This-period vs. previous-period expense comparison, in minor units.
 class PeriodComparison {
-  final double current;
-  final double previous;
+  final int currentMinor;
+  final int previousMinor;
 
-  const PeriodComparison({required this.current, required this.previous});
+  const PeriodComparison({
+    required this.currentMinor,
+    required this.previousMinor,
+  });
 
   /// Percent change vs. the previous period. Null when there's no previous
   /// spend to compare against (avoids a divide-by-zero / infinite jump).
-  double? get deltaPercent =>
-      previous == 0 ? null : ((current - previous) / previous) * 100;
+  double? get deltaPercent => previousMinor == 0
+      ? null
+      : ((currentMinor - previousMinor) / previousMinor) * 100;
 }
 
 /// Average expense for one day of the week, using [DateTime.weekday]
 /// (1 = Monday ... 7 = Sunday).
+///
+/// The average is truncated to whole minor units. A fraction of a paisa is
+/// below the resolution of anything the user can be shown.
 class WeekdayAverage {
   final int weekday;
-  final double average;
+  final int averageMinor;
 
-  const WeekdayAverage({required this.weekday, required this.average});
+  const WeekdayAverage({required this.weekday, required this.averageMinor});
 }
 
 /// Pure, UI-agnostic aggregation over an already-loaded transaction list —
@@ -70,14 +77,14 @@ class AnalyticsAggregator {
   static List<CategoryTotal> categoryBreakdown(
     List<TransactionEntity> transactions,
   ) {
-    final totals = <String, double>{};
+    final totals = <String, int>{};
     for (final t in transactions.where((t) => !t.isIncome)) {
-      totals[t.category] = (totals[t.category] ?? 0) + t.amount;
+      totals[t.category] = (totals[t.category] ?? 0) + t.amountMinor;
     }
     final result = totals.entries
-        .map((e) => CategoryTotal(category: e.key, total: e.value))
+        .map((e) => CategoryTotal(category: e.key, totalMinor: e.value))
         .toList();
-    result.sort((a, b) => b.total.compareTo(a.total));
+    result.sort((a, b) => b.totalMinor.compareTo(a.totalMinor));
     return result;
   }
 
@@ -94,7 +101,7 @@ class AnalyticsAggregator {
 
     for (int i = months - 1; i >= 0; i--) {
       final m = DateTime(reference.year, reference.month - i, 1);
-      buckets[m] = MonthlyTotal(month: m, income: 0, expense: 0);
+      buckets[m] = MonthlyTotal(month: m, incomeMinor: 0, expenseMinor: 0);
     }
 
     for (final t in transactions) {
@@ -103,8 +110,9 @@ class AnalyticsAggregator {
       if (existing == null) continue; // outside the requested window
       buckets[key] = MonthlyTotal(
         month: key,
-        income: existing.income + (t.isIncome ? t.amount : 0),
-        expense: existing.expense + (!t.isIncome ? t.amount : 0),
+        incomeMinor: existing.incomeMinor + (t.isIncome ? t.amountMinor : 0),
+        expenseMinor:
+            existing.expenseMinor + (!t.isIncome ? t.amountMinor : 0),
       );
     }
 
@@ -125,14 +133,15 @@ class AnalyticsAggregator {
     final previousEnd = start.subtract(const Duration(days: 1));
     final previousStart = previousEnd.subtract(periodLength);
 
-    double sumExpense(List<TransactionEntity> txs) =>
-        txs.where((t) => !t.isIncome).fold(0.0, (sum, t) => sum + t.amount);
+    int sumExpenseMinor(List<TransactionEntity> txs) => txs
+        .where((t) => !t.isIncome)
+        .fold(0, (total, t) => total + t.amountMinor);
 
-    final current = sumExpense(filterByRange(transactions, start, end));
-    final previous = sumExpense(
+    final current = sumExpenseMinor(filterByRange(transactions, start, end));
+    final previous = sumExpenseMinor(
       filterByRange(transactions, previousStart, previousEnd),
     );
-    return PeriodComparison(current: current, previous: previous);
+    return PeriodComparison(currentMinor: current, previousMinor: previous);
   }
 
   /// Average expense per weekday, plus which weekday has the highest
@@ -140,11 +149,11 @@ class AnalyticsAggregator {
   static List<WeekdayAverage> weekdayAverages(
     List<TransactionEntity> transactions,
   ) {
-    final totals = List<double>.filled(8, 0); // index 1..7
+    final totals = List<int>.filled(8, 0); // index 1..7
     final counts = List<int>.filled(8, 0);
 
     for (final t in transactions.where((t) => !t.isIncome)) {
-      totals[t.dateTime.weekday] += t.amount;
+      totals[t.dateTime.weekday] += t.amountMinor;
       counts[t.dateTime.weekday] += 1;
     }
 
@@ -152,7 +161,9 @@ class AnalyticsAggregator {
       for (int weekday = 1; weekday <= 7; weekday++)
         WeekdayAverage(
           weekday: weekday,
-          average: counts[weekday] == 0 ? 0 : totals[weekday] / counts[weekday],
+          averageMinor: counts[weekday] == 0
+              ? 0
+              : totals[weekday] ~/ counts[weekday],
         ),
     ];
   }
@@ -161,7 +172,7 @@ class AnalyticsAggregator {
   /// there's no expense data at all to judge from.
   static WeekdayAverage? peakSpendingDay(List<TransactionEntity> transactions) {
     final averages = weekdayAverages(transactions);
-    if (averages.every((a) => a.average == 0)) return null;
-    return averages.reduce((a, b) => b.average > a.average ? b : a);
+    if (averages.every((a) => a.averageMinor == 0)) return null;
+    return averages.reduce((a, b) => b.averageMinor > a.averageMinor ? b : a);
   }
 }

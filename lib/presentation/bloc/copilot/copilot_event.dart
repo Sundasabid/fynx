@@ -12,17 +12,19 @@ class LoadCopilotRequested extends CopilotEvent {
 
 class AddPlannedPurchase extends CopilotEvent {
   final String name;
-  final double amount;
+
+  /// In minor units (paise). See [Money].
+  final int amountMinor;
   final DateTime targetDate;
 
   const AddPlannedPurchase({
     required this.name,
-    required this.amount,
+    required this.amountMinor,
     required this.targetDate,
   });
 
   @override
-  List<Object?> get props => [name, amount, targetDate];
+  List<Object?> get props => [name, amountMinor, targetDate];
 }
 
 class RemovePlannedPurchase extends CopilotEvent {

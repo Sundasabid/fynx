@@ -21,10 +21,11 @@ class CopilotLoaded extends CopilotState {
   final PennyChallenge? activeChallenge;
   final bool isChallengeLoading;
   final List<DetectedSubscription> subscriptions;
-  final double totalFixedCosts;
+  /// All in minor units (paise). See [Money].
+  final int totalFixedCostsMinor;
   // Forecast data
-  final List<double> actualDailySpend; // Day-by-day spend this month
-  final double projectedMonthEnd;
+  final List<int> actualDailySpendMinor; // Day-by-day spend this month
+  final int projectedMonthEndMinor;
 
   /// Set when accepting or completing a challenge was refused by the server,
   /// so the page can tell the user instead of showing a transition that did
@@ -39,9 +40,9 @@ class CopilotLoaded extends CopilotState {
     this.activeChallenge,
     this.isChallengeLoading = false,
     this.subscriptions = const [],
-    this.totalFixedCosts = 0,
-    this.actualDailySpend = const [],
-    this.projectedMonthEnd = 0,
+    this.totalFixedCostsMinor = 0,
+    this.actualDailySpendMinor = const [],
+    this.projectedMonthEndMinor = 0,
     this.challengeActionError,
   });
 
@@ -53,9 +54,9 @@ class CopilotLoaded extends CopilotState {
     bool? isChallengeLoading,
     bool clearChallenge = false,
     List<DetectedSubscription>? subscriptions,
-    double? totalFixedCosts,
-    List<double>? actualDailySpend,
-    double? projectedMonthEnd,
+    int? totalFixedCostsMinor,
+    List<int>? actualDailySpendMinor,
+    int? projectedMonthEndMinor,
     String? challengeActionError,
   }) {
     return CopilotLoaded(
@@ -65,9 +66,11 @@ class CopilotLoaded extends CopilotState {
       activeChallenge: clearChallenge ? null : (activeChallenge ?? this.activeChallenge),
       isChallengeLoading: isChallengeLoading ?? this.isChallengeLoading,
       subscriptions: subscriptions ?? this.subscriptions,
-      totalFixedCosts: totalFixedCosts ?? this.totalFixedCosts,
-      actualDailySpend: actualDailySpend ?? this.actualDailySpend,
-      projectedMonthEnd: projectedMonthEnd ?? this.projectedMonthEnd,
+      totalFixedCostsMinor: totalFixedCostsMinor ?? this.totalFixedCostsMinor,
+      actualDailySpendMinor:
+          actualDailySpendMinor ?? this.actualDailySpendMinor,
+      projectedMonthEndMinor:
+          projectedMonthEndMinor ?? this.projectedMonthEndMinor,
       // Deliberately NOT `?? this.challengeActionError`: an error belongs to
       // the one action that raised it, and must not survive the next emit.
       challengeActionError: challengeActionError,
@@ -77,7 +80,10 @@ class CopilotLoaded extends CopilotState {
   @override
   List<Object?> get props => [
     healthScore, purchases, challenges, activeChallenge, isChallengeLoading,
-    subscriptions, totalFixedCosts, actualDailySpend, projectedMonthEnd,
+    subscriptions,
+    totalFixedCostsMinor,
+    actualDailySpendMinor,
+    projectedMonthEndMinor,
     challengeActionError,
   ];
 }
@@ -100,15 +106,16 @@ class CopilotError extends CopilotState {
 /// A detected recurring expense
 class DetectedSubscription extends Equatable {
   final String merchant;
-  final double avgAmount;
+  /// In minor units (paise). See [Money].
+  final int avgAmountMinor;
   final int occurrences;
 
   const DetectedSubscription({
     required this.merchant,
-    required this.avgAmount,
+    required this.avgAmountMinor,
     required this.occurrences,
   });
 
   @override
-  List<Object?> get props => [merchant, avgAmount, occurrences];
+  List<Object?> get props => [merchant, avgAmountMinor, occurrences];
 }

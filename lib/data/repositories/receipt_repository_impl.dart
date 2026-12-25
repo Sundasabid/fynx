@@ -80,7 +80,9 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
       id: data['id'] ?? docId,
       imagePath: data['imagePath'] ?? '',
       merchantName: data['merchantName'] ?? 'Unknown',
-      amountMinor: Money.fromJson(data['amountMinor'] ?? data['amount']),
+      amountMinor: data['amountMinor'] != null
+          ? Money.fromJson(data['amountMinor'])
+          : Money.fromLegacyMajor(data['amount']),
       category: data['category'] ?? 'others',
       dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );

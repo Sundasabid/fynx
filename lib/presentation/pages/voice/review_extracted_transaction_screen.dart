@@ -17,6 +17,7 @@ import '../../bloc/transaction_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/utils/app_logger.dart';
+import 'package:penny/core/money/money.dart';
 
 class ReviewExtractedTransactionScreen extends StatefulWidget {
   final ExtractedTransaction extracted;
@@ -47,7 +48,11 @@ class _ReviewExtractedTransactionScreenState
     final e = widget.extracted;
 
     _amountController = TextEditingController(
-      text: e.amount != null && e.amount! > 0 ? e.amount!.toStringAsFixed(0) : '',
+      // The extractor answers in major units, as the model read them
+      // aloud; the field shows them for the user to correct.
+      text: e.amount != null && e.amount! > 0
+          ? Money.toInput(Money.fromMajor(e.amount!))
+          : '',
     );
     _merchantController = TextEditingController(text: e.merchantOrPayee ?? '');
     _notesController = TextEditingController(text: e.notes ?? '');
@@ -77,8 +82,8 @@ class _ReviewExtractedTransactionScreenState
   }
 
   Future<void> _saveTransaction() async {
-    final amount = double.tryParse(_amountController.text.trim());
-    if (amount == null || amount <= 0) {
+    final amountMinor = Money.tryParse(_amountController.text);
+    if (amountMinor == null || amountMinor <= 0) {
       AppToast.warning(context, 'Please enter a valid amount.');
       return;
     }
@@ -92,7 +97,7 @@ class _ReviewExtractedTransactionScreenState
       id: 'tx_$_voiceRecordId',
       merchant: merchant,
       category: _category ?? 'Others',
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: _date,
       paymentMethod: _paymentMethod,
       isIncome: _isIncome,
@@ -123,7 +128,9 @@ class _ReviewExtractedTransactionScreenState
         await SupabaseFunctionsClient.invoke(
           'log-voice-transaction',
           body: {
-            'amount': amount,
+            // The Edge Function's own schema is in major units and is
+            // not being changed, so convert on the way out.
+            'amount': Money.toMajorDouble(amountMinor),
             'merchant_or_payee': merchant,
             'category': _category,
             'payment_method': _paymentMethod,

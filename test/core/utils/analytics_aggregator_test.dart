@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:penny/core/money/money.dart';
 import 'package:penny/core/utils/analytics_aggregator.dart';
 import 'package:penny/domain/entities/transaction.dart';
 
 TransactionEntity expense({
   required String id,
   required String category,
-  required double amount,
+  required num amount,
   required DateTime dateTime,
   String merchant = 'Test Merchant',
 }) {
@@ -13,7 +14,7 @@ TransactionEntity expense({
     id: id,
     merchant: merchant,
     category: category,
-    amount: amount,
+    amountMinor: Money.fromMajor(amount),
     dateTime: dateTime,
     paymentMethod: 'Cash',
   );
@@ -21,7 +22,7 @@ TransactionEntity expense({
 
 TransactionEntity income({
   required String id,
-  required double amount,
+  required num amount,
   required DateTime dateTime,
   String category = 'Salary',
 }) {
@@ -29,7 +30,7 @@ TransactionEntity income({
     id: id,
     merchant: 'Employer',
     category: category,
-    amount: amount,
+    amountMinor: Money.fromMajor(amount),
     dateTime: dateTime,
     paymentMethod: 'Bank',
   );
@@ -71,9 +72,9 @@ void main() {
 
       expect(result.length, 2);
       expect(result[0].category, 'Transport');
-      expect(result[0].total, 1000);
+      expect(result[0].totalMinor, Money.fromMajor(1000));
       expect(result[1].category, 'Food');
-      expect(result[1].total, 800);
+      expect(result[1].totalMinor, Money.fromMajor(800));
     });
 
     test('returns an empty list for no expense data', () {
@@ -93,10 +94,10 @@ void main() {
 
       expect(result.length, 3);
       expect(result.map((m) => m.month.month), [1, 2, 3]);
-      expect(result[0].income, 5000); // January
-      expect(result[1].income, 0); // February — no data
-      expect(result[1].expense, 0);
-      expect(result[2].expense, 100); // March
+      expect(result[0].incomeMinor, Money.fromMajor(5000)); // January
+      expect(result[1].incomeMinor, 0); // February — no data
+      expect(result[1].expenseMinor, 0);
+      expect(result[2].expenseMinor, Money.fromMajor(100)); // March
     });
   });
 
@@ -114,8 +115,8 @@ void main() {
         DateTime(2026, 3, 31),
       );
 
-      expect(result.current, 1000);
-      expect(result.previous, 400);
+      expect(result.currentMinor, Money.fromMajor(1000));
+      expect(result.previousMinor, Money.fromMajor(400));
       expect(result.deltaPercent, closeTo(150, 0.01)); // (1000-400)/400 * 100
     });
 
@@ -130,7 +131,7 @@ void main() {
         DateTime(2026, 3, 31),
       );
 
-      expect(result.previous, 0);
+      expect(result.previousMinor, 0);
       expect(result.deltaPercent, isNull);
     });
   });
@@ -148,7 +149,7 @@ void main() {
 
       expect(peak, isNotNull);
       expect(peak!.weekday, DateTime.friday);
-      expect(peak.average, closeTo(600, 0.01)); // (500+700)/2
+      expect(peak.averageMinor, Money.fromMajor(600)); // (500+700)/2
     });
 
     test('returns null when there is no expense data', () {

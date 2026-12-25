@@ -70,7 +70,7 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
       transactions: transactionBloc.state.recentTransactions,
       budgets: budgetBloc.state.budgets,
       debts: debtBloc.state.debts,
-      totalSavedInVaults: vaultBloc.state.totalSavedInVaults,
+      totalSavedInVaultsMinor: vaultBloc.state.totalSavedInVaultsMinor,
     );
 
     if (!entity.hasEnoughData) {

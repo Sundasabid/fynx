@@ -50,9 +50,9 @@ class AuthRepositoryImpl implements AuthRepository {
             fullName: data['fullName'] ?? '',
             phoneNumber: data['phoneNumber'] as String?,
             bio: data['bio'] as String?,
-            monthlyIncomeMinor: Money.fromJson(
-              data['monthlyIncomeMinor'] ?? data['monthlyIncome'],
-            ),
+            monthlyIncomeMinor: data['monthlyIncomeMinor'] != null
+          ? Money.fromJson(data['monthlyIncomeMinor'])
+          : Money.fromLegacyMajor(data['monthlyIncome']),
             currency: data['currency'] ?? 'USD',
             onyxPoints: data['onyxPoints'] ?? 0,
             // Read here so the settings screen does not fetch the user

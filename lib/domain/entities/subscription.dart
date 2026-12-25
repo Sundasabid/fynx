@@ -70,7 +70,9 @@ class SubscriptionEntity extends Equatable {
     return SubscriptionEntity(
       id: id,
       name: map['name'] ?? 'Unknown',
-      amountMinor: Money.fromJson(map['amountMinor'] ?? map['amount']),
+      amountMinor: map['amountMinor'] != null
+          ? Money.fromJson(map['amountMinor'])
+          : Money.fromLegacyMajor(map['amount']),
       nextDueDate: map['nextDueDate'] != null
           ? (DateTime.tryParse(map['nextDueDate'].toString()) ?? DateTime.now())
           : DateTime.now(),

@@ -12,6 +12,7 @@ import '../../../domain/entities/budget.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import 'package:penny/core/money/money.dart';
 
 class BudgetPlannerPage extends StatefulWidget {
   const BudgetPlannerPage({super.key});
@@ -102,17 +103,17 @@ class _BudgetPlannerPageState extends State<BudgetPlannerPage> {
               );
             }
 
-            final totalLimit = state.budgets.fold<double>(
+            final totalLimitMinor = state.budgets.fold<int>(
               0,
-              (sum, b) => sum + b.limit,
+              (total, b) => total + b.limitMinor,
             );
-            final totalSpent = state.budgets.fold<double>(
+            final totalSpentMinor = state.budgets.fold<int>(
               0,
-              (sum, b) => sum + b.spent,
+              (total, b) => total + b.spentMinor,
             );
 
             final user = context.watch<AuthBloc>().state.user;
-            final income = user.monthlyIncome ?? 0.0;
+            final incomeMinor = user.monthlyIncomeMinor ?? 0;
 
             return RefreshIndicator(
               onRefresh: () async => _loadBudgets(),
@@ -129,9 +130,9 @@ class _BudgetPlannerPageState extends State<BudgetPlannerPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _SummaryCard(
-                            totalLimit: totalLimit,
-                            totalSpent: totalSpent,
-                            income: income,
+                            totalLimitMinor: totalLimitMinor,
+                            totalSpentMinor: totalSpentMinor,
+                            incomeMinor: incomeMinor,
                           ),
                           const SizedBox(height: 32),
                           Text(
@@ -273,20 +274,23 @@ class _BudgetPlannerPageState extends State<BudgetPlannerPage> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  final double totalLimit;
-  final double totalSpent;
-  final double income;
+  /// All in minor units (paise). See [Money].
+  final int totalLimitMinor;
+  final int totalSpentMinor;
+  final int incomeMinor;
 
   const _SummaryCard({
-    required this.totalLimit,
-    required this.totalSpent,
-    this.income = 0.0,
+    required this.totalLimitMinor,
+    required this.totalSpentMinor,
+    this.incomeMinor = 0,
   });
 
   @override
   Widget build(BuildContext context) {
-    final remainingAmount = totalLimit - totalSpent;
-    final progress = totalLimit > 0 ? (totalSpent / totalLimit) : 0.0;
+    final remainingMinor = totalLimitMinor - totalSpentMinor;
+    final progress = totalLimitMinor > 0
+        ? (totalSpentMinor / totalLimitMinor)
+        : 0.0;
 
     return Container(
       width: double.infinity,
@@ -328,7 +332,7 @@ class _SummaryCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                _formatCurrency(remainingAmount),
+                Money.format(remainingMinor),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 36,
@@ -352,16 +356,16 @@ class _SummaryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Limit: ${_formatCurrency(totalLimit)}',
+                'Limit: ${Money.format(totalLimitMinor)}',
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              if (income > 0)
+              if (incomeMinor > 0)
                 Text(
-                  'Income: ${_formatCurrency(income)}',
+                  'Income: ${Money.format(incomeMinor)}',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.9),
                     fontSize: 14,
@@ -449,7 +453,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                 text: TextSpan(
                   children: [
                     TextSpan(
-                      text: 'PKR ${_formatCurrency(budget.spent)} ',
+                      text: 'PKR ${Money.format(budget.spentMinor)} ',
                       style: TextStyle(
                         color: isDark ? Colors.white : const Color(0xFF101828),
                         fontWeight: FontWeight.w800,
@@ -470,7 +474,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'Limit: ${_formatCurrency(budget.limit)}',
+                'Limit: ${Money.format(budget.limitMinor)}',
                 style: TextStyle(
                   color: isDark
                       ? AppColors.textOnDarkMuted
@@ -652,15 +656,16 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
             height: 60,
             child: ElevatedButton(
               onPressed: () {
-                final limit = double.tryParse(_limitController.text) ?? 0;
+                final limitMinor =
+                    Money.tryParse(_limitController.text) ?? 0;
                 final category = _selectedCategory;
 
-                if (limit > 0 && category != null) {
+                if (limitMinor > 0 && category != null) {
                   final budget = BudgetEntity(
                     id: '',
                     category: category,
-                    limit: limit,
-                    spent: 0,
+                    limitMinor: limitMinor,
+                    spentMinor: 0,
                   );
                   context.read<BudgetBloc>().add(SaveBudgetRequested(budget));
                   Navigator.pop(context);
@@ -680,13 +685,4 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
   }
 }
 
-String _formatCurrency(double amount) {
-  final n = amount.round().toString();
-  final chars = n.split('').reversed.toList();
-  final out = <String>[];
-  for (int i = 0; i < chars.length; i++) {
-    if (i != 0 && i % 3 == 0) out.add(',');
-    out.add(chars[i]);
-  }
-  return out.reversed.join();
-}
+

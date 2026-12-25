@@ -6,7 +6,8 @@ class SaveReceiptRequested extends ReceiptEvent {
   final String receiptId;
   final String imagePath;
   final String merchantName;
-  final num amount;
+  /// In minor units (paise). See [Money].
+  final int amountMinor;
   final String category;
   final DateTime dateTime;
 
@@ -14,7 +15,7 @@ class SaveReceiptRequested extends ReceiptEvent {
     required this.receiptId,
     required this.imagePath,
     required this.merchantName,
-    required this.amount,
+    required this.amountMinor,
     required this.category,
     required this.dateTime,
   });

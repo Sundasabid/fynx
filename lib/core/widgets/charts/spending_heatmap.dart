@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../utils/dashboard_aggregations.dart';
 import '../../../domain/entities/transaction.dart';
+import 'package:penny/core/money/money.dart';
 
 class SpendingHeatmap extends StatefulWidget {
   final List<TransactionEntity> transactions;
@@ -71,7 +72,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
     );
     final leadingEmpty = firstDay.weekday % 7;
 
-    final dailySpend = dailySpendForMonth(
+    final dailySpend = dailySpendForMonthMinor(
       month: _selectedMonth,
       transactions: widget.transactions,
     );
@@ -105,13 +106,17 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
     // Actual day cells
     for (int day = 1; day <= daysInMonth; day++) {
       final d = DateTime(_selectedMonth.year, _selectedMonth.month, day);
-      final spent = dailySpend[_dateOnly(d)] ?? 0.0;
+      final spentMinor = dailySpend[_dateOnly(d)] ?? 0;
+
+      // Bands at 1,000 and 2,000 major units, written in minor ones.
+      const midBandMinor = 1000 * Money.minorUnitsPerMajor;
+      const highBandMinor = 2000 * Money.minorUnitsPerMajor;
 
       int intensity = 0;
-      if (spent > 0) {
-        if (spent > 2000) {
+      if (spentMinor > 0) {
+        if (spentMinor > highBandMinor) {
           intensity = 3; // High
-        } else if (spent > 1000) {
+        } else if (spentMinor > midBandMinor) {
           intensity = 2; // Mid
         } else {
           intensity = 1; // Low
