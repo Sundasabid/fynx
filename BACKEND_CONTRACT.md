@@ -373,11 +373,9 @@ from newest to oldest while the items within a page read oldest to newest.
 
 ## 3. AI endpoints
 
-Every Gemini call already goes through a server-side proxy today
-(`generate-gemini-content`, a Supabase Edge Function) so the API key never
-ships in the app. What is still in the app, and should move to NestJS, is the
-part that matters: **prompt assembly, the model fallback chain, JSON cleaning
-and validation.**
+Every Gemini call goes through the server, so the API key never ships in the
+app, and prompt assembly, the model fallback chain, JSON cleaning and
+validation all live there too.
 
 | Method | Path | Replaces |
 | --- | --- | --- |
@@ -390,7 +388,58 @@ and validation.**
 | POST | `/ai/purchase-plan` | `getPurchasePlan` |
 | POST | `/ai/challenges/weekly` | `generateWeeklyChallenge` |
 
-Requirements that are not optional:
+### 3.1 The three extraction answers
+
+`/ai/receipts/extract`, `/ai/sms/parse` and `/ai/voice/extract` share one
+answer shape, because all three ask the same question — "is there a
+transaction in this, and what is it?" — and all three have the same three
+possible answers:
+
+```json
+{ "status": "extracted",       "record": { … } }
+{ "status": "notATransaction" }
+{ "status": "rejected",        "problems": ["The amount could not be read."] }
+```
+
+`notATransaction` is a normal answer, not a failure: plenty of bank messages
+are balance alerts, and people do tap record by mistake. `rejected` means
+something was read but did not survive validation; the `problems` are for the
+log, and the app shows its own wording.
+
+Receipts and SMS return a finished record — `merchant`, `category`,
+`amountMinor`, `dateTime`, `isIncome`, each one validated — because the result
+is offered as a transaction.
+
+A voice note returns more, and promises less:
+
+```json
+{
+  "transcript": "paanch sou ka khana khaya",
+  "amountMinor": 50000,
+  "merchant": "Student Biryani",
+  "category": "Dining",
+  "paymentMethod": "easypaisa",
+  "dateTime": null,
+  "isIncome": false,
+  "notes": null,
+  "confidence": 0.9
+}
+```
+
+Only `amountMinor` is guaranteed; every other field may be null, meaning
+"nothing was said about this". That is deliberate. A voice note always goes
+to the review screen, where the person sees each field and picks the category
+from their own list, so refusing the whole recording because the model said
+"khana" rather than "Food" would throw away a paid transcription to no end.
+The amount stays strict, because it is the one figure someone would confirm
+without re-reading it.
+
+The recording itself is checked before the model is called — format
+allow-list, base64, size bounds and a container signature — since that call is
+billed per request and `audio/aac` is a label, not a guarantee. It is held in
+memory for one request and stored nowhere.
+
+### 3.2 Requirements that are not optional
 
 - **Validate every extracted field server-side (audit H4).** Amount: finite,
   greater than zero, under a sane cap. Category: must be one of *this user's*

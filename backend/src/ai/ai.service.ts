@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiContextService } from './ai-context.service';
 import {
   AiValidationService,
   CleanRecord,
+  HeardRecord,
 } from './ai-validation.service';
 import { GeminiClient, parseJsonAnswer } from './gemini.client';
 import {
@@ -12,11 +13,22 @@ import {
   PurchasePlanDto,
   ReceiptExtractionDto,
   SmsParseDto,
+  VoiceExtractionDto,
 } from './dto/ai.dto';
+import { checkVoiceAudio } from './voice-audio';
 
 /** What an extraction endpoint answers with. */
 export type ExtractionResult =
   | { status: 'extracted'; record: CleanRecord }
+  | { status: 'notATransaction' }
+  | { status: 'rejected'; problems: string[] };
+
+/**
+ * The same three outcomes for a voice note, carrying the transcript and the
+ * guesses the review screen fills its fields from.
+ */
+export type VoiceExtractionResult =
+  | { status: 'extracted'; record: HeardRecord }
   | { status: 'notATransaction' }
   | { status: 'rejected'; problems: string[] };
 
@@ -135,6 +147,72 @@ export class AiService {
     });
 
     return this.checkAnswer(userId, answer);
+  }
+
+  /**
+   * Listens to a voice note and reports what it heard.
+   *
+   * This replaces the `extract-transaction` Supabase Edge Function. The
+   * recording is checked before the model is called, because that call is
+   * billed per request; it is held in memory for the length of this method
+   * and stored nowhere, which is what the privacy page promises.
+   *
+   * Nothing here writes a transaction. The answer goes to the review screen
+   * and the person decides.
+   */
+  async extractVoice(
+    userId: string,
+    dto: VoiceExtractionDto,
+  ): Promise<VoiceExtractionResult> {
+    const audio = checkVoiceAudio(dto.audio, dto.mimeType);
+    if (!audio.ok) {
+      throw new HttpException(audio.message, audio.status);
+    }
+
+    const categories = await this.categoryNames(userId);
+
+    const answer = await this.gemini.generateText({
+      jsonOnly: true,
+      systemInstruction: voicePrompt(categories),
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: audio.mimeType, data: audio.audio } },
+            { text: 'Listen to this recording.' },
+          ],
+        },
+      ],
+    });
+
+    const parsed = parseJsonAnswer(answer);
+    if (!parsed) {
+      // The answer itself is not logged: it is a transcript of what someone
+      // said about their own money (audit L9).
+      this.logger.warn('Model returned unparseable JSON for a voice note');
+      return {
+        status: 'rejected',
+        problems: ['That recording could not be read.'],
+      };
+    }
+
+    if (parsed.isTransaction === false) return { status: 'notATransaction' };
+
+    const outcome = await this.validation.checkVoiceNote(userId, {
+      transcript: parsed.transcript,
+      amountMinor: parsed.amountMinor,
+      merchant: parsed.merchant,
+      category: parsed.category,
+      paymentMethod: parsed.paymentMethod,
+      dateTime: parsed.dateTime,
+      isIncome: parsed.isIncome,
+      notes: parsed.notes,
+      confidence: parsed.confidence,
+    });
+
+    return outcome.ok
+      ? { status: 'extracted', record: outcome.record }
+      : { status: 'rejected', problems: outcome.problems };
   }
 
   private async checkAnswer(
@@ -319,6 +397,59 @@ export class AiService {
  * re-parsed, and a category from the user's own list, so the model cannot
  * invent one.
  */
+/**
+ * The voice prompt, carried over from the Supabase function with two
+ * changes: the amount comes back in minor units like everything else in this
+ * API, and the category is constrained to the user's own list rather than
+ * being free text the server then has to guess at.
+ *
+ * The "listen to the whole thing, use the correction" paragraph earns its
+ * length. Real speech restarts and corrects itself, and a model that answers
+ * from the first number it hears gets "paanch sou — nahi, saat sou" wrong in
+ * the direction that costs the user money.
+ */
+function voicePrompt(categories: string[]): string {
+  return [
+    'You are reading a financial transaction out of a voice note recorded by',
+    'a Pakistani user. They may speak Urdu, Roman Urdu, Punjabi, English or',
+    'any mix of these in one sentence. Recognize all of them.',
+    '',
+    'Real speech is messy: pauses, filler ("umm", "yani", "matlab"), false',
+    'starts, self-corrections, background noise. Listen to the ENTIRE',
+    'recording before answering. If the speaker corrects themselves mid',
+    'sentence ("paanch sou — nahi nahi, saat sou"), use the CORRECTED value,',
+    'never the first one said.',
+    '',
+    'Answer with JSON only, exactly these keys:',
+    '{ "isTransaction": boolean, "transcript": string, "amountMinor": integer,',
+    '  "merchant": string, "category": string, "paymentMethod": string,',
+    '  "dateTime": "ISO-8601 string", "isIncome": boolean, "notes": string,',
+    '  "confidence": number }',
+    '',
+    'transcript is exactly what was said, in the language(s) it was spoken.',
+    '',
+    'amountMinor is a whole number of minor units: 15.00 rupees is 1500.',
+    'Never a decimal. Amounts spoken in words: "do hazar" is 200000,',
+    '"paanch sou" is 50000, "dhai hazar" is 250000, "do lakh" is 20000000.',
+    'Read a grouped number as one amount, not digit by digit.',
+    '',
+    `category must be exactly one of: ${categories.join(', ')}.`,
+    'Leave it out if none of them fits; do not invent one.',
+    '',
+    'paymentMethod is free text as spoken: "cash", "easypaisa", "card".',
+    '',
+    'isIncome is true when money came in (paisa aaya/mila), false when it',
+    'went out (paisa gaya/kharch hua).',
+    '',
+    'confidence (0.0-1.0) reflects only how clearly you could make out the',
+    'fields you DID find. Fields that were never mentioned do not lower it.',
+    '',
+    'Leave out any field that was not clearly stated, including dateTime —',
+    'do not guess. If no transaction was mentioned at all, answer',
+    '{ "isTransaction": false }.',
+  ].join('\n');
+}
+
 function extractionPrompt(categories: string[]): string {
   return [
     'Extract one transaction. Answer with JSON only, exactly these keys:',

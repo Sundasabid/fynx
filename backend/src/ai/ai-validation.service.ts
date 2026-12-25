@@ -42,19 +42,7 @@ export class AiValidationService {
 
     // --- amount ---
     const amountMinor = extracted.amountMinor;
-    if (
-      typeof amountMinor !== 'number' ||
-      !Number.isFinite(amountMinor) ||
-      !Number.isInteger(amountMinor)
-    ) {
-      // Covers NaN and Infinity, which is how a model's "N/A" arrives after
-      // a JSON round trip.
-      problems.push('The amount could not be read.');
-    } else if (amountMinor <= 0) {
-      problems.push('The amount has to be more than zero.');
-    } else if (BigInt(amountMinor) > MAX_AMOUNT_MINOR) {
-      problems.push('That amount is too large to be right.');
-    }
+    problems.push(...checkAmountMinor(amountMinor));
 
     // --- category ---
     let category: string | null = null;
@@ -81,27 +69,9 @@ export class AiValidationService {
     }
 
     // --- date ---
-    let dateTime: Date | null = null;
-    // `unknown` on purpose: this is a model's answer, so the type is a claim
-    // until it has been checked. Anything but a string or a number is not a
-    // date, whatever it looks like.
-    const raw = extracted.dateTime;
-    const parsed =
-      typeof raw === 'string' || typeof raw === 'number'
-        ? new Date(raw)
-        : null;
-    if (!parsed || Number.isNaN(parsed.getTime())) {
-      problems.push('The date could not be read.');
-    } else if (parsed < AiValidationService.EARLIEST_DATE) {
-      problems.push('That date is too far in the past.');
-    } else if (
-      parsed.getTime() >
-      Date.now() + AiValidationService.FUTURE_TOLERANCE_MS
-    ) {
-      problems.push('That date is in the future.');
-    } else {
-      dateTime = parsed;
-    }
+    const dateCheck = checkDate(extracted.dateTime);
+    problems.push(...dateCheck.problems);
+    const dateTime = dateCheck.date;
 
     // --- merchant ---
     const merchant =
@@ -125,6 +95,128 @@ export class AiValidationService {
       },
     };
   }
+
+  /**
+   * Validates a voice note, which is checked less strictly than a receipt.
+   *
+   * The two differ on purpose. A receipt or an SMS is read and the result is
+   * offered as a finished transaction, so a missing merchant or a category
+   * the user does not have is a reason to refuse the whole thing. A voice
+   * note always goes to the review screen first, where the person sees every
+   * field, picks the category from their own list and corrects the rest
+   * before anything is written.
+   *
+   * So the amount is still strict — it is the one figure a person would
+   * accept without re-reading, and inventing it is exactly what audit H4 is
+   * about — while the merchant, category, payment method and date come back
+   * as guesses that may be null. A guess the user must look at anyway is not
+   * worth throwing away a paid transcription for.
+   */
+  async checkVoiceNote(
+    userId: string,
+    heard: HeardVoiceNote,
+  ): Promise<VoiceOutcome> {
+    const problems = checkAmountMinor(heard.amountMinor);
+    if (problems.length > 0) return { ok: false, problems };
+
+    // A date is optional here: most people say "I spent 500 on lunch" with no
+    // date at all, and the review screen defaults to today. A date that *was*
+    // said but makes no sense is dropped rather than refused, for the same
+    // reason — the field is visible and editable.
+    const dateCheck = checkDate(heard.dateTime);
+
+    return {
+      ok: true,
+      record: {
+        transcript:
+          typeof heard.transcript === 'string'
+            ? heard.transcript.trim().slice(0, 2000)
+            : '',
+        amountMinor: heard.amountMinor as number,
+        merchant: trimmedOrNull(heard.merchant, 200),
+        category: await this.matchCategory(userId, heard.category),
+        paymentMethod: trimmedOrNull(heard.paymentMethod, 80),
+        dateTime: dateCheck.date,
+        isIncome: heard.isIncome === true,
+        notes: trimmedOrNull(heard.notes, 500),
+        confidence:
+          typeof heard.confidence === 'number' &&
+          Number.isFinite(heard.confidence)
+            ? Math.min(Math.max(heard.confidence, 0), 1)
+            : 0,
+      },
+    };
+  }
+
+  /**
+   * Returns the user's own spelling of a category, or null when the model
+   * named one they do not have.
+   *
+   * Never creates a category: writing a transaction into a name the user has
+   * never seen is how a model would otherwise add one.
+   */
+  private async matchCategory(
+    userId: string,
+    raw: unknown,
+  ): Promise<string | null> {
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+
+    const match = await this.prisma.category.findFirst({
+      where: { userId, name: { equals: raw.trim(), mode: 'insensitive' } },
+      select: { name: true },
+    });
+
+    return match?.name ?? null;
+  }
+}
+
+/**
+ * The amount rule, shared by both paths.
+ *
+ * `unknown` on purpose: a model's answer is a claim until it has been
+ * checked, and `typeof` is the only thing that settles it.
+ */
+function checkAmountMinor(amountMinor: unknown): string[] {
+  if (
+    typeof amountMinor !== 'number' ||
+    !Number.isFinite(amountMinor) ||
+    !Number.isInteger(amountMinor)
+  ) {
+    // Covers NaN and Infinity, which is how a model's "N/A" arrives after a
+    // JSON round trip.
+    return ['The amount could not be read.'];
+  }
+  if (amountMinor <= 0) return ['The amount has to be more than zero.'];
+  if (BigInt(amountMinor) > MAX_AMOUNT_MINOR) {
+    return ['That amount is too large to be right.'];
+  }
+  return [];
+}
+
+/** The date rule, shared by both paths. */
+function checkDate(raw: unknown): { date: Date | null; problems: string[] } {
+  const parsed =
+    typeof raw === 'string' || typeof raw === 'number' ? new Date(raw) : null;
+
+  if (!parsed || Number.isNaN(parsed.getTime())) {
+    return { date: null, problems: ['The date could not be read.'] };
+  }
+  if (parsed < AiValidationService.EARLIEST_DATE) {
+    return { date: null, problems: ['That date is too far in the past.'] };
+  }
+  if (
+    parsed.getTime() >
+    Date.now() + AiValidationService.FUTURE_TOLERANCE_MS
+  ) {
+    return { date: null, problems: ['That date is in the future.'] };
+  }
+  return { date: parsed, problems: [] };
+}
+
+function trimmedOrNull(value: unknown, maxLength: number): string | null {
+  return typeof value === 'string' && value.trim()
+    ? value.trim().slice(0, maxLength)
+    : null;
 }
 
 /** What a model handed back, before anything is believed about it. */
@@ -147,4 +239,40 @@ export interface CleanRecord {
 
 export type ValidationOutcome =
   | { ok: true; record: CleanRecord }
+  | { ok: false; problems: string[] };
+
+/** What a model claims it heard in a voice note. */
+export interface HeardVoiceNote {
+  transcript?: unknown;
+  amountMinor?: unknown;
+  merchant?: unknown;
+  category?: unknown;
+  paymentMethod?: unknown;
+  dateTime?: unknown;
+  isIncome?: unknown;
+  notes?: unknown;
+  confidence?: unknown;
+}
+
+/**
+ * A voice note the review screen can show.
+ *
+ * Only the amount is guaranteed. Everything else is what was made out, and
+ * null means "say nothing about this" rather than "empty" — the screen leaves
+ * such a field blank instead of filling it with a guess.
+ */
+export interface HeardRecord {
+  transcript: string;
+  amountMinor: number;
+  merchant: string | null;
+  category: string | null;
+  paymentMethod: string | null;
+  dateTime: Date | null;
+  isIncome: boolean;
+  notes: string | null;
+  confidence: number;
+}
+
+export type VoiceOutcome =
+  | { ok: true; record: HeardRecord }
   | { ok: false; problems: string[] };

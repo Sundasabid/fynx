@@ -167,4 +167,111 @@ describe('AiValidationService', () => {
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.problems.length).toBeGreaterThanOrEqual(4);
   });
+
+  /**
+   * A voice note is reviewed by the person before anything is written, so it
+   * is checked differently: strict on the amount, forgiving about everything
+   * the review screen lets them fix. These tests pin that difference, because
+   * loosening the amount here would be the easy mistake.
+   */
+  describe('checkVoiceNote', () => {
+    const heard = {
+      transcript: 'paanch sou ka khana khaya',
+      amountMinor: 50000,
+      merchant: 'Student Biryani',
+      category: 'dining',
+      paymentMethod: 'easypaisa',
+      dateTime: '2026-12-20T10:00:00.000Z',
+      isIncome: false,
+      notes: null,
+      confidence: 0.9,
+    };
+
+    const voice = (overrides: Record<string, unknown> = {}) =>
+      service.checkVoiceNote('user-1', { ...heard, ...overrides });
+
+    it('accepts what was heard and keeps the user\'s spelling of the category', async () => {
+      const outcome = await voice();
+
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) {
+        expect(outcome.record.amountMinor).toBe(50000);
+        expect(outcome.record.category).toBe('Dining');
+        expect(outcome.record.paymentMethod).toBe('easypaisa');
+      }
+    });
+
+    it.each([
+      ['a decimal', 12.5],
+      ['NaN', Number.NaN],
+      ['a string', '50000'],
+      ['nothing at all', undefined],
+      ['zero', 0],
+      ['a negative', -500],
+      ['an implausible figure', 999_999_999_999],
+    ])('refuses %s as an amount, the one field it will not guess', async (
+      _label,
+      amountMinor,
+    ) => {
+      expect((await voice({ amountMinor })).ok).toBe(false);
+    });
+
+    it('drops a category the user does not have instead of refusing', async () => {
+      // The review screen asks them to pick one, so throwing away a paid
+      // transcription over the model's wording would help nobody.
+      findFirst.mockResolvedValue(null);
+
+      const outcome = await voice({ category: 'Groceries & Household' });
+
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) expect(outcome.record.category).toBeNull();
+    });
+
+    it('never creates a category by naming one', async () => {
+      findFirst.mockResolvedValue(null);
+
+      await voice({ category: 'Invented' });
+
+      expect(findFirst).toHaveBeenCalled();
+    });
+
+    it('leaves a missing merchant null rather than refusing', async () => {
+      const outcome = await voice({ merchant: undefined });
+
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) expect(outcome.record.merchant).toBeNull();
+    });
+
+    it('leaves out a date that was never said', async () => {
+      const outcome = await voice({ dateTime: undefined });
+
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) expect(outcome.record.dateTime).toBeNull();
+    });
+
+    it('drops a date that makes no sense, keeping the rest', async () => {
+      const outcome = await voice({ dateTime: '1998-01-01T00:00:00.000Z' });
+
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) {
+        expect(outcome.record.dateTime).toBeNull();
+        expect(outcome.record.amountMinor).toBe(50000);
+      }
+    });
+
+    it('clamps confidence into 0..1 and defaults a missing one to zero', async () => {
+      const high = await voice({ confidence: 4.2 });
+      const absent = await voice({ confidence: undefined });
+
+      expect(high.ok && high.record.confidence).toBe(1);
+      expect(absent.ok && absent.record.confidence).toBe(0);
+    });
+
+    it('clips a runaway transcript', async () => {
+      const outcome = await voice({ transcript: 'x'.repeat(5000) });
+
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) expect(outcome.record.transcript).toHaveLength(2000);
+    });
+  });
 });

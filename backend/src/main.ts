@@ -1,9 +1,11 @@
 import { Logger, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { json } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { buildValidationPipe } from './common/pipes/validation.pipe';
+import { MAX_VOICE_BODY_BYTES } from './ai/voice-audio';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
@@ -16,6 +18,21 @@ async function bootstrap(): Promise<void> {
   const isProduction = config.get<string>('NODE_ENV') === 'production';
 
   app.use(helmet());
+
+  // Body ceilings. Every route but one carries a small JSON object, so the
+  // default stays tight: a 6 MB allowance everywhere would let any caller
+  // make the server parse 6 MB per request, which costs nothing to send and
+  // real memory to read.
+  //
+  // The voice route is the exception — it carries a base64 recording — so it
+  // gets its own, larger ceiling, mounted first because the body parser only
+  // reads a request once and the first matching mount wins.
+  app.use(
+    '/api/v1/ai/voice/extract',
+    json({ limit: MAX_VOICE_BODY_BYTES }),
+  );
+  app.use(json({ limit: '256kb' }));
+
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(buildValidationPipe());

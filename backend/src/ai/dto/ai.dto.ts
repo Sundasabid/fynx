@@ -14,6 +14,7 @@ import {
 import { Type } from 'class-transformer';
 import { MessageRole } from '@prisma/client';
 import { MAX_AMOUNT_MINOR } from '../../common/money';
+import { MAX_VOICE_AUDIO_BASE64_LENGTH } from '../voice-audio';
 
 export class ChatTurnDto {
   @IsEnum(MessageRole)
@@ -48,6 +49,29 @@ export class ReceiptExtractionDto {
   @IsNotEmpty()
   @MaxLength(2048)
   imageUrl!: string;
+}
+
+export class VoiceExtractionDto {
+  /**
+   * The recording, base64-encoded.
+   *
+   * `MaxLength` is the first gate and the cheapest: it rejects an oversized
+   * payload before `checkVoiceAudio` looks at a single byte of it. The body
+   * parser's own ceiling for this route (see `main.ts`) stops anything larger
+   * still from being read into memory at all.
+   */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_VOICE_AUDIO_BASE64_LENGTH, {
+    message: 'That recording is too long. Try a shorter one.',
+  })
+  audio!: string;
+
+  /** Checked against the allow-list in `voice-audio.ts`, not here. */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  mimeType!: string;
 }
 
 export class SmsParseDto {

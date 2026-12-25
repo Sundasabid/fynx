@@ -1,13 +1,18 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { AiService, ExtractionResult } from './ai.service';
+import {
+  AiService,
+  ExtractionResult,
+  VoiceExtractionResult,
+} from './ai.service';
 import {
   ChatRequestDto,
   CoachNoteDto,
   PurchasePlanDto,
   ReceiptExtractionDto,
   SmsParseDto,
+  VoiceExtractionDto,
 } from './dto/ai.dto';
 
 /**
@@ -46,6 +51,24 @@ export class AiController {
     @Body() dto: SmsParseDto,
   ): Promise<ExtractionResult> {
     return this.ai.parseSms(userId, dto);
+  }
+
+  /**
+   * Transcribes a voice note.
+   *
+   * Throttled harder than the rest: this is the most expensive call in the
+   * API — a multi-megabyte upload plus audio tokens — and twenty a minute of
+   * it is not normal use by anyone. The ceiling sits well above what a person
+   * recording one transaction at a time would ever reach.
+   */
+  @Post('voice/extract')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  extractVoice(
+    @CurrentUser('id') userId: string,
+    @Body() dto: VoiceExtractionDto,
+  ): Promise<VoiceExtractionResult> {
+    return this.ai.extractVoice(userId, dto);
   }
 
   @Post('tips/daily')

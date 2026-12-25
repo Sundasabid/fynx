@@ -1,60 +1,92 @@
+import '../../../core/error/failures.dart';
+
 /// What the server heard in a voice note.
 ///
-/// Fields the person did not clearly say are null — the review screen leaves
-/// those blank rather than guessing on their behalf. Nothing here is written
-/// anywhere until they confirm it.
+/// Only the amount is guaranteed: the server refuses a recording it could not
+/// get an amount out of, because that is the one figure a person would accept
+/// without re-reading it. Everything else is what was made out, and null means
+/// "nothing was said about this" — the review screen leaves such a field blank
+/// rather than filling it with a guess.
+///
+/// Nothing here is written anywhere until the person confirms it.
 class ExtractedTransaction {
-  final String transcript;
-  final double? amount;
-  final String? merchantOrPayee;
+  const ExtractedTransaction({
+    required this.transcript,
+    required this.amountMinor,
+    required this.isIncome,
+    required this.confidence,
+    this.merchant,
+    this.categoryGuess,
+    this.paymentMethodGuess,
+    this.dateTime,
+    this.notes,
+  });
 
-  /// Free-text category guess from the model (e.g. "food", "khana khaana").
-  /// Not guaranteed to match one of the user's actual category names —
-  /// the review screen clamps it against CategoryBloc's list before use.
+  /// Exactly what was said, in the language it was said in.
+  ///
+  /// Shown to the person so they can see what the server worked from. It is
+  /// their own words, so it is displayed as text and never acted on.
+  final String transcript;
+
+  /// Paise, as a whole number, like every other amount in the app.
+  final int amountMinor;
+
+  /// One of the user's own category names, or null when the model named one
+  /// they do not have. The server checks it against their list, so this never
+  /// introduces a new category.
   final String? categoryGuess;
 
-  /// Free-text payment method guess (e.g. "easypaisa", "cash").
-  /// Clamped against the app's Cash/Card/Online options before use.
+  /// Free text as spoken ("easypaisa", "cash"). The review screen clamps it
+  /// against the app's own payment options before it reaches a form field.
   final String? paymentMethodGuess;
 
-  /// 'credit' (money received) or 'debit' (money spent), or null if unclear.
-  final String? transactionType;
+  final String? merchant;
 
-  /// ISO-ish date string mentioned in the recording, or null (defaults to
-  /// today in the review screen).
-  final String? dateMentioned;
+  /// The date that was mentioned, already parsed and sanity-checked by the
+  /// server. Null when none was said, which is the common case: the review
+  /// screen then defaults to today.
+  final DateTime? dateTime;
 
   final String? notes;
 
-  /// 0.0-1.0. Reflects only the accuracy of the fields that WERE found —
-  /// missing fields don't lower this.
+  /// 0.0–1.0, for how clearly the fields that *were* found could be made out.
+  /// Fields nobody mentioned do not lower it.
   final double confidence;
 
-  const ExtractedTransaction({
-    required this.transcript,
-    this.amount,
-    this.merchantOrPayee,
-    this.categoryGuess,
-    this.paymentMethodGuess,
-    this.transactionType,
-    this.dateMentioned,
-    this.notes,
-    required this.confidence,
-  });
-
-  bool get isIncome => transactionType == 'credit';
-
   factory ExtractedTransaction.fromJson(Map<String, dynamic> json) {
+    // The amount is read strictly. A voice note whose amount did not survive
+    // the trip is not something to show with a blank or a zero in the field:
+    // that is how a wrong figure gets confirmed by someone who was only
+    // checking the merchant.
+    final amountMinor = json['amountMinor'];
+    if (amountMinor is! int) {
+      throw ServerFailure(
+        debugDetail:
+            'voice extraction amountMinor was ${amountMinor.runtimeType}',
+      );
+    }
+
     return ExtractedTransaction(
       transcript: json['transcript'] as String? ?? '',
-      amount: (json['amount'] as num?)?.toDouble(),
-      merchantOrPayee: json['merchant_or_payee'] as String?,
+      amountMinor: amountMinor,
+      merchant: json['merchant'] as String?,
       categoryGuess: json['category'] as String?,
-      paymentMethodGuess: json['payment_method'] as String?,
-      transactionType: json['transaction_type'] as String?,
-      dateMentioned: json['date_mentioned'] as String?,
+      paymentMethodGuess: json['paymentMethod'] as String?,
+      dateTime: _parseDate(json['dateTime']),
+      isIncome: json['isIncome'] as bool? ?? false,
       notes: json['notes'] as String?,
-      confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
+      confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
     );
+  }
+
+  /// True when money came in rather than went out.
+  final bool isIncome;
+
+  static DateTime? _parseDate(Object? raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    // A date the server already checked, so a failure here means the wire
+    // format changed, not that someone said something odd. Null rather than
+    // a throw: the screen defaults to today and the person can see the date.
+    return DateTime.tryParse(raw)?.toLocal();
   }
 }

@@ -44,30 +44,21 @@ class _ReviewExtractedTransactionScreenState
     super.initState();
     final e = widget.extracted;
 
+    // The server answers in paise and guarantees the amount, so the field
+    // starts filled and the person checks it rather than typing it.
     _amountController = TextEditingController(
-      // The extractor answers in major units, as the model read them
-      // aloud; the field shows them for the user to correct.
-      text: e.amount != null && e.amount! > 0
-          ? Money.toInput(Money.fromMajor(e.amount!))
-          : '',
+      text: Money.toInput(e.amountMinor),
     );
-    _merchantController = TextEditingController(text: e.merchantOrPayee ?? '');
+    _merchantController = TextEditingController(text: e.merchant ?? '');
     _notesController = TextEditingController(text: e.notes ?? '');
 
     final categories = context.read<CategoryBloc>().state.categories;
     _category = matchVoiceCategory(e.categoryGuess, categories);
     _paymentMethod = matchVoicePaymentMethod(e.paymentMethodGuess) ?? 'Cash';
     _isIncome = e.isIncome;
-    _date = _parseMentionedDate(e.dateMentioned) ?? DateTime.now();
-  }
-
-  DateTime? _parseMentionedDate(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return null;
-    try {
-      return DateTime.parse(raw);
-    } catch (_) {
-      return null;
-    }
+    // No date said is the usual case, and today is the right default for a
+    // transaction someone is recording as it happens.
+    _date = e.dateTime ?? DateTime.now();
   }
 
   @override
