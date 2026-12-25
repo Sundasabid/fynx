@@ -193,6 +193,14 @@ class AuthRemoteDataSource {
     );
   }
 
+  /// Tells the app the session is gone.
+  ///
+  /// Called by the auth interceptor when a refresh is refused — the tokens
+  /// are already cleared by then, and this is what moves the UI. It is a
+  /// method rather than the interceptor reaching into the stream so that
+  /// "signed out" is pushed from exactly one place.
+  void markSignedOut() => _push(null);
+
   /// Closes the stream when the app shuts down (never-ignore rule 12).
   Future<void> dispose() => _profiles.close();
 

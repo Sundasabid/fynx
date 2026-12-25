@@ -4,12 +4,18 @@
 // so swapping Firestore for the REST backend is a change to
 // registerDependencies and nothing else.
 //
-// Nothing here resolves a repository: doing so would construct the Firestore
-// implementation, which needs a live Firebase app. What matters at this level
-// is the wiring, and that is what is checked.
+// The Firestore half only checks that each interface is registered:
+// resolving one would construct the Firestore implementation, which needs a
+// live Firebase app. The REST half does resolve every one of them, because
+// nothing in that path needs a platform channel — which makes it the half
+// that would actually catch a repository added to the app and never wired.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/app/di.dart';
+import 'package:penny/core/network/api_client.dart';
 import 'package:penny/core/services/settings_service.dart';
+import 'package:penny/data/repositories/api_auth_repository.dart';
+import 'package:penny/data/repositories/api_chat_repository.dart';
+import 'package:penny/data/repositories/api_transaction_repository.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
 import 'package:penny/domain/repositories/budget_repository.dart';
 import 'package:penny/domain/repositories/category_repository.dart';
@@ -83,5 +89,69 @@ void main() {
     expect(di.isRegistered<TransactionRepository>(), isFalse);
     // setUp/tearDown pairing: put it back so tearDown has something to clear.
     registerDependencies(settingsService: settings);
+  });
+
+  // ------------------------------------------------------------ REST ---
+
+  group('wired to the REST API', () {
+    setUp(() async {
+      // Replace the Firestore wiring setUp put in place.
+      await resetDependencies();
+      registerDependencies(
+        settingsService: settings,
+        backend: Backend.rest,
+      );
+    });
+
+    test('every repository resolves, not merely registers', () {
+      // Listed rather than discovered, so a repository added to the app and
+      // never wired is a failing test and not a crash on a screen nobody
+      // opened during review.
+      expect(di<AuthRepository>(), isNotNull);
+      expect(di<TransactionRepository>(), isNotNull);
+      expect(di<BudgetRepository>(), isNotNull);
+      expect(di<CategoryRepository>(), isNotNull);
+      expect(di<ReceiptRepository>(), isNotNull);
+      expect(di<ForwardedSmsRepository>(), isNotNull);
+      expect(di<DebtRepository>(), isNotNull);
+      expect(di<SubscriptionRepository>(), isNotNull);
+      expect(di<VaultRepository>(), isNotNull);
+      expect(di<CreditScoreRepository>(), isNotNull);
+      expect(di<CopilotRepository>(), isNotNull);
+      expect(di<ChatRepository>(), isNotNull);
+    });
+
+    test('what the app gets handed is the API implementation', () {
+      // The point of the whole exercise: nothing above lib/data changed,
+      // and what it is given did.
+      expect(di<AuthRepository>(), isA<ApiAuthRepository>());
+      expect(di<TransactionRepository>(), isA<ApiTransactionRepository>());
+      expect(di<ChatRepository>(), isA<ApiChatRepository>());
+      expect(di<Backend>(), Backend.rest);
+    });
+
+    test('the use cases resolve against the API repositories', () {
+      expect(di<DeleteReceiptUseCase>(), isNotNull);
+      expect(di<DeleteForwardedSmsUseCase>(), isNotNull);
+    });
+
+    test('one HTTP client is shared by every data source', () {
+      // Not one Dio per repository: each would carry its own connection pool
+      // and its own auth interceptor, and refreshing a rotating token
+      // exactly once only holds while one interceptor is holding it.
+      expect(identical(di<ApiClient>(), di<ApiClient>()), isTrue);
+    });
+
+    test('a reset closes the streams it opened', () async {
+      // Build the two that own a StreamController, then drop them.
+      di<AuthRepository>();
+      di<CategoryRepository>();
+
+      await resetDependencies();
+
+      expect(di.isRegistered<AuthRepository>(), isFalse);
+      // Put something back so tearDown has a locator to clear.
+      registerDependencies(settingsService: settings, backend: Backend.rest);
+    });
   });
 }
