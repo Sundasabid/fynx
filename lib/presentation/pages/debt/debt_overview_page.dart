@@ -6,6 +6,7 @@ import '../../bloc/debt/debt_event.dart';
 import '../../bloc/debt/debt_state.dart';
 import '../../../domain/entities/debt.dart';
 import '../../../core/utils/communication_helper.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../core/widgets/penny_outline_button.dart';
 import '../../../config/themes/app_dimens.dart';
@@ -13,8 +14,25 @@ import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
 
-class DebtOverviewPage extends StatelessWidget {
+class DebtOverviewPage extends StatefulWidget {
   const DebtOverviewPage({super.key});
+
+  @override
+  State<DebtOverviewPage> createState() => _DebtOverviewPageState();
+}
+
+class _DebtOverviewPageState extends State<DebtOverviewPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Once, not on every rebuild: this used to sit in build() as
+    // `context.read<DebtBloc>()..add(...)`, so every theme change, every
+    // keyboard open and every emit re-fetched the whole list (CLAUDE.md §1,
+    // "avoid duplicate API calls").
+    _load();
+  }
+
+  void _load() => context.read<DebtBloc>().add(LoadDebtsRequested());
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +40,7 @@ class DebtOverviewPage extends StatelessWidget {
     final theme = Theme.of(context);
 
     return BlocProvider.value(
-      value: context.read<DebtBloc>()..add(LoadDebtsRequested()),
+      value: context.read<DebtBloc>(),
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
@@ -42,6 +60,19 @@ class DebtOverviewPage extends StatelessWidget {
         ),
         body: BlocBuilder<DebtBloc, DebtState>(
           builder: (context, state) {
+            // The screen owes the user all four states, not only the rows
+            // (audit H8). A failure keeps whatever was already on screen
+            // rather than blanking it, so a failed refresh does not lose the
+            // list the user was reading.
+            if (state.isLoading && state.debts.isEmpty) {
+              return const AppLoadingView(label: 'Loading debts');
+            }
+
+            final error = state.errorMessage;
+            if (error != null && state.debts.isEmpty) {
+              return AppErrorView(message: error, onRetry: _load);
+            }
+
             final lended = state.debts
                 .where((d) => d.type == DebtType.lended && !d.isSettled)
                 .toList();
@@ -114,7 +145,7 @@ class DebtOverviewPage extends StatelessWidget {
                   ),
                 ),
                 if (state.debts.isEmpty)
-                  _buildEmptyState(isDark)
+                  _buildEmptyState()
                 else
                   SliverList(
                     delegate: SliverChildBuilderDelegate((context, index) {
@@ -302,34 +333,13 @@ class DebtOverviewPage extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
-    return SliverFillRemaining(
+  Widget _buildEmptyState() {
+    return const SliverFillRemaining(
       hasScrollBody: false,
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.receipt_long_rounded,
-              size: 64,
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.05,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              "NO ACTIVE DEBTS",
-              style: TextStyle(
-                color: (isDark ? Colors.white : Colors.black).withValues(
-                  alpha: 0.24,
-                ),
-                letterSpacing: 2,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
+      child: AppEmptyView(
+        icon: Icons.receipt_long_rounded,
+        title: 'NO ACTIVE DEBTS',
+        message: 'Money you lent or borrowed will show up here.',
       ),
     );
   }

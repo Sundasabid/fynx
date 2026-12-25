@@ -6,6 +6,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/currency_helper.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
+import '../../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../../domain/entities/subscription.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/subscription/subscription_bloc.dart';
@@ -26,8 +27,11 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
   @override
   void initState() {
     super.initState();
-    context.read<SubscriptionBloc>().add(LoadSubscriptionsRequested());
+    _load();
   }
+
+  void _load() =>
+      context.read<SubscriptionBloc>().add(LoadSubscriptionsRequested());
 
   @override
   Widget build(BuildContext context) {
@@ -45,20 +49,14 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
       ),
       body: BlocBuilder<SubscriptionBloc, SubscriptionState>(
         builder: (context, state) {
-          if (state.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.neon),
-            );
+          if (state.isLoading && state.subscriptions.isEmpty) {
+            return const AppLoadingView(label: 'Loading subscriptions');
           }
 
+          // Retry used to be missing here too (audit H8).
           final error = state.errorMessage;
-          if (error != null) {
-            return Center(
-              child: Text(
-                error,
-                style: const TextStyle(color: Colors.red),
-              ),
-            );
+          if (error != null && state.subscriptions.isEmpty) {
+            return AppErrorView(message: error, onRetry: _load);
           }
 
           final subs = state.subscriptions;
@@ -254,7 +252,10 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
                     context.read<SubscriptionBloc>().add(
                       MarkSubscriptionPaidRequested(sub),
                     );
-                    AppToast.success(context, 'Marked paid! Expense logged & date updated.');
+                    AppToast.success(
+                      context,
+                      'Marked paid! Expense logged & date updated.',
+                    );
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -285,22 +286,10 @@ class _SubscriptionRadarPageState extends State<SubscriptionRadarPage> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.radar,
-            size: 80,
-            color: AppColors.neon.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'No subscriptions tracking!',
-            style: TextStyle(fontSize: 18, color: Colors.grey),
-          ),
-        ],
-      ),
+    return const AppEmptyView(
+      icon: Icons.radar,
+      title: 'No subscriptions tracking!',
+      message: 'Add a bill and Fynx will warn you before it is due.',
     );
   }
 }

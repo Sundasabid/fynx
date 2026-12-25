@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/insight.dart';
 import '../../bloc/budget/budget_bloc.dart';
@@ -11,6 +12,7 @@ import '../../bloc/insight/insight_event.dart';
 import '../../bloc/insight/insight_state.dart';
 import '../../bloc/transaction_state.dart';
 import '../../bloc/transaction_bloc.dart';
+import '../../bloc/transaction_event.dart';
 import 'widgets/insight_card.dart';
 import 'widgets/prediction_card.dart';
 import 'widgets/safe_to_spend_widget.dart';
@@ -27,9 +29,18 @@ class _InsightsPageState extends State<InsightsPage> {
   @override
   void initState() {
     super.initState();
-    context.read<InsightBloc>().add(
-      GenerateInsightsRequested(month: DateTime.now()),
-    );
+    _generate();
+  }
+
+  void _generate() => context.read<InsightBloc>().add(
+    GenerateInsightsRequested(month: DateTime.now()),
+  );
+
+  /// Insights are read off the recent window, so a retry has to reload that
+  /// window first and then re-run the engine over it.
+  void _reloadTransactions() {
+    context.read<TransactionBloc>().add(const LoadTransactionsRequested());
+    _generate();
   }
 
   @override
@@ -54,6 +65,15 @@ class _InsightsPageState extends State<InsightsPage> {
         builder: (context, txState) {
           if (txState.isLoading && txState.recentTransactions.isEmpty) {
             return _buildLoadingState(isDark);
+          }
+
+          // An empty window and a failed window look the same from here, so
+          // the failure is checked first: the screen used to tell the user
+          // they had no transactions when the request had simply failed
+          // (audit H8).
+          final txError = txState.errorMessage;
+          if (txError != null && txState.recentTransactions.isEmpty) {
+            return AppErrorView(message: txError, onRetry: _reloadTransactions);
           }
 
           if (txState.recentTransactions.isEmpty) {
@@ -211,7 +231,7 @@ class _InsightsPageState extends State<InsightsPage> {
               }
 
               if (state is InsightError) {
-                return Center(child: Text(state.message));
+                return AppErrorView(message: state.message, onRetry: _generate);
               }
 
               return const SizedBox.shrink();

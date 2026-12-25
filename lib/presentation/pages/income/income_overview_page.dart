@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/dashboard_aggregations.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/transaction_bloc.dart';
+import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../core/widgets/transaction_item.dart';
 
@@ -62,6 +64,22 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
       body: SafeArea(
         child: BlocBuilder<TransactionBloc, TransactionState>(
           builder: (context, state) {
+            // Loading and failure used to fall through to the data layout,
+            // which then showed every total as zero (audit H8).
+            if (state.isLoading && state.recentTransactions.isEmpty) {
+              return const AppLoadingView(label: 'Loading income');
+            }
+
+            final error = state.errorMessage;
+            if (error != null && state.recentTransactions.isEmpty) {
+              return AppErrorView(
+                message: error,
+                onRetry: () => context.read<TransactionBloc>().add(
+                  const LoadTransactionsRequested(),
+                ),
+              );
+            }
+
             final tx = state.recentTransactions;
             final incomeList = tx.where((t) => t.isIncome).toList();
             incomeList.sort((a, b) => b.dateTime.compareTo(a.dateTime));
@@ -415,5 +433,4 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
       ),
     );
   }
-
 }

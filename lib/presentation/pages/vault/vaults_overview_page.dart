@@ -4,7 +4,9 @@ import '../../../../domain/entities/vault.dart';
 import '../../../../core/utils/currency_helper.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../bloc/auth/auth_bloc.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../bloc/vault/vault_bloc.dart';
+import '../../bloc/vault/vault_event.dart';
 import '../../bloc/vault/vault_state.dart';
 import 'fund_vault_modal.dart';
 import 'liquid_jar_painter.dart';
@@ -31,6 +33,8 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
       duration: const Duration(seconds: 4),
     )..repeat();
   }
+
+  void _load() => context.read<VaultBloc>().add(LoadVaultsRequested());
 
   @override
   void dispose() {
@@ -68,51 +72,24 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
         ),
         child: BlocBuilder<VaultBloc, VaultState>(
           builder: (context, state) {
-            if (state.isLoading) {
-              return const Center(child: CircularProgressIndicator());
+            if (state.isLoading && state.vaults.isEmpty) {
+              return const AppLoadingView(label: 'Loading vaults');
             }
 
+            // Retry used to be missing here: the screen printed the message
+            // in red and left the user with no way back (audit H8).
             final error = state.errorMessage;
-            if (error != null) {
-              return Center(
-                child: Text(
-                  error,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              );
+            if (error != null && state.vaults.isEmpty) {
+              return AppErrorView(message: error, onRetry: _load);
             }
 
             final vaults = state.vaults;
 
             if (vaults.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.lock_person_rounded,
-                      size: 100,
-                      color: Colors.grey.withValues(alpha: 0.3),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'YOUR VAULT IS EMPTY',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Secure your future, bucket by bucket.',
-                      style: TextStyle(
-                        color: Colors.grey.withValues(alpha: 0.6),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
+              return const AppEmptyView(
+                icon: Icons.lock_person_rounded,
+                title: 'YOUR VAULT IS EMPTY',
+                message: 'Secure your future, bucket by bucket.',
               );
             }
 

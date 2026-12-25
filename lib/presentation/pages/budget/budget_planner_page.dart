@@ -11,6 +11,7 @@ import '../../bloc/auth/auth_bloc.dart';
 import '../../../domain/entities/budget.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import 'package:penny/core/money/money.dart';
 
@@ -98,9 +99,14 @@ class _BudgetPlannerPageState extends State<BudgetPlannerPage> {
         body: BlocBuilder<BudgetBloc, BudgetState>(
           builder: (context, state) {
             if (state.isLoading && state.budgets.isEmpty) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.neon),
-              );
+              return const AppLoadingView(label: 'Loading budgets');
+            }
+
+            // A failed load used to leave the summary card reading zero, as
+            // though the user had no budgets at all (audit H8).
+            final error = state.errorMessage;
+            if (error != null && state.budgets.isEmpty) {
+              return AppErrorView(message: error, onRetry: _loadBudgets);
             }
 
             final totalLimitMinor = state.budgets.fold<int>(
@@ -656,8 +662,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
             height: 60,
             child: ElevatedButton(
               onPressed: () {
-                final limitMinor =
-                    Money.tryParse(_limitController.text) ?? 0;
+                final limitMinor = Money.tryParse(_limitController.text) ?? 0;
                 final category = _selectedCategory;
 
                 if (limitMinor > 0 && category != null) {
@@ -684,5 +689,3 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
     );
   }
 }
-
-

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../pagination/paginated_list_cubit.dart';
+import '../feedback/screen_state_views.dart';
 
 /// The one paginated list widget in the app.
 ///
@@ -95,9 +96,7 @@ class PaginatedListView<T> extends StatelessWidget {
             hasScrollBody: false,
             child:
                 firstPageLoadingBuilder?.call(context) ??
-                const Center(
-                  child: CircularProgressIndicator(color: AppColors.neon),
-                ),
+                const AppLoadingView(),
           ),
         ];
 
@@ -105,7 +104,7 @@ class PaginatedListView<T> extends StatelessWidget {
         return [
           SliverFillRemaining(
             hasScrollBody: false,
-            child: _FullPageError(
+            child: AppErrorView(
               message: state.errorMessage ?? 'Something went wrong.',
               onRetry: cubit.loadFirstPage,
             ),
@@ -124,7 +123,9 @@ class PaginatedListView<T> extends StatelessWidget {
           else
             _rows(state),
           if (state.isLoadingMore || state.nextPageFailure != null)
-            SliverToBoxAdapter(child: _Footer<T>(state: state, cubit: cubit)),
+            SliverToBoxAdapter(
+              child: _Footer<T>(state: state, cubit: cubit),
+            ),
         ];
     }
   }
@@ -150,7 +151,10 @@ class PaginatedListView<T> extends StatelessWidget {
     if (gridDelegate != null) {
       sliver = SliverGrid(gridDelegate: gridDelegate!, delegate: delegate);
     } else if (itemExtent != null) {
-      sliver = SliverFixedExtentList(delegate: delegate, itemExtent: itemExtent!);
+      sliver = SliverFixedExtentList(
+        delegate: delegate,
+        itemExtent: itemExtent!,
+      );
     } else {
       sliver = SliverList(delegate: delegate);
     }
@@ -199,30 +203,6 @@ class _Footer<T> extends StatelessWidget {
             strokeWidth: 2,
             color: AppColors.neon,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FullPageError extends StatelessWidget {
-  const _FullPageError({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.lg),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
         ),
       ),
     );

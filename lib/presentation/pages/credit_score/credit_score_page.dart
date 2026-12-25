@@ -3,10 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../app/di.dart';
 import '../../bloc/budget/budget_bloc.dart';
 import '../../bloc/credit_score/credit_score_bloc.dart';
+import '../../bloc/credit_score/credit_score_event.dart';
 import '../../bloc/debt/debt_bloc.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/vault/vault_bloc.dart';
@@ -53,7 +55,10 @@ class _CreditScoreView extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Credit Score', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Credit Score',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: const PennyBackButton(),
@@ -75,12 +80,17 @@ class _CreditScoreView extends StatelessWidget {
         child: BlocBuilder<CreditScoreBloc, CreditScoreState>(
           builder: (context, state) {
             if (state is CreditScoreError) {
-              return Center(child: Text(state.message));
+              // Retry used to be missing: the score could fail and the only
+              // way back was to leave the screen (audit H8).
+              return AppErrorView(
+                message: state.message,
+                onRetry: () => context.read<CreditScoreBloc>().add(
+                  const LoadCreditScoreRequested(),
+                ),
+              );
             }
             if (state is! CreditScoreLoaded) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.neon),
-              );
+              return const AppLoadingView(label: 'Working out your score');
             }
 
             final score = state.score;
@@ -101,11 +111,18 @@ class _CreditScoreView extends StatelessWidget {
                   child: Text(
                     'Updated ${DateFormat('MMM d').format(score.calculatedAt)}'
                     '${score.scoreDelta != null ? '  ·  ${_trendLabel(score.scoreDelta!)}' : ''}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 28),
-                _sectionHeader('WHAT MAKES UP YOUR SCORE', Icons.donut_large_rounded),
+                _sectionHeader(
+                  'WHAT MAKES UP YOUR SCORE',
+                  Icons.donut_large_rounded,
+                ),
                 const SizedBox(height: 12),
                 for (final factor in score.factors)
                   Padding(
@@ -114,7 +131,13 @@ class _CreditScoreView extends StatelessWidget {
                   ),
                 if (score.overallScore >= _referralThreshold) ...[
                   const SizedBox(height: 16),
-                  _buildLenderBanner(context, isDark, score.overallScore, score.band, state.referralSubmitted),
+                  _buildLenderBanner(
+                    context,
+                    isDark,
+                    score.overallScore,
+                    score.band,
+                    state.referralSubmitted,
+                  ),
                 ],
                 const SizedBox(height: 32),
               ],
@@ -138,7 +161,12 @@ class _CreditScoreView extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: Colors.grey),
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
+            color: Colors.grey,
+          ),
         ),
       ],
     );
@@ -151,7 +179,11 @@ class _CreditScoreView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.badge_rounded, color: AppColors.neon.withValues(alpha: 0.4), size: AppIconSize.hero),
+            Icon(
+              Icons.badge_rounded,
+              color: AppColors.neon.withValues(alpha: 0.4),
+              size: AppIconSize.hero,
+            ),
             const SizedBox(height: 20),
             Text(
               'Your Credit Score is still learning',
@@ -174,7 +206,13 @@ class _CreditScoreView extends StatelessWidget {
     );
   }
 
-  Widget _buildLenderBanner(BuildContext context, bool isDark, int overallScore, String band, bool referralSubmitted) {
+  Widget _buildLenderBanner(
+    BuildContext context,
+    bool isDark,
+    int overallScore,
+    String band,
+    bool referralSubmitted,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -188,7 +226,11 @@ class _CreditScoreView extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.local_offer_rounded, color: AppColors.neon, size: 18),
+              const Icon(
+                Icons.local_offer_rounded,
+                color: AppColors.neon,
+                size: 18,
+              ),
               const SizedBox(width: 8),
               Text(
                 'You may qualify for a personal loan',
@@ -217,11 +259,12 @@ class _CreditScoreView extends StatelessWidget {
               onPressed: referralSubmitted
                   ? null
                   : () => showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => LenderReferralSheet(score: overallScore, band: band),
-                      ),
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) =>
+                          LenderReferralSheet(score: overallScore, band: band),
+                    ),
               child: Text(
                 referralSubmitted ? 'Request Sent' : 'Connect Me With a Lender',
                 style: const TextStyle(fontWeight: FontWeight.w800),
