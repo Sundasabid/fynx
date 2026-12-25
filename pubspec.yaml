@@ -53,11 +53,24 @@ dependencies:
   get_it: ^9.3.0
   go_router: ^17.5.0
 
+  # The REST layer that replaces Firestore. dio over http for the things
+  # this app needs from a client: one interceptor for the auth token,
+  # per-request timeouts, and CancelToken so a request dies with the
+  # screen that asked for it (CLAUDE.md §1).
+  dio: ^5.9.0
+
+  # Typed DTOs, so no Map<String, dynamic> reaches a bloc (audit M7).
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.9.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+  build_runner: ^2.7.1
+  freezed: ^3.2.3
+  json_serializable: ^6.11.1
   mocktail: ^1.0.4
   bloc_test: ^9.1.7
   fake_cloud_firestore: ^4.3.0

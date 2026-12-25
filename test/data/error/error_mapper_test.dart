@@ -106,7 +106,7 @@ void main() {
       expect(HttpErrorMapper.fromStatus(401), isA<UnauthorizedFailure>());
       expect(HttpErrorMapper.fromStatus(403), isA<UnauthorizedFailure>());
       expect(HttpErrorMapper.fromStatus(404), isA<NotFoundFailure>());
-      expect(HttpErrorMapper.fromStatus(409), isA<ValidationFailure>());
+      expect(HttpErrorMapper.fromStatus(409), isA<ConflictFailure>());
       expect(HttpErrorMapper.fromStatus(500), isA<ServerFailure>());
       expect(HttpErrorMapper.fromStatus(503), isA<ServerFailure>());
       expect(HttpErrorMapper.fromStatus(418), isA<UnknownFailure>());

@@ -9,8 +9,9 @@ import '../../core/error/failures.dart';
 ///
 /// CLAUDE.md §5 asks for status codes to be mapped once rather than in each
 /// caller. Today the only HTTP calls are to this app's Supabase Edge
-/// Functions; when the backend becomes a REST API this mapper is the piece
-/// that stays, alongside `firebase_error_mapper.dart` until Firestore goes.
+/// Functions and the NestJS REST API. `DioErrorMapper` unwraps a
+/// `DioException` and then delegates here, so the status table below is the
+/// only copy — CLAUDE.md §5 asks for exactly that.
 ///
 /// As with every mapper here, server text never becomes [Failure.userMessage]
 /// — a backend message names routes, tables and rules. It goes to
@@ -40,14 +41,8 @@ abstract final class HttpErrorMapper {
         debugDetail: detail,
       ),
       404 => NotFoundFailure(debugDetail: detail),
-      409 => ValidationFailure(
-        message: 'That already exists.',
-        debugDetail: detail,
-      ),
-      429 => ServerFailure(
-        message: 'Too many requests. Please wait a moment and try again.',
-        debugDetail: detail,
-      ),
+      409 => ConflictFailure(debugDetail: detail),
+      429 => RateLimitedFailure(debugDetail: detail),
       >= 500 => ServerFailure(debugDetail: detail),
       _ => UnknownFailure(debugDetail: detail),
     };

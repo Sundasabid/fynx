@@ -126,6 +126,52 @@ final class NotFoundFailure extends Failure {
   List<Object?> get props => [...super.props, message];
 }
 
+/// The record already exists: a duplicate id, or a category name the user
+/// already has. A 409.
+///
+/// Its own type because the fix is different from a validation error: the
+/// input was well formed, and the user has to choose a different name or
+/// accept that the thing is already there.
+final class ConflictFailure extends Failure {
+  const ConflictFailure({
+    this.message = 'That already exists.',
+    super.debugDetail,
+  });
+
+  final String message;
+
+  @override
+  String get userMessage => message;
+
+  @override
+  List<Object?> get props => [...super.props, message];
+}
+
+/// Too many requests in too short a time. A 429.
+///
+/// Separate from [ServerFailure] because nothing is broken and waiting
+/// actually works, which is what the message should say.
+final class RateLimitedFailure extends Failure {
+  const RateLimitedFailure({super.debugDetail});
+
+  @override
+  String get userMessage => 'Too many requests. Please wait a moment.';
+}
+
+/// The request was cancelled because the screen that asked for it went away
+/// (CLAUDE.md §1: cancel requests when the user leaves the screen).
+///
+/// Nothing went wrong and there is nobody left to tell, but a `Result` still
+/// has to come back, so this is the one failure a screen may ignore. It
+/// exists as its own type precisely so a screen can tell "you left" apart
+/// from "it broke" instead of flashing an error on the way out.
+final class RequestCancelledFailure extends Failure {
+  const RequestCancelledFailure({super.debugDetail});
+
+  @override
+  String get userMessage => 'That request was cancelled.';
+}
+
 /// The backend failed: a 5xx, an unavailable service, a quota.
 final class ServerFailure extends Failure {
   const ServerFailure({

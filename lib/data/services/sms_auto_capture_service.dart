@@ -206,10 +206,10 @@ class SmsAutoCaptureService {
 
   /// Whether leaving this SMS in the retry queue could still help.
   ///
-  /// Bad input will fail the same way forever; a connectivity, server or
-  /// signed-out failure will not.
+  /// Bad input will fail the same way forever, and so will a duplicate id;
+  /// a connectivity, server or signed-out failure will not.
   static bool _isRetryable(Failure failure) => switch (failure) {
-    ValidationFailure() || NotFoundFailure() => false,
+    ValidationFailure() || NotFoundFailure() || ConflictFailure() => false,
     _ => true,
   };
 
