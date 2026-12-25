@@ -89,7 +89,7 @@ void main() {
         FakeApiServer.ok({'status': 'notATransaction'}),
       ]);
 
-      final result = await r.parseWithAI('Sale! 50% off', const ['Grocery']);
+      final result = await r.parseWithAI('Sale! 50% off');
 
       expect(_value(result), isNull);
     });
@@ -110,7 +110,7 @@ void main() {
       ]);
 
       final record = _value(
-        await r.parseWithAI('Debit of PKR 1,250.50', const ['Grocery']),
+        await r.parseWithAI('Debit of PKR 1,250.50'),
       );
 
       expect(record!['amountMinor'], 125050);
@@ -122,7 +122,7 @@ void main() {
         FakeApiServer.ok({'status': 'notATransaction'}),
       ]);
 
-      await r.parseWithAI('text', const ['Grocery', 'Transport']);
+      await r.parseWithAI('text');
 
       // The server reads this user's own categories and clamps to them, so a
       // client cannot widen what the model is allowed to pick (audit H4).
@@ -139,7 +139,7 @@ void main() {
         }),
       ]);
 
-      final failure = _failure(await r.parseWithAI('text', const []));
+      final failure = _failure(await r.parseWithAI('text'));
 
       expect(failure, isA<ValidationFailure>());
       expect(failure.debugDetail, contains('not greater than zero'));
@@ -151,7 +151,7 @@ void main() {
         FakeApiServer.ok({'status': 'pondering'}),
       ]);
 
-      expect(_failure(await r.parseWithAI('text', const [])),
+      expect(_failure(await r.parseWithAI('text')),
           isA<ServerFailure>());
     });
   });

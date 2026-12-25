@@ -24,14 +24,10 @@ class DeleteForwardedSmsUseCase {
     final txId = record.transactionId;
     if (txId == null) return const Ok(null);
 
-    // Income, or an amount the parser never found, leaves the budget alone.
-    final refundMinor =
-        record.isIncome == false ? (record.amountMinor ?? 0) : 0;
-
-    return transactionRepository.deleteTransaction(
-      transactionId: txId,
-      category: record.category ?? 'Others',
-      budgetImpactMinor: refundMinor,
-    );
+    // Whether anything goes back to a budget, and to which one, is read off
+    // the stored transaction. This used to be worked out here from the SMS
+    // record, which meant guessing a category when the parser had not found
+    // one — the fallback was a literal 'Others'.
+    return transactionRepository.deleteTransaction(txId);
   }
 }

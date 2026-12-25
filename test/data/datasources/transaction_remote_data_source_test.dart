@@ -212,11 +212,7 @@ void main() {
     test('deleting sends only the id, never the caller\'s figures', () async {
       serve((_) => ok(null));
 
-      await repository.deleteTransaction(
-        transactionId: 'a1',
-        category: 'Grocery',
-        budgetImpactMinor: 125050,
-      );
+      await repository.deleteTransaction('a1');
 
       final call = server.calls.single;
       expect(call.method, 'DELETE');

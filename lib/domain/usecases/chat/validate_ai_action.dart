@@ -11,7 +11,7 @@
 // (forwarded_sms_repository_impl.dart); the chat path did not.
 //
 // Pure Dart and side-effect free, so every rule below is unit tested
-// without a network, a model or Firestore.
+// without a network, a model or a database.
 
 import '../../entities/ai_action.dart';
 import '../../entities/transaction.dart';
@@ -122,7 +122,8 @@ class AiActionValidator {
 
     // Must exist in the data actually loaded for this user. This is the
     // check that stops a model-invented or injected id from reaching
-    // Firestore, where the only remaining guard would be the security rules.
+    // the write endpoints, where the only remaining guard is the server's
+    // own validation.
     TransactionEntity? target;
     for (final tx in transactions) {
       if (tx.id == id) {

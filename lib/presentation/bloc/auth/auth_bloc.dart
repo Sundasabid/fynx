@@ -137,9 +137,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       return;
     }
 
-    // The `user` stream only re-emits on Firebase Auth state changes, not on
-    // this Firestore write, so every screen reading state.user.currency
-    // would otherwise keep showing the old value until the next sign-in.
+    // An optimistic update, so the figure on screen changes the moment the
+    // save succeeds. The repository's own stream re-emits the profile the
+    // server returned a moment later and overwrites this with the
+    // authoritative version, so a value the server adjusted does not stay
+    // wrong — this only removes the flicker in between.
     emit(
       AuthState.authenticated(
         state.user.copyWith(
@@ -151,7 +153,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   /// Saves the user's name through the repository (audit H3/H11): the
-  /// profile screen no longer writes Firestore itself.
+  /// profile screen no longer writes to the backend itself.
   Future<void> _onProfileUpdated(
     AuthProfileUpdated event,
     Emitter<AuthState> emit,

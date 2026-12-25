@@ -14,8 +14,9 @@ abstract class ForwardedSmsRepository {
   ///
   /// An [Ok] holding null means the text is not a transaction, which is a
   /// normal outcome rather than a failure.
-  Future<Result<Map<String, dynamic>?>> parseWithAI(
-    String rawText,
-    List<String> availableCategories,
-  );
+  ///
+  /// The caller does not pass the allowed categories. The server reads this
+  /// user's own and clamps the model's answer to them, which is both more
+  /// correct and not something a client can widen (audit H4).
+  Future<Result<Map<String, dynamic>?>> parseWithAI(String rawText);
 }

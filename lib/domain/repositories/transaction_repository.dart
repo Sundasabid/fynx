@@ -6,7 +6,7 @@ import '../entities/transaction.dart';
 ///
 /// The domain layer depends ONLY on this interface. Every method returns a
 /// [Result], never throws: the data layer maps backend exceptions to
-/// `Failure` so nothing above it has to know what a `FirebaseException` is.
+/// `Failure` so nothing above it has to know what a `DioException` is.
 abstract class TransactionRepository {
   /// Adds a transaction (manual, receipt, SMS or voice) and moves the
   /// matching budget's `spent` by [TransactionEntity.budgetImpact].
@@ -48,27 +48,23 @@ abstract class TransactionRepository {
 
   /// Totals for one date window, computed without holding the rows.
   ///
-  /// Firestore has no GROUP BY, so this still reads the window's documents;
-  /// it exists so screens stop keeping thousands of entities in memory, and
-  /// so the REST backend can answer it with one aggregate query.
+  /// One `GROUP BY` on the server. It exists so screens stop holding
+  /// thousands of entities in memory just to add them up.
   Future<Result<TransactionTotals>> getTotalsBetween({
     required DateTime from,
     required DateTime to,
   });
 
-  /// Deletes a transaction and gives [budgetImpactMinor] back to
-  /// [category]'s budget, in the same single atomic write as
-  /// [addTransaction].
+  /// Deletes a transaction and gives its amount back to the matching
+  /// budget, in the same single atomic write as [addTransaction].
   ///
-  /// Takes the three fields rather than the entity because the callers that
-  /// delete a receipt or a forwarded SMS hold that record, not the
-  /// transaction it created; pass [TransactionEntity.budgetImpactMinor] when
-  /// you do have the entity. A [budgetImpactMinor] of 0 touches no budget.
-  Future<Result<void>> deleteTransaction({
-    required String transactionId,
-    required String category,
-    required int budgetImpactMinor,
-  });
+  /// The id is all that is needed. This used to take the category and the
+  /// budget impact too, because the callers that delete a receipt or a
+  /// forwarded SMS hold that record rather than the transaction it created —
+  /// so they guessed, one of them falling back to a category literally named
+  /// 'Others'. The server reads both off the stored row, which is the only
+  /// place they are known for certain.
+  Future<Result<void>> deleteTransaction(String transactionId);
 }
 
 /// What the history screen is asking to see.

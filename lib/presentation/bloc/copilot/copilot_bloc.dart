@@ -151,7 +151,8 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     final daysUntil = event.targetDate.difference(DateTime.now()).inDays;
 
-    // Save initial purchase to Firestore
+    // Save the purchase before asking the AI about it, so the row exists
+    // whether or not the advice arrives.
     await _save(newPurchase, 'planned purchase not saved');
 
     final plan = await chatRepository.getPurchasePlan(
@@ -215,8 +216,8 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     _challengeActionInFlight = true;
 
     // The server owns this transition. award-onyx-points sets `isAccepted`
-    // and credits the fixed +10 in one Firestore transaction, and
-    // firestore.rules rejects any client write to that field (audit H9), so
+    // and credits the fixed +10 in one database transaction, and the server
+    // rejects any client write to that field (audit H9), so
     // there is nothing to save from here. It also means a failed call left
     // the challenge genuinely un-accepted — the UI must say so rather than
     // show a state the server does not have.

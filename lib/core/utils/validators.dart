@@ -1,6 +1,6 @@
 /// Shared client-side input validation for auth forms.
 ///
-/// These are UX-layer checks only — Firebase Auth still validates email
+/// These are UX-layer checks only — the server still validates email
 /// format and its own 6-character minimum server-side regardless of what
 /// happens here.
 class Validators {

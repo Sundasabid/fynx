@@ -1,11 +1,9 @@
 import 'package:get_it/get_it.dart';
 
 import '../core/network/api_client.dart';
-import '../core/network/api_config.dart';
 import '../core/network/token_store.dart';
 import '../core/services/notification_service.dart';
 import '../core/services/settings_service.dart';
-import '../core/utils/app_logger.dart';
 import '../data/datasources/auth_remote_data_source.dart';
 import '../data/datasources/budget_remote_data_source.dart';
 import '../data/datasources/category_remote_data_source.dart';
@@ -27,19 +25,6 @@ import '../data/repositories/api_receipt_repository.dart';
 import '../data/repositories/api_subscription_repository.dart';
 import '../data/repositories/api_transaction_repository.dart';
 import '../data/repositories/api_vault_repository.dart';
-import '../data/repositories/auth_repository_impl.dart';
-import '../data/repositories/chat_repository_impl.dart';
-import '../data/repositories/firestore_budget_repository.dart';
-import '../data/repositories/firestore_category_repository.dart';
-import '../data/repositories/firestore_copilot_repository.dart';
-import '../data/repositories/firestore_credit_score_repository.dart';
-import '../data/repositories/firestore_debt_repository.dart';
-import '../data/repositories/firestore_subscription_repository.dart';
-import '../data/repositories/firestore_transaction_repository.dart';
-import '../data/repositories/firestore_vault_repository.dart';
-import '../data/repositories/forwarded_sms_repository_impl.dart';
-import '../data/repositories/receipt_repository_impl.dart';
-import '../data/services/gemini_receipt_processor.dart';
 import '../domain/repositories/auth_repository.dart';
 import '../domain/repositories/budget_repository.dart';
 import '../domain/repositories/category_repository.dart';
@@ -60,19 +45,10 @@ import '../domain/usecases/receipt/save_receipt.dart';
 /// The app's service locator.
 ///
 /// Read it as `di<TransactionRepository>()`. Registrations are by the
-/// *interface*, never a concrete class, which is what makes the two backends
-/// below interchangeable: nothing above `lib/data/` can tell which one it is
-/// talking to, and nothing above it had to change when the second arrived.
+/// *interface*, never a concrete class. That is what let Firestore be swapped
+/// for the REST API without a single change above `lib/data/`, and it is what
+/// will let the next one happen the same way.
 final GetIt di = GetIt.instance;
-
-/// Which backend the app is wired to.
-enum Backend {
-  /// Firebase Auth plus Firestore. The original, on its way out.
-  firestore,
-
-  /// The NestJS REST API described in BACKEND_CONTRACT.md.
-  rest,
-}
 
 /// Wires every repository, service and use case, once, at startup.
 ///
@@ -84,45 +60,30 @@ enum Backend {
 /// [settingsService] is passed in because it must be initialised (it reads
 /// shared preferences) before the app starts.
 ///
-/// [backend] defaults to whichever one the build is configured for: a build
-/// given `--dart-define=FYNX_API_BASE_URL=…` talks to the REST API, and one
-/// without it stays on Firestore. Defaulting on the presence of the URL,
-/// rather than on a separate flag, removes the state where the app is set to
-/// REST with nowhere to send a request.
+/// [apiBaseUrl] overrides the compiled-in base URL. Only tests pass it; the
+/// app reads `--dart-define=FYNX_API_BASE_URL`, and `main` refuses to start
+/// without one rather than running with nowhere to send a request.
 void registerDependencies({
   required SettingsService settingsService,
-  Backend? backend,
+  String? apiBaseUrl,
 }) {
   if (di.isRegistered<SettingsService>()) return;
 
-  final target =
-      backend ?? (ApiConfig.isConfigured ? Backend.rest : Backend.firestore);
-
   // ---- Services ---------------------------------------------------------
   di.registerSingleton<SettingsService>(settingsService);
-  di.registerSingleton<Backend>(target);
   di.registerLazySingleton<NotificationService>(() => NotificationService());
 
-  switch (target) {
-    case Backend.rest:
-      _registerRestBackend();
-    case Backend.firestore:
-      _registerFirestoreBackend();
-  }
-
-  _registerUseCases();
-
-  AppLogger.debug('di', 'backend: ${target.name}');
-}
-
-/// The REST API.
-void _registerRestBackend() {
+  // ---- The HTTP client --------------------------------------------------
+  // One client for the whole app, not one per repository: each would carry
+  // its own connection pool and its own auth interceptor, and refreshing a
+  // rotating refresh token exactly once only holds while there is a single
+  // interceptor holding it.
   di.registerLazySingleton<TokenStore>(() => TokenStore());
-
   di.registerLazySingleton<ApiClient>(
     () => ApiClient.create(
       tokens: di<TokenStore>(),
-      // Looked up when it fires, not now: the auth data source needs the
+      baseUrl: apiBaseUrl,
+      // Resolved when it fires, not now: the auth data source needs the
       // client that needs this callback. By the time a refresh is refused,
       // everything is registered. The interceptor has already cleared the
       // tokens; all this does is move the UI.
@@ -132,7 +93,8 @@ void _registerRestBackend() {
 
   // ---- Data sources -----------------------------------------------------
   di.registerLazySingleton<AuthRemoteDataSource>(
-    () => AuthRemoteDataSource(client: di<ApiClient>(), tokens: di<TokenStore>()),
+    () =>
+        AuthRemoteDataSource(client: di<ApiClient>(), tokens: di<TokenStore>()),
   );
   di.registerLazySingleton<TransactionRemoteDataSource>(
     () => TransactionRemoteDataSource(di<ApiClient>()),
@@ -199,51 +161,11 @@ void _registerRestBackend() {
     // prompt (audit H12).
     () => ApiChatRepository(di<ChatRemoteDataSource>()),
   );
-}
 
-/// Firebase Auth and Firestore. Goes when the REST backend is live.
-void _registerFirestoreBackend() {
-  di.registerLazySingleton<GeminiReceiptProcessor>(
-    () => GeminiReceiptProcessor(),
-  );
-
-  di.registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl());
-  di.registerLazySingleton<TransactionRepository>(
-    () => FirestoreTransactionRepository(),
-  );
-  di.registerLazySingleton<BudgetRepository>(() => FirestoreBudgetRepository());
-  di.registerLazySingleton<CategoryRepository>(
-    () => FirestoreCategoryRepository(),
-  );
-  di.registerLazySingleton<ReceiptRepository>(
-    () => ReceiptRepositoryImpl(aiProcessor: di<GeminiReceiptProcessor>()),
-  );
-  di.registerLazySingleton<ForwardedSmsRepository>(
-    () => ForwardedSmsRepositoryImpl(),
-  );
-  di.registerLazySingleton<DebtRepository>(() => FirestoreDebtRepository());
-  di.registerLazySingleton<SubscriptionRepository>(
-    () => FirestoreSubscriptionRepository(),
-  );
-  di.registerLazySingleton<VaultRepository>(() => FirestoreVaultRepository());
-  di.registerLazySingleton<CreditScoreRepository>(
-    () => FirestoreCreditScoreRepository(),
-  );
-  di.registerLazySingleton<CopilotRepository>(
-    () => FirestoreCopilotRepository(),
-  );
-  di.registerLazySingleton<ChatRepository>(
-    () => ChatRepositoryImpl(
-      budgetRepository: di<BudgetRepository>(),
-      authRepository: di<AuthRepository>(),
-      transactionRepository: di<TransactionRepository>(),
-    ),
-  );
-}
-
-/// Only the use cases that genuinely span two repositories. One that would
-/// just forward to a single repository is not written at all (CLAUDE.md §2C).
-void _registerUseCases() {
+  // ---- Use cases --------------------------------------------------------
+  // Only the ones that genuinely span two repositories. A use case that
+  // would just forward to one repository is not written at all
+  // (CLAUDE.md §2C).
   di.registerLazySingleton<SaveReceipt>(
     () => SaveReceipt(di<ReceiptRepository>()),
   );

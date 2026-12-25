@@ -26,10 +26,6 @@ dependencies:
 
   # Icons
   cupertino_icons: ^1.0.8
-  firebase_core: ^4.4.0
-  firebase_auth: ^6.1.4
-  cloud_firestore: ^6.1.2
-  firebase_app_check: ^0.4.8
   flutter_markdown: ^0.7.7+1
   fl_chart: ^0.70.2
   shimmer: ^3.0.0
@@ -41,8 +37,6 @@ dependencies:
   flutter_dotenv: ^6.0.1
   receive_sharing_intent: ^1.9.0
   record: ^7.1.1
-  supabase_flutter: ^2.8.0
-  http: ^1.2.2
   google_fonts: ^6.2.1
   csv: ^8.0.0
   pdf: ^3.13.1
@@ -73,7 +67,6 @@ dev_dependencies:
   json_serializable: ^6.11.1
   mocktail: ^1.0.4
   bloc_test: ^9.1.7
-  fake_cloud_firestore: ^4.3.0
   # Lets a timer-based test (the search debounce) run without waiting
   # in real time. Already present transitively via flutter_test; declared
   # here because the tests import it directly.

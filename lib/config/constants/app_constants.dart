@@ -1,7 +1,7 @@
 class AppConstants {
   AppConstants._();
 
-  /// Default timeout for Firestore/Auth reads and writes. Without this,
+  /// Default timeout for a backend read or write. Without this,
   /// an offline moment mid-request leaves the calling Future — and whatever
   /// loading spinner is waiting on it — hanging indefinitely.
   static const Duration networkTimeout = Duration(seconds: 20);

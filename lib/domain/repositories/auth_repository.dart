@@ -4,7 +4,7 @@ import '../entities/user.dart';
 /// Authentication and the signed-in user's own profile.
 ///
 /// Every method returns a [Result]; the data layer maps backend exceptions
-/// to `Failure` so nothing above it sees a `FirebaseAuthException`.
+/// to `Failure` so nothing above it sees a `DioException` or a status code.
 abstract class AuthRepository {
   /// Auth state combined with the user's profile document.
   Stream<UserEntity> get user;

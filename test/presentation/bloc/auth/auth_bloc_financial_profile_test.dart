@@ -1,10 +1,9 @@
 // Regression test: changing currency from Profile wasn't reflected anywhere
-// else in the app. Root cause: AuthRepositoryImpl.user only re-emits on
-// Firebase Auth state changes, not on the Firestore write that
-// updateFinancialProfile performs, so every screen reading
-// AuthBloc.state.user.currency kept showing the stale value. Fixed in
-// auth_bloc.dart's _onFinancialProfileUpdated by patching local state
-// immediately after a successful write.
+// else in the app. The repository's `user` stream did not re-emit on that
+// write, so every screen reading AuthBloc.state.user.currency kept showing
+// the stale value. Fixed in auth_bloc.dart's _onFinancialProfileUpdated by
+// patching local state immediately after a successful write — still done,
+// now as an optimistic update the stream confirms a moment later.
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';

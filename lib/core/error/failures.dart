@@ -2,21 +2,19 @@ import 'package:equatable/equatable.dart';
 
 /// What went wrong, in terms the app itself understands.
 ///
-/// Nothing above the data layer ever sees a `FirebaseException`, a
-/// `SocketException` or a `DioException`: the data layer maps those into one
-/// of these (see `lib/data/error/firebase_error_mapper.dart`) and the rest of
-/// the app switches on the type. Swapping Firestore for a REST API therefore
-/// means writing a new mapper in `lib/data/`, not touching a single bloc or
-/// widget.
+/// Nothing above the data layer ever sees a `DioException`, a
+/// `SocketException` or a raw status code. `DioErrorMapper` turns every one
+/// of them into one of these, and the rest of the app switches on the type.
 ///
-/// [userMessage] is the ONLY text that may be shown to a user. It is short,
-/// plain and says what to do next. [debugDetail] carries the original error
-/// text for logs and crash reports and must never be rendered.
+/// Each carries two messages: [userMessage], which a screen may show, and
+/// [debugDetail], which only a log or a crash report may see. Server text
+/// names routes, tables and constraints, so it never becomes something a
+/// user reads (audit H2, CLAUDE.md never-ignore rule 11).
 ///
-/// A Failure is an [Exception] so that data-layer code can `throw` one inside
-/// `FirebaseErrorMapper.guard` and have it come back out as that exact
-/// failure (the mapper passes a Failure through untouched). Code above the
-/// data layer never throws or catches these — it switches on a [Result].
+/// A thrown `Failure` passes through `DioErrorMapper.guard` untouched and
+/// comes back out as that exact failure, which is how a data source reports
+/// a body it cannot read. Code above the data layer never throws or catches
+/// these — it switches on a [Result].
 sealed class Failure extends Equatable implements Exception {
   const Failure({this.debugDetail});
 

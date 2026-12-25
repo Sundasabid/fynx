@@ -93,15 +93,6 @@ class ApiTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<Result<void>> deleteTransaction({
-    required String transactionId,
-    required String category,
-    required int budgetImpactMinor,
-  }) {
-    // `category` and `budgetImpactMinor` are not sent. The server reads them
-    // off the stored row, which is both more correct and one less thing a
-    // caller can get wrong; the interface still takes them because the
-    // Firestore implementation needs them until it goes.
-    return DioErrorMapper.guard(() => _remote.delete(transactionId));
-  }
+  Future<Result<void>> deleteTransaction(String transactionId) =>
+      DioErrorMapper.guard(() => _remote.delete(transactionId));
 }

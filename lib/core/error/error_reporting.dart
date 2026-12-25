@@ -11,8 +11,8 @@
 //      `PlatformDispatcher.instance.onError`  — uncaught platform/engine errors
 //   3. `ErrorWidget.builder`                  — what a broken widget renders
 //
-// Crash reporting is Sentry, not Crashlytics, because Fynx is moving off
-// Firebase. The DSN is NOT committed and NOT read from the bundled .env
+// Crash reporting is Sentry. The DSN is NOT committed and NOT read from the
+// bundled .env
 // (that file ships inside the APK) — it comes from the build command:
 //
 //   flutter build appbundle --release --dart-define=SENTRY_DSN=https://...

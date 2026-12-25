@@ -1,22 +1,29 @@
 import 'dart:async';
 
 import 'package:another_telephony/telephony.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../firebase_options.dart';
-import '../../domain/entities/forwarded_sms.dart';
-import '../../domain/entities/transaction.dart';
-import '../repositories/firestore_category_repository.dart';
-import '../repositories/firestore_transaction_repository.dart';
-import '../repositories/forwarded_sms_repository_impl.dart';
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
+import '../../core/money/money.dart';
+import '../../core/network/api_client.dart';
+import '../../core/network/api_config.dart';
+import '../../core/network/token_store.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/utils/app_logger.dart';
-import '../../core/money/money.dart';
+import '../../domain/entities/forwarded_sms.dart';
+import '../../domain/entities/transaction.dart';
+import '../../domain/repositories/category_repository.dart';
+import '../../domain/repositories/forwarded_sms_repository.dart';
+import '../../domain/repositories/transaction_repository.dart';
+import '../datasources/category_remote_data_source.dart';
+import '../datasources/forwarded_sms_remote_data_source.dart';
+import '../datasources/transaction_remote_data_source.dart';
+import '../repositories/api_category_repository.dart';
+import '../repositories/api_forwarded_sms_repository.dart';
+import '../repositories/api_transaction_repository.dart';
 
 /// Automatic SMS-based transaction capture (Settings toggle, off by
 /// default). Reuses the exact same AI parser and validation the manual
@@ -28,8 +35,57 @@ import '../../core/money/money.dart';
 /// forwarded SMS) goes through a review screen first, but this one doesn't.
 /// A confirmation notification + the existing transaction edit/delete flow
 /// in transaction history is the safety net for a bad parse.
+/// The repositories one capture needs.
+typedef _CaptureStack = ({
+  CategoryRepository categories,
+  ForwardedSmsRepository sms,
+  TransactionRepository transactions,
+});
+
 class SmsAutoCaptureService {
   SmsAutoCaptureService._();
+
+  /// Built once per isolate, and deliberately not taken from `di`.
+  ///
+  /// An SMS arriving while the app is closed runs
+  /// [smsBackgroundMessageHandler] in a fresh headless Dart isolate, where
+  /// the service locator `main` filled in does not exist — every isolate has
+  /// its own memory. Rather than register the whole app in a background
+  /// isolate to save one transaction, this builds the three repositories it
+  /// actually uses. In the foreground isolate it is the same code and one
+  /// extra client, which is the price of the path working at all when the
+  /// app is not running.
+  static _CaptureStack? _stack;
+
+  /// The stack, or null when nobody is signed in.
+  ///
+  /// A signed-out phone has nothing to attach a transaction to, so the
+  /// message stays queued rather than being thrown away: somebody who
+  /// signs in later still gets the messages that arrived meanwhile.
+  static Future<_CaptureStack?> _backend() async {
+    final tokens = TokenStore();
+    await tokens.load();
+    if (!tokens.hasSession) return null;
+
+    final existing = _stack;
+    if (existing != null) return existing;
+
+    final client = ApiClient.create(
+      tokens: tokens,
+      // Nothing to navigate to from a background isolate. The interceptor
+      // has already cleared the tokens, which is what matters: the next
+      // message sees no session and stays queued.
+      onSessionExpired: () async {},
+    );
+
+    return _stack = (
+      categories: ApiCategoryRepository(CategoryRemoteDataSource(client)),
+      sms: ApiForwardedSmsRepository(ForwardedSmsRemoteDataSource(client)),
+      transactions: ApiTransactionRepository(
+        TransactionRemoteDataSource(client),
+      ),
+    );
+  }
 
   /// Case-insensitive substring match against the SMS sender id — carriers
   /// often prefix/suffix the short code (e.g. "JazzCash", "JAZZCASH-BNK"),
@@ -124,11 +180,13 @@ class SmsAutoCaptureService {
   /// genuinely not a transaction) and false only on a retryable failure.
   static Future<bool> _captureOne(String sender, String body, DateTime receivedAt) async {
     try {
-      final categories = await FirestoreCategoryRepository().getCategories().first;
-      final categoryNames = categories.map((c) => c.name).toList();
+      final backend = await _backend();
+      if (backend == null) {
+        AppLogger.debug('sms_capture', 'signed out; message stays queued');
+        return false;
+      }
 
-      final forwardedSmsRepo = ForwardedSmsRepositoryImpl();
-      final result = await forwardedSmsRepo.parseWithAI(body, categoryNames);
+      final result = await backend.sms.parseWithAI(body);
 
       if (result case Err(:final failure)) {
         // A retryable failure (offline, timeout, provider busy, signed out)
@@ -154,7 +212,7 @@ class SmsAutoCaptureService {
       final category = parsed['category'] as String? ?? 'Uncategorized';
       final isIncome = parsed['isIncome'] == true;
 
-      final saved = await forwardedSmsRepo.saveForwardedSms(
+      final saved = await backend.sms.saveForwardedSms(
         ForwardedSmsEntity(
           id: recordId,
           rawText: body,
@@ -172,7 +230,7 @@ class SmsAutoCaptureService {
         return !_isRetryable(failure);
       }
 
-      final logged = await FirestoreTransactionRepository().addTransaction(
+      final logged = await backend.transactions.addTransaction(
         TransactionEntity(
           id: transactionId,
           merchant: merchantName,
@@ -217,9 +275,9 @@ class SmsAutoCaptureService {
   static Future<void> handleIncomingSms(String? sender, String? body) async {
     if (!isFinancialSender(sender, body) || body == null || body.isEmpty) return;
 
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    }
+    // A build with no server address cannot save anything, and queueing
+    // would only grow a list nothing will ever drain.
+    if (!ApiConfig.isConfigured) return;
 
     final succeeded = await _captureOne(sender!, body, DateTime.now());
     if (!succeeded) {

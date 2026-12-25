@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// user-created categories in `category_management_page.dart`) to
 /// compile-time-const [IconData] values.
 ///
-/// Category icon codepoints are stored as hex strings in Firestore and were
+/// Category icon codepoints are stored as hex strings and were
 /// previously parsed into an `int` at runtime and passed straight into
 /// `IconData(...)`. That breaks `flutter build --release`'s icon
 /// tree-shaking, which requires every `IconData` argument to be a

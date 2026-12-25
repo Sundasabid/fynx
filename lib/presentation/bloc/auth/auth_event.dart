@@ -76,7 +76,7 @@ class AuthFinancialProfileUpdated extends AuthEvent {
 }
 
 /// Saves the user's own profile fields through the repository (audit H3/H11),
-/// replacing the direct Firestore write that `edit_profile_page` used to do.
+/// replacing the direct database write `edit_profile_page` used to do.
 class AuthProfileUpdated extends AuthEvent {
   final String? fullName;
   final String? phoneNumber;
@@ -89,7 +89,7 @@ class AuthProfileUpdated extends AuthEvent {
 }
 
 /// Saves app preferences through the repository (audit H11), replacing the
-/// direct Firestore write that `settings_page` used to do.
+/// direct database write that `settings_page` used to do.
 class AuthPreferencesUpdated extends AuthEvent {
   final String? currency;
   final bool? autoScanReceipts;

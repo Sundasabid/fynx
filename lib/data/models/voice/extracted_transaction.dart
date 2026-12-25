@@ -1,6 +1,8 @@
-/// Result of sending a voice-note recording through the extract-transaction
-/// Supabase Edge Function. Fields the user didn't clearly say are null —
-/// the review screen leaves those blank rather than guessing on their behalf.
+/// What the server heard in a voice note.
+///
+/// Fields the person did not clearly say are null — the review screen leaves
+/// those blank rather than guessing on their behalf. Nothing here is written
+/// anywhere until they confirm it.
 class ExtractedTransaction {
   final String transcript;
   final double? amount;

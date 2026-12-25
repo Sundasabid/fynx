@@ -8,14 +8,14 @@ import 'package:penny/domain/repositories/transaction_repository.dart';
 /// This used to sit at the bottom of `lib/main.dart`, labelled TEST-ONLY but
 /// shipping in every release build (audit L3). It now also stands in for the
 /// paginated contract, so a bloc test can drive real paging without
-/// Firestore.
+/// a real backend.
 class InMemoryTransactionRepository implements TransactionRepository {
   final List<TransactionEntity> _store = [];
 
   /// Everything stored so far, in insertion order, for assertions.
   List<TransactionEntity> get stored => List.unmodifiable(_store);
 
-  /// Newest first, matching `FirestoreTransactionRepository`'s ordering.
+  /// Newest first, matching what the API returns.
   List<TransactionEntity> get _newestFirst =>
       List<TransactionEntity>.from(_store)
         ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
@@ -27,17 +27,21 @@ class InMemoryTransactionRepository implements TransactionRepository {
   }
 
   @override
-  Future<Result<void>> deleteTransaction({
-    required String transactionId,
-    required String category,
-    required int budgetImpactMinor,
-  }) async {
-    _store.removeWhere((tx) => tx.id == transactionId);
-    budgetRefunds.add(MapEntry(category, budgetImpactMinor));
+  Future<Result<void>> deleteTransaction(String transactionId) async {
+    // The refund is derived from the stored row, exactly as the server does
+    // it — the caller passes an id and nothing else, so a fake that took the
+    // figures as arguments would no longer be modelling anything real.
+    final index = _store.indexWhere((tx) => tx.id == transactionId);
+    if (index == -1) return const Ok(null);
+
+    final removed = _store.removeAt(index);
+    budgetRefunds.add(
+      MapEntry(removed.category, removed.budgetImpactMinor),
+    );
     return const Ok(null);
   }
 
-  /// What each delete asked to give back, for assertions.
+  /// What each delete gave back to which budget, for assertions.
   final List<MapEntry<String, int>> budgetRefunds = [];
 
   @override
@@ -46,8 +50,8 @@ class InMemoryTransactionRepository implements TransactionRepository {
     TransactionFilter filter = const TransactionFilter(),
   }) async {
     final rows = _newestFirst.where(filter.matches).toList();
-    // The cursor is the last row's id, the same opaque contract the
-    // Firestore implementation uses.
+    // The cursor is the last row's id — an opaque string the caller passes
+    // back unread, which is the contract the real one keeps too.
     final start = request.cursor == null
         ? 0
         : rows.indexWhere((tx) => tx.id == request.cursor) + 1;

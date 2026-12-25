@@ -34,10 +34,9 @@ class TransactionEntity extends Equatable {
   /// Link to a forwarded SMS record (only for sms-sourced transactions)
   final String? smsRecordId;
 
-  /// Link to the Supabase voice-note record (only for voice-sourced
-  /// transactions) — the audio/extraction lives in Supabase, this Firestore
-  /// entity is the one the rest of the app (Dashboard, History, Budgets)
-  /// actually reads.
+  /// Link to the voice-note record this came from, for voice-sourced
+  /// transactions only. The recording itself is never stored: it goes to the
+  /// extraction endpoint and is deleted from the phone straight after.
   final String? voiceRecordId;
 
   const TransactionEntity({

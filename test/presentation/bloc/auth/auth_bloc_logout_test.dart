@@ -22,7 +22,7 @@ import '../../../fakes/fake_auth_repository.dart';
 class MockSettingsService extends Mock implements SettingsService {}
 
 /// Minimal hand-written fake so the test controls exactly when the user
-/// stream emits, without pulling in real Firebase/Firestore.
+/// stream emits, without going anywhere near a real backend.
 class FakeAuthRepository extends FakeAuthRepositoryBase {
   @override
   Future<Result<void>> signIn({

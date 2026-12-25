@@ -62,15 +62,7 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
     });
 
     final repo = context.read<ForwardedSmsRepository>();
-    final categoryBloc = context.read<CategoryBloc>();
-    final categoryNames = categoryBloc.state.categories
-        .map((c) => c.name)
-        .toList();
-
-    final parsed = await repo.parseWithAI(
-      rawText,
-      categoryNames.isEmpty ? ['Others'] : categoryNames,
-    );
+    final parsed = await repo.parseWithAI(rawText);
 
     if (!mounted) return;
 

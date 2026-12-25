@@ -18,10 +18,12 @@ class PageRequest extends Equatable {
 
   /// Where to resume from. Null means the first page.
   ///
-  /// Deliberately an opaque [String] the caller must not interpret. For
-  /// Firestore it is the last document's id; for a REST API it will be
-  /// whatever that API returns. Typing it as a `DocumentSnapshot` would drag
-  /// `cloud_firestore` into the domain layer and block the backend swap.
+  /// Deliberately an opaque [String] the caller must not interpret: the API
+  /// hands one back and the app passes it in again unread
+  /// (BACKEND_CONTRACT.md §1.3). Keeping it opaque is what let the backend
+  /// change underneath it without touching a screen — typing it as a
+  /// backend's own cursor object would have dragged that backend's package
+  /// into the domain layer.
   final String? cursor;
 
   /// How many rows to return, between 1 and [maxPageSize].

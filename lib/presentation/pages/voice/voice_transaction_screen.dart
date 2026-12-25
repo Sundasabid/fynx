@@ -6,9 +6,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
+import '../../../app/di.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/error/result.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
-import '../../../data/models/voice/extracted_transaction.dart';
+import '../../../data/datasources/voice_remote_data_source.dart';
 import '../../../data/services/voice_extraction_service.dart';
 import 'package:go_router/go_router.dart';
 
@@ -24,7 +28,9 @@ class VoiceTransactionScreen extends StatefulWidget {
 class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
     with TickerProviderStateMixin {
   final _recorder = AudioRecorder();
-  final _extractionService = VoiceExtractionService();
+  final _extractionService = VoiceExtractionService(
+    VoiceRemoteDataSource(di<ApiClient>()),
+  );
 
   _VoiceStage _stage = _VoiceStage.idle;
   String? _errorMessage;
@@ -83,15 +89,6 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
   }
 
   Future<void> _startRecording() async {
-    if (!VoiceExtractionService.isConfigured) {
-      setState(() {
-        _stage = _VoiceStage.error;
-        _errorMessage =
-            "Voice entry isn't set up yet. Please add manually for now.";
-      });
-      return;
-    }
-
     final status = await Permission.microphone.request();
     if (!status.isGranted) {
       if (!mounted) return;
@@ -155,27 +152,44 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
   Future<void> _processRecording(String path, String mimeType) async {
     try {
       final bytes = await File(path).readAsBytes();
-      final ExtractedTransaction extracted = await _extractionService.extractFromAudio(
+      final result = await _extractionService.extractFromAudio(
         audioBytes: bytes,
         mimeType: mimeType,
       );
 
       if (!mounted) return;
-      // The extracted draft has nowhere to live but memory, so it goes as
-      // `extra` rather than in the path.
-      context.pushReplacement('/voice-review', extra: extracted);
-    } on VoiceExtractionException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _stage = _VoiceStage.error;
-        _errorMessage = e.message;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _stage = _VoiceStage.error;
-        _errorMessage = "Something went wrong. Please try again or add manually.";
-      });
+
+      switch (result) {
+        case Ok(:final value):
+          // The extracted draft has nowhere to live but memory, so it goes
+          // as `extra` rather than in the path.
+          context.pushReplacement('/voice-review', extra: value);
+        case Err(:final failure):
+          setState(() {
+            _stage = _VoiceStage.error;
+            // The app's own wording, never the server's: a 500's body names
+            // models and routes (never-ignore rule 11).
+            _errorMessage = failure.userMessage;
+          });
+      }
+    } finally {
+      // The recording is the person's own voice and has served its purpose.
+      // It is not kept, whether the call worked or not.
+      await _deleteRecording(path);
+    }
+  }
+
+  /// Removes the temporary recording from disk.
+  ///
+  /// A failure here is not worth telling anyone about — the OS clears its own
+  /// temp directory eventually — but leaving voice notes of someone's
+  /// finances lying around is worth the attempt (CLAUDE.md §4).
+  Future<void> _deleteRecording(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (error) {
+      AppLogger.error('voice', 'could not delete the recording', error);
     }
   }
 

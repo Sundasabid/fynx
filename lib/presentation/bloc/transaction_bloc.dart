@@ -18,9 +18,9 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
     on<DeleteTransactionRequested>(_onDeleteTransaction);
   }
 
-  /// The transaction and its budget's `spent` are written together by the
-  /// repository, so there is nothing for a use case to orchestrate here
-  /// (audit C5).
+  /// A transaction and its budget's `spent` move together in one server-side
+  /// write, so there is nothing for a use case to orchestrate here, and a
+  /// delete needs nothing but the id (audit C5).
   final TransactionRepository repository;
 
   Future<void> _onLoadTransactions(
@@ -57,12 +57,7 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    final tx = event.transaction;
-    if (await repository.deleteTransaction(
-          transactionId: tx.id,
-          category: tx.category,
-          budgetImpactMinor: tx.budgetImpactMinor,
-        )
+    if (await repository.deleteTransaction(event.transaction.id)
         case Err(:final failure)) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;

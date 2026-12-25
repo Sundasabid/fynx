@@ -38,15 +38,7 @@ class ApiForwardedSmsRepository implements ForwardedSmsRepository {
       DioErrorMapper.guard(() => _remote.remove(id));
 
   @override
-  Future<Result<Map<String, dynamic>?>> parseWithAI(
-    String rawText,
-    List<String> availableCategories,
-  ) {
-    // `availableCategories` is ignored on purpose. It used to be the app's
-    // own guard against the model inventing a category; the server now reads
-    // this user's categories itself and clamps to them, which is both more
-    // correct and not something a client can widen (audit H4). The parameter
-    // stays until the Firestore implementation goes.
+  Future<Result<Map<String, dynamic>?>> parseWithAI(String rawText) {
     return DioErrorMapper.guard(() async {
       final outcome = await _remote.parse(rawText);
 

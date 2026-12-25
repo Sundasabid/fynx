@@ -81,22 +81,15 @@ class FakeTransactionRepository implements TransactionRepository {
     return const Ok(TransactionTotals.empty());
   }
 
-  /// Every delete the bloc asked for, so a test can check it passed the
-  /// category and refund the repository needs for its atomic write.
-  final List<({String id, String category, int budgetImpactMinor})> deletes =
-      [];
+  /// The id of every delete the bloc asked for. The id is the whole request:
+  /// the server reads the row it already holds and undoes that budget in the
+  /// same write, so the app never sends a category or an amount to undo
+  /// (audit C5).
+  final List<String> deletes = [];
 
   @override
-  Future<Result<void>> deleteTransaction({
-    required String transactionId,
-    required String category,
-    required int budgetImpactMinor,
-  }) async {
-    deletes.add((
-      id: transactionId,
-      category: category,
-      budgetImpactMinor: budgetImpactMinor,
-    ));
+  Future<Result<void>> deleteTransaction(String transactionId) async {
+    deletes.add(transactionId);
     final failure = failWith;
     if (failure != null) return Err(failure);
     _store.removeWhere((t) => t.id == transactionId);
@@ -165,16 +158,13 @@ void main() {
   );
 
   blocTest<TransactionBloc, TransactionState>(
-    'a delete hands the repository the category and refund it needs to undo '
-    'the budget in the same write (audit C5)',
+    'a delete sends the id alone; the server undoes the budget from the row '
+    'it already holds (audit C5)',
     build: buildBloc,
     seed: () => TransactionState.initial(),
     act: (bloc) => bloc.add(DeleteTransactionRequested(receiptTx)),
     verify: (_) {
-      expect(txRepo.deletes, hasLength(1));
-      expect(txRepo.deletes.single.id, 'tx_1');
-      expect(txRepo.deletes.single.category, 'other');
-      expect(txRepo.deletes.single.budgetImpactMinor, Money.fromMajor(500));
+      expect(txRepo.deletes, ['tx_1']);
     },
   );
 }

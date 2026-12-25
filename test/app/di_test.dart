@@ -1,17 +1,17 @@
+// Audit reference: AUDIT_REPORT.md — dependency injection.
+//
 // The data layer used to be constructed inside a widget's build(), which
 // runs again on every rebuild. These tests pin down what the service locator
-// replaced it with: one registration per dependency, keyed by the *interface*
-// so swapping Firestore for the REST backend is a change to
-// registerDependencies and nothing else.
-//
-// The Firestore half only checks that each interface is registered:
-// resolving one would construct the Firestore implementation, which needs a
-// live Firebase app. The REST half does resolve every one of them, because
-// nothing in that path needs a platform channel — which makes it the half
-// that would actually catch a repository added to the app and never wired.
+// replaced it with: one registration per dependency, keyed by the
+// *interface*. That indirection is what let Firestore be swapped for the
+// REST API without a change above lib/data, and these tests are what would
+// notice a repository added to the app and never wired — a missing
+// registration fails here rather than crashing on a screen nobody opened
+// during review.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/app/di.dart';
 import 'package:penny/core/network/api_client.dart';
+import 'package:penny/core/network/token_store.dart';
 import 'package:penny/core/services/settings_service.dart';
 import 'package:penny/data/repositories/api_auth_repository.dart';
 import 'package:penny/data/repositories/api_chat_repository.dart';
@@ -43,31 +43,53 @@ void main() {
 
   setUp(() {
     settings = _FakeSettingsService();
-    registerDependencies(settingsService: settings);
+    registerDependencies(
+      settingsService: settings,
+      // Given explicitly so the test does not depend on how the test runner
+      // was invoked. In the app it comes from --dart-define, and `main`
+      // refuses to start without one.
+      apiBaseUrl: 'https://api.test/api/v1',
+    );
   });
 
   tearDown(resetDependencies);
 
-  test('every repository the app needs is registered by its interface', () {
-    expect(di.isRegistered<AuthRepository>(), isTrue);
-    expect(di.isRegistered<TransactionRepository>(), isTrue);
-    expect(di.isRegistered<BudgetRepository>(), isTrue);
-    expect(di.isRegistered<CategoryRepository>(), isTrue);
-    expect(di.isRegistered<ReceiptRepository>(), isTrue);
-    expect(di.isRegistered<ForwardedSmsRepository>(), isTrue);
-    expect(di.isRegistered<DebtRepository>(), isTrue);
-    expect(di.isRegistered<SubscriptionRepository>(), isTrue);
-    expect(di.isRegistered<VaultRepository>(), isTrue);
-    expect(di.isRegistered<CreditScoreRepository>(), isTrue);
-    expect(di.isRegistered<CopilotRepository>(), isTrue);
-    expect(di.isRegistered<ChatRepository>(), isTrue);
+  test('every repository the app needs resolves, not merely registers', () {
+    expect(di<AuthRepository>(), isNotNull);
+    expect(di<TransactionRepository>(), isNotNull);
+    expect(di<BudgetRepository>(), isNotNull);
+    expect(di<CategoryRepository>(), isNotNull);
+    expect(di<ReceiptRepository>(), isNotNull);
+    expect(di<ForwardedSmsRepository>(), isNotNull);
+    expect(di<DebtRepository>(), isNotNull);
+    expect(di<SubscriptionRepository>(), isNotNull);
+    expect(di<VaultRepository>(), isNotNull);
+    expect(di<CreditScoreRepository>(), isNotNull);
+    expect(di<CopilotRepository>(), isNotNull);
+    expect(di<ChatRepository>(), isNotNull);
   });
 
-  test('the use cases that span two repositories are registered', () {
-    expect(di.isRegistered<SaveReceipt>(), isTrue);
-    expect(di.isRegistered<DeleteReceiptUseCase>(), isTrue);
-    expect(di.isRegistered<SaveForwardedSms>(), isTrue);
-    expect(di.isRegistered<DeleteForwardedSmsUseCase>(), isTrue);
+  test('what the app is handed is the API implementation', () {
+    expect(di<AuthRepository>(), isA<ApiAuthRepository>());
+    expect(di<TransactionRepository>(), isA<ApiTransactionRepository>());
+    expect(di<ChatRepository>(), isA<ApiChatRepository>());
+  });
+
+  test('the use cases that span two repositories resolve', () {
+    expect(di<SaveReceipt>(), isNotNull);
+    expect(di<DeleteReceiptUseCase>(), isNotNull);
+    expect(di<SaveForwardedSms>(), isNotNull);
+    expect(di<DeleteForwardedSmsUseCase>(), isNotNull);
+  });
+
+  test('one HTTP client and one token store serve the whole app', () {
+    // Not one Dio per repository: each would carry its own connection pool
+    // and its own auth interceptor, and refreshing a rotating refresh token
+    // exactly once only holds while there is a single interceptor holding
+    // it. The token store is shared for the same reason — two would each
+    // cache their own idea of the current access token.
+    expect(identical(di<ApiClient>(), di<ApiClient>()), isTrue);
+    expect(identical(di<TokenStore>(), di<TokenStore>()), isTrue);
   });
 
   test('the settings service is the initialised one that was handed in', () {
@@ -84,74 +106,18 @@ void main() {
     );
   });
 
-  test('a reset leaves nothing behind for the next test', () async {
+  test('a reset closes the streams and leaves nothing behind', () async {
+    // Build the two data sources that own a StreamController.
+    di<AuthRepository>();
+    di<CategoryRepository>();
+
     await resetDependencies();
+
     expect(di.isRegistered<TransactionRepository>(), isFalse);
     // setUp/tearDown pairing: put it back so tearDown has something to clear.
-    registerDependencies(settingsService: settings);
-  });
-
-  // ------------------------------------------------------------ REST ---
-
-  group('wired to the REST API', () {
-    setUp(() async {
-      // Replace the Firestore wiring setUp put in place.
-      await resetDependencies();
-      registerDependencies(
-        settingsService: settings,
-        backend: Backend.rest,
-      );
-    });
-
-    test('every repository resolves, not merely registers', () {
-      // Listed rather than discovered, so a repository added to the app and
-      // never wired is a failing test and not a crash on a screen nobody
-      // opened during review.
-      expect(di<AuthRepository>(), isNotNull);
-      expect(di<TransactionRepository>(), isNotNull);
-      expect(di<BudgetRepository>(), isNotNull);
-      expect(di<CategoryRepository>(), isNotNull);
-      expect(di<ReceiptRepository>(), isNotNull);
-      expect(di<ForwardedSmsRepository>(), isNotNull);
-      expect(di<DebtRepository>(), isNotNull);
-      expect(di<SubscriptionRepository>(), isNotNull);
-      expect(di<VaultRepository>(), isNotNull);
-      expect(di<CreditScoreRepository>(), isNotNull);
-      expect(di<CopilotRepository>(), isNotNull);
-      expect(di<ChatRepository>(), isNotNull);
-    });
-
-    test('what the app gets handed is the API implementation', () {
-      // The point of the whole exercise: nothing above lib/data changed,
-      // and what it is given did.
-      expect(di<AuthRepository>(), isA<ApiAuthRepository>());
-      expect(di<TransactionRepository>(), isA<ApiTransactionRepository>());
-      expect(di<ChatRepository>(), isA<ApiChatRepository>());
-      expect(di<Backend>(), Backend.rest);
-    });
-
-    test('the use cases resolve against the API repositories', () {
-      expect(di<DeleteReceiptUseCase>(), isNotNull);
-      expect(di<DeleteForwardedSmsUseCase>(), isNotNull);
-    });
-
-    test('one HTTP client is shared by every data source', () {
-      // Not one Dio per repository: each would carry its own connection pool
-      // and its own auth interceptor, and refreshing a rotating token
-      // exactly once only holds while one interceptor is holding it.
-      expect(identical(di<ApiClient>(), di<ApiClient>()), isTrue);
-    });
-
-    test('a reset closes the streams it opened', () async {
-      // Build the two that own a StreamController, then drop them.
-      di<AuthRepository>();
-      di<CategoryRepository>();
-
-      await resetDependencies();
-
-      expect(di.isRegistered<AuthRepository>(), isFalse);
-      // Put something back so tearDown has a locator to clear.
-      registerDependencies(settingsService: settings, backend: Backend.rest);
-    });
+    registerDependencies(
+      settingsService: settings,
+      apiBaseUrl: 'https://api.test/api/v1',
+    );
   });
 }

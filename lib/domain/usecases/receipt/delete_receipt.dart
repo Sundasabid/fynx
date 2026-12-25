@@ -21,13 +21,9 @@ class DeleteReceiptUseCase {
     final removed = await receiptRepository.deleteReceipt(receipt.id);
     if (removed case Err(:final failure)) return Err(failure);
 
-    // The linked transaction id is 'tx_<receiptId>' (ReceiptProcessHelper),
-    // and a receipt is always an expense, so its whole amount goes back to
-    // the category's budget.
-    return transactionRepository.deleteTransaction(
-      transactionId: 'tx_${receipt.id}',
-      category: receipt.category,
-      budgetImpactMinor: receipt.amountMinor,
-    );
+    // The linked transaction id is 'tx_<receiptId>' (ReceiptProcessHelper).
+    // How much goes back to which budget is the server's to work out from
+    // the row it is deleting — this use case only knows the receipt.
+    return transactionRepository.deleteTransaction('tx_${receipt.id}');
   }
 }

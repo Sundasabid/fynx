@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
@@ -6,18 +7,17 @@ import '../../config/constants/app_constants.dart';
 import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
 import '../../core/network/api_response.dart';
-import 'http_error_mapper.dart';
 
-/// Turns a `DioException` into a [Failure].
+/// Turns a backend error into a [Failure], in exactly one place.
 ///
 /// This file is the only thing in the app that knows what a `DioException`
 /// is. Blocs, use cases and widgets see a [Failure] and nothing else, which
-/// is what makes the backend swap a change to `lib/data/` alone.
+/// is what keeps the backend a `lib/data/` concern.
 ///
-/// Status codes are not decided here: [HttpErrorMapper.fromStatus] owns that
-/// table for every transport. What belongs here is the dio-shaped part —
-/// which exception type means a timeout, where the field errors sit in the
-/// body, and what may be written to a log.
+/// The status-code table from BACKEND_CONTRACT.md §1.2 is written once, in
+/// [fromStatus], as CLAUDE.md §5 asks. It briefly lived in a second file so
+/// the old Supabase client could share it; that client is gone and so is the
+/// file.
 ///
 /// Server text never becomes [Failure.userMessage]. A 500's body says which
 /// constraint failed on which table; the user gets the app's own wording and
@@ -27,7 +27,54 @@ abstract final class DioErrorMapper {
   /// Maps any thrown object to a [Failure].
   static Failure map(Object error) {
     if (error is DioException) return _dio(error);
-    return HttpErrorMapper.fromTransport(error);
+    return fromTransport(error);
+  }
+
+  /// Maps a non-2xx status code.
+  ///
+  /// [fieldErrors] comes from the response envelope's `errors` object, so a
+  /// form can show each message under the right input.
+  static Failure fromStatus(
+    int statusCode, {
+    String? debugDetail,
+    Map<String, List<String>> fieldErrors = const {},
+  }) {
+    final detail = debugDetail == null
+        ? 'HTTP $statusCode'
+        : 'HTTP $statusCode: $debugDetail';
+
+    return switch (statusCode) {
+      400 || 422 => ValidationFailure(
+        fieldErrors: fieldErrors,
+        debugDetail: detail,
+      ),
+      401 => UnauthorizedFailure(debugDetail: detail),
+      403 => UnauthorizedFailure(
+        message: "You don't have permission to do that.",
+        debugDetail: detail,
+      ),
+      404 => NotFoundFailure(debugDetail: detail),
+      409 => ConflictFailure(debugDetail: detail),
+      429 => RateLimitedFailure(debugDetail: detail),
+      >= 500 => ServerFailure(debugDetail: detail),
+      _ => UnknownFailure(debugDetail: detail),
+    };
+  }
+
+  /// Maps an error thrown before any status code exists.
+  static Failure fromTransport(Object error) {
+    if (error is Failure) return error;
+    if (error is TimeoutException) {
+      return TimeoutFailure(debugDetail: error.toString());
+    }
+    if (error is SocketException || error is HttpException) {
+      return NetworkFailure(debugDetail: error.toString());
+    }
+    if (error is FormatException) {
+      // The request worked; the app could not read the answer.
+      return ServerFailure(debugDetail: error.toString());
+    }
+    return UnknownFailure(debugDetail: error.toString());
   }
 
   /// Runs [body] and converts a throw into an [Err].
@@ -76,7 +123,7 @@ abstract final class DioErrorMapper {
         // dio wraps the underlying error here, so check it before giving up.
         final inner = e.error;
         if (inner != null && inner is! DioException) {
-          return HttpErrorMapper.fromTransport(inner);
+          return fromTransport(inner);
         }
         return UnknownFailure(debugDetail: detail);
     }
@@ -95,7 +142,7 @@ abstract final class DioErrorMapper {
       if (verified != null) return verified;
     }
 
-    return HttpErrorMapper.fromStatus(
+    return fromStatus(
       status,
       debugDetail: detail,
       fieldErrors: status == 400 || status == 422

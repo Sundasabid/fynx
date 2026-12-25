@@ -79,12 +79,12 @@ class _PrivacyPolicyView extends StatelessWidget {
           _buildSection(
             context,
             '3. AI Processing (Google Gemini)',
-            'We use Google Gemini AI to analyze your receipt images and SMS content. This data is sent to Google\'s secure API endpoints. By using our AI features, you consent to this processing.',
+            'We use Google Gemini AI to read your receipt images, bank SMS and voice notes. Those go to our own server over an encrypted connection, and it sends them on to Google\'s API. Your recordings are not kept: a voice note is deleted from your phone as soon as it has been read. By using our AI features, you consent to this processing.',
           ),
           _buildSection(
             context,
             '4. Data Storage',
-            'Your data is stored in Google Firebase Cloud, which encrypts data in transit and at rest at the infrastructure level. Your last-used login email is additionally kept in your device\'s secure hardware-backed storage.',
+            'Your data is stored in our own database, reachable only by our server and encrypted in transit. Your sign-in tokens are kept in your device\'s hardware-backed secure storage (the Keychain on iOS, the Keystore on Android) and nowhere else, and they are erased when you sign out.',
           ),
           _buildSection(
             context,

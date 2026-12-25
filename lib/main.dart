@@ -1,7 +1,5 @@
 // lib/main.dart
 import 'package:another_telephony/telephony.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,8 +12,6 @@ import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_event.dart';
 import 'presentation/bloc/auth/auth_bloc.dart';
 import 'presentation/bloc/auth/auth_state.dart';
-import 'package:firebase_auth/firebase_auth.dart'; // Added for debug check
-import 'firebase_options.dart'; // Uncomment if ensuring generated options
 
 // repositories
 import 'presentation/bloc/budget/budget_bloc.dart';
@@ -59,14 +55,14 @@ import 'presentation/bloc/subscription/subscription_event.dart';
 import 'app/di.dart';
 import 'app/router.dart';
 import 'core/error/error_reporting.dart';
+import 'core/network/api_config.dart';
+import 'core/network/token_store.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 import 'data/services/sms_auto_capture_service.dart';
-import 'data/services/voice_extraction_service.dart';
 
 // Forwarded SMS (manual)
 import 'domain/repositories/forwarded_sms_repository.dart';
@@ -97,104 +93,34 @@ Future<void> _startFynx() async {
 
   AppLogger.debug('startup', 'starting (web: $kIsWeb)');
 
-  try {
-    // Check if Firebase is already initialized (Hot Restart handling)
-    if (Firebase.apps.isNotEmpty) {
-      AppLogger.debug('startup', 'Firebase already initialised, reusing it');
-    } else {
-      AppLogger.debug('startup', 'initialising Firebase');
-      if (kIsWeb) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-      } else {
-        await Firebase.initializeApp(); // Reads natively from google-services.json
-      }
-      AppLogger.debug('startup', 'Firebase ready');
-    }
-
-    // VERIFY: Try to access auth instance immediately
-    final auth = FirebaseAuth.instance;
-    AppLogger.debug('startup', 'auth reachable on app ${auth.app.name}');
-
-    // App Check attests that requests to Firestore/Functions come from this
-    // actual app build, not a scripted client replaying its API key/config —
-    // defense-in-depth alongside the Firestore rules and the Gemini proxy's
-    // own auth check. Debug builds use the debug provider (prints a token to
-    // the console on first run — register that token in the Firebase Console
-    // under App Check > Apps > Manage debug tokens). Release builds need
-    // Play Integrity (Android) enabled in Google Cloud Console and App
-    // Attest (iOS) enabled for this app in the Firebase Console before this
-    // actually starts enforcing anything — until then it activates but every
-    // request is treated as unverified rather than rejected.
-    try {
-      await FirebaseAppCheck.instance.activate(
-        providerAndroid: kDebugMode
-            ? const AndroidDebugProvider()
-            : const AndroidPlayIntegrityProvider(),
-        providerApple: kDebugMode
-            ? const AppleDebugProvider()
-            : const AppleAppAttestWithDeviceCheckFallbackProvider(),
-      );
-    } catch (e) {
-      // Never block app startup on App Check — it's defense-in-depth, not a
-      // hard requirement, and web/desktop dev builds without a reCAPTCHA key
-      // configured will land here.
-      AppLogger.error('startup', 'App Check activation skipped', e);
-    }
-
-    // Make the web session-persistence policy explicit rather than relying
-    // on the SDK default. LOCAL keeps a signed-in session across browser
-    // restarts (same UX as the default); revisit to SESSION (or a
-    // user-facing "remember me" toggle) if this build targets shared/public
-    // computers. Native mobile persistence is handled by the OS
-    // keychain/keystore and needs no equivalent call.
-    if (kIsWeb) {
-      await auth.setPersistence(Persistence.LOCAL);
-    }
-  } catch (e) {
-    // The detail goes to the log and to crash reporting; the screen gets a
-    // sentence a user can act on (audit H2).
-    AppLogger.error('startup', 'Firebase initialization failed', e);
-    ErrorReporting.recordError(e, StackTrace.current);
+  // The app talks to one backend, over HTTPS, at a URL given at build time
+  // (`--dart-define=FYNX_API_BASE_URL=...`). There is nothing to initialise
+  // beyond checking that it is there: a build without one has nowhere to
+  // send a request, and failing here with a sentence someone can act on
+  // beats a login screen that silently never works.
+  if (!ApiConfig.isConfigured) {
+    AppLogger.error(
+      'startup',
+      'FYNX_API_BASE_URL is not set; this build has no backend',
+      StateError('missing --dart-define=FYNX_API_BASE_URL'),
+    );
     runApp(const InitializationErrorApp());
     return;
   }
-
-  await _initSupabaseIfConfigured();
 
   // Every repository, service and use case is built here, once, rather
   // than inside a widget's build() (audit: dependency injection).
   registerDependencies(settingsService: settingsService);
 
+  // Read the stored session off the keystore before the first frame, so the
+  // router's redirect sees a signed-in user rather than briefly showing the
+  // login screen to someone who never signed out.
+  await di<TokenStore>().load();
+
   runApp(const FynxApp());
 
   _initShareIntentListener();
   _initSmsAutoCaptureIfEnabled(settingsService);
-}
-
-/// Voice-transaction feature backend. Only initializes if SUPABASE_URL/
-/// SUPABASE_ANON_KEY are set in .env, so the rest of the app keeps working
-/// unchanged for anyone who hasn't set up a Supabase project yet — the Voice
-/// entry screen just shows a "not configured" message in that case (see
-/// VoiceExtractionService.isConfigured).
-Future<void> _initSupabaseIfConfigured() async {
-  final url = dotenv.env['SUPABASE_URL'] ?? '';
-  final anonKey = dotenv.env['SUPABASE_ANON_KEY'] ?? '';
-  if (url.isEmpty || anonKey.isEmpty) {
-    AppLogger.debug(
-      'startup',
-      'Supabase not configured, voice entry unavailable',
-    );
-    return;
-  }
-  try {
-    await Supabase.initialize(url: url, publishableKey: anonKey);
-    VoiceExtractionService.isConfigured = true;
-    AppLogger.debug('startup', 'Supabase ready');
-  } catch (e) {
-    AppLogger.error('startup', 'Supabase init failed, voice unavailable', e);
-  }
 }
 
 /// Listens for text shared from other apps (e.g. "Share" on a bank SMS in
@@ -203,10 +129,12 @@ Future<void> _initSupabaseIfConfigured() async {
 /// shares one message at a time via the OS share sheet.
 void _initShareIntentListener() {
   void handleShared(List<SharedMediaFile> files) {
-    // Require an authenticated user before routing a shared message into the
-    // app — otherwise this screen (and the paid AI parsing call it triggers)
-    // is reachable straight from the OS share sheet without ever logging in.
-    if (FirebaseAuth.instance.currentUser == null) return;
+    // Require a signed-in user before routing a shared message into the app
+    // — otherwise this screen, and the paid AI parsing call it triggers, is
+    // reachable straight from the OS share sheet without ever logging in.
+    // The token is read from memory, not the keystore: `main` loaded it
+    // before the first frame, and this runs on a share tap.
+    if (!di<TokenStore>().hasSession) return;
 
     String? sharedText;
     for (final file in files) {
@@ -265,7 +193,9 @@ class InitializationErrorApp extends StatelessWidget {
             padding: EdgeInsets.all(24.0),
             child: Text(
               "Fynx couldn't start up.\n\n"
-              "Check your internet connection and open the app again.",
+              "This build was made without a server address, so there is "
+              "nothing for it to talk to. Please reinstall from an official "
+              "build.",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 18),
             ),

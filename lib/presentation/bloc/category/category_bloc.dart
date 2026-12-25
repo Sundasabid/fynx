@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/error/failures.dart';
 import '../../../core/error/result.dart';
-import '../../../data/error/firebase_error_mapper.dart';
+import '../../../data/error/dio_error_mapper.dart';
 import '../../../domain/entities/category.dart';
 import '../../../domain/repositories/category_repository.dart';
 import 'category_event.dart';
@@ -26,7 +26,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
   final CategoryRepository _categoryRepository;
   StreamSubscription<List<CategoryEntity>>? _categorySubscription;
 
-  /// Cancels the Firestore snapshot listener (audit M1). Without this the
+  /// Cancels the category subscription (audit M1). Without this the
   /// subscription outlives the bloc and keeps delivering.
   @override
   Future<void> close() async {
@@ -45,7 +45,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
       // The stream carries a raw backend error; map it here so state only
       // ever holds a Failure.
       onError: (Object error) =>
-          add(CategoriesError(FirebaseErrorMapper.map(error))),
+          add(CategoriesError(DioErrorMapper.map(error))),
     );
   }
 

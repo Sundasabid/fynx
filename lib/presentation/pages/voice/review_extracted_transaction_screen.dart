@@ -6,8 +6,6 @@ import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/voice_category_matcher.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../data/models/voice/extracted_transaction.dart';
-import '../../../data/services/supabase_functions_client.dart';
-import '../../../data/services/voice_extraction_service.dart';
 import '../../../domain/entities/category.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../bloc/category/category_bloc.dart';
@@ -16,7 +14,6 @@ import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
-import 'package:penny/core/utils/app_logger.dart';
 import 'package:penny/core/money/money.dart';
 
 class ReviewExtractedTransactionScreen extends StatefulWidget {
@@ -105,46 +102,16 @@ class _ReviewExtractedTransactionScreenState
       voiceRecordId: _voiceRecordId,
     );
 
-    // This is the write that matters to the rest of the app — Dashboard,
-    // History, and Budgets all read from here (via TransactionBloc ->
-    // Firestore). The BlocListener below navigates away once it succeeds.
-    context.read<TransactionBloc>().add(AddTransactionRequested(tx));
-
-    // Best-effort mirror into Supabase's own transactions table via the
-    // log-voice-transaction Edge Function (not a direct table insert — that
-    // table has RLS enabled with no client-facing policies, since Fynx
-    // authenticates with Firebase, not Supabase, so there's no auth.uid()
-    // to write a real policy against). Failure here must never block the
-    // save above — Firestore is the source of truth the app actually reads
-    // from.
+    // The one write there is. Dashboard, History and Budgets all read from
+    // here, and the transaction and its budget move together in a single
+    // server-side transaction (audit C5). The BlocListener below navigates
+    // away once it succeeds.
     //
-    // Goes through SupabaseFunctionsClient so the request carries this
-    // user's Firebase ID token. The function takes the uid from that
-    // verified token and ignores the body (audit H1) — it used to trust a
-    // `firebase_uid` field, which anyone holding the app's public anon key
-    // could set to someone else's uid.
-    if (VoiceExtractionService.isConfigured) {
-      try {
-        await SupabaseFunctionsClient.invoke(
-          'log-voice-transaction',
-          body: {
-            // The Edge Function's own schema is in major units and is
-            // not being changed, so convert on the way out.
-            'amount': Money.toMajorDouble(amountMinor),
-            'merchant_or_payee': merchant,
-            'category': _category,
-            'payment_method': _paymentMethod,
-            'transaction_type': _isIncome ? 'credit' : 'debit',
-            'date': _date.toIso8601String(),
-            'notes': _notesController.text.trim(),
-            'transcript': widget.extracted.transcript,
-            'extraction_confidence': widget.extracted.confidence,
-          },
-        );
-      } catch (e) {
-        AppLogger.error('voice', 'mirror log failed (non-fatal)', e);
-      }
-    }
+    // There used to be a second, best-effort copy of this sent to the old
+    // backend for the voice feature's own records. It is gone with the rest
+    // of that backend: two places holding the same transaction is two places
+    // to disagree, and this is the one the app actually reads.
+    context.read<TransactionBloc>().add(AddTransactionRequested(tx));
   }
 
   @override
