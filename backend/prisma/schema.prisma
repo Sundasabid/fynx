@@ -19,8 +19,13 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // The app talks to the pooled endpoint: Neon's pooler is PgBouncer in
+  // transaction mode, which is what a serverless API wants.
+  url       = env("DATABASE_URL")
+  // Migrations need a direct session instead — DDL takes advisory locks,
+  // which a transaction-mode pooler cannot hold. Same endpoint, no -pooler.
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------------------------------------------------------------- enums ---
@@ -93,21 +98,21 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  preferences      UserPreferences?
-  categories       Category[]
-  transactions     Transaction[]
-  budgets          Budget[]
-  receipts         Receipt[]
-  vaults           Vault[]
-  debts            Debt[]
-  subscriptions    Subscription[]
-  forwardedSms     ForwardedSms[]
-  plannedPurchases PlannedPurchase[]
-  challenges       Challenge[]
-  creditSnapshots  CreditScoreSnapshot[]
-  chatSessions     ChatSession[]
-  refreshTokens    RefreshToken[]
-  onyxLedger       OnyxPointsLedger[]
+  preferences        UserPreferences?
+  categories         Category[]
+  transactions       Transaction[]
+  budgets            Budget[]
+  receipts           Receipt[]
+  vaults             Vault[]
+  debts              Debt[]
+  subscriptions      Subscription[]
+  forwardedSms       ForwardedSms[]
+  plannedPurchases   PlannedPurchase[]
+  challenges         Challenge[]
+  creditSnapshots    CreditScoreSnapshot[]
+  chatSessions       ChatSession[]
+  refreshTokens      RefreshToken[]
+  onyxLedger         OnyxPointsLedger[]
   verificationTokens VerificationToken[]
 
   @@map("users")

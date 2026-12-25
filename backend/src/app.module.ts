@@ -34,6 +34,14 @@ import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
       // to start.
       validationSchema: Joi.object({
         DATABASE_URL: Joi.string().uri({ scheme: ['postgresql', 'postgres'] }).required(),
+
+        // Read by the Prisma CLI, not by Nest: the unpooled endpoint that
+        // migrations run against. Validated here so a typo is caught at
+        // boot rather than at the next deploy.
+        DIRECT_URL: Joi.string()
+          .uri({ scheme: ['postgresql', 'postgres'] })
+          .allow('')
+          .default(''),
         JWT_ACCESS_SECRET: Joi.string().min(32).required(),
         JWT_REFRESH_SECRET: Joi.string().min(32).required(),
         JWT_ACCESS_TTL: Joi.string().default('15m'),
