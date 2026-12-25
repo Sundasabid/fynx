@@ -7,6 +7,7 @@ import '../../core/pagination/paginated.dart';
 import '../../domain/entities/debt.dart';
 import '../../domain/repositories/debt_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../../core/money/money.dart';
 
 class FirestoreDebtRepository implements DebtRepository {
   FirestoreDebtRepository();
@@ -68,7 +69,7 @@ class FirestoreDebtRepository implements DebtRepository {
       id: data['id'] ?? doc.id,
       personName: data['personName'] ?? 'Unknown',
       phoneNumber: data['phoneNumber'],
-      amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+      amountMinor: Money.fromJson(data['amountMinor'] ?? data['amount']),
       dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
       type: data['type'] == 'DebtType.borrowed'
           ? DebtType.borrowed
@@ -81,7 +82,7 @@ class FirestoreDebtRepository implements DebtRepository {
     'id': debt.id,
     'personName': debt.personName,
     'phoneNumber': debt.phoneNumber,
-    'amount': debt.amount,
+    'amountMinor': debt.amountMinor,
     'dateTime': Timestamp.fromDate(debt.dateTime),
     'type': debt.type.toString(),
     'isSettled': debt.isSettled,

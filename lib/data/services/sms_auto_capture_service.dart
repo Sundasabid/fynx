@@ -16,6 +16,7 @@ import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/utils/app_logger.dart';
+import '../../core/money/money.dart';
 
 /// Automatic SMS-based transaction capture (Settings toggle, off by
 /// default). Reuses the exact same AI parser and validation the manual
@@ -147,7 +148,8 @@ class SmsAutoCaptureService {
 
       final recordId = const Uuid().v4();
       final transactionId = 'tx_$recordId';
-      final amount = (parsed['amount'] as num).toDouble();
+      // The parser answers in major units, as the AI wrote them.
+      final amountMinor = Money.fromMajor(parsed['amount'] as num);
       final merchantName = parsed['merchantName'] as String? ?? 'Unknown';
       final category = parsed['category'] as String? ?? 'Uncategorized';
       final isIncome = parsed['isIncome'] == true;
@@ -158,7 +160,7 @@ class SmsAutoCaptureService {
           rawText: body,
           status: ForwardedSmsStatus.parsed,
           merchantName: merchantName,
-          amount: amount,
+          amountMinor: amountMinor,
           category: category,
           isIncome: isIncome,
           dateTime: receivedAt,
@@ -175,7 +177,7 @@ class SmsAutoCaptureService {
           id: transactionId,
           merchant: merchantName,
           category: category,
-          amount: amount,
+          amountMinor: amountMinor,
           dateTime: receivedAt,
           paymentMethod: 'Bank/SMS',
           isIncome: isIncome,
@@ -191,7 +193,7 @@ class SmsAutoCaptureService {
       await NotificationService().showInstant(
         id: transactionId.hashCode,
         title: isIncome ? 'Income logged' : 'Expense logged',
-        body: '$merchantName — ${amount.round()} (from $sender)',
+        body: '$merchantName — ${Money.format(amountMinor)} (from $sender)',
       );
 
       return true;

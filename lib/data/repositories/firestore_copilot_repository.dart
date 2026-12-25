@@ -8,6 +8,7 @@ import '../../domain/entities/penny_challenge.dart';
 import '../../domain/entities/planned_purchase.dart';
 import '../../domain/repositories/copilot_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../../core/money/money.dart';
 
 class FirestoreCopilotRepository implements CopilotRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -45,7 +46,9 @@ class FirestoreCopilotRepository implements CopilotRepository {
               PlannedPurchase(
                 id: doc.id,
                 name: data['name'] ?? '',
-                amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+                amountMinor: Money.fromJson(
+                  data['amountMinor'] ?? data['amount'],
+                ),
                 targetDate:
                     (data['targetDate'] as Timestamp?)?.toDate() ??
                     DateTime.now(),
@@ -68,7 +71,7 @@ class FirestoreCopilotRepository implements CopilotRepository {
       FirebaseErrorMapper.guard(() async {
         await _collection('planned_purchases').doc(purchase.id).set({
           'name': purchase.name,
-          'amount': purchase.amount,
+          'amountMinor': purchase.amountMinor,
           'targetDate': Timestamp.fromDate(purchase.targetDate),
           'createdAt': Timestamp.fromDate(purchase.createdAt),
           'aiAdvice': purchase.aiAdvice,
@@ -106,7 +109,9 @@ class FirestoreCopilotRepository implements CopilotRepository {
                 isAccepted: data['isAccepted'] ?? false,
                 isCompleted: data['isCompleted'] ?? false,
                 completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
-                savingsAmount: (data['savingsAmount'] as num?)?.toDouble(),
+                savingsAmountMinor: Money.fromJsonOrNull(
+                  data['savingsAmountMinor'] ?? data['savingsAmount'],
+                ),
               ),
             );
           } catch (_) {
@@ -135,7 +140,7 @@ class FirestoreCopilotRepository implements CopilotRepository {
           'completedAt': challenge.completedAt != null
               ? Timestamp.fromDate(challenge.completedAt!)
               : null,
-          'savingsAmount': challenge.savingsAmount,
+          'savingsAmountMinor': challenge.savingsAmountMinor,
         });
       });
 

@@ -13,8 +13,8 @@ class TransactionEntity extends Equatable {
   /// Your app's spend category label (e.g., Grocery, Transport, Dining, etc.)
   final String category;
 
-  /// Amount of the transaction
-  final double amount;
+  /// What it cost, in minor units (paise). See [Money].
+  final int amountMinor;
 
   /// Transaction timestamp
   final DateTime dateTime;
@@ -44,7 +44,7 @@ class TransactionEntity extends Equatable {
     required this.id,
     required this.merchant,
     required this.category,
-    required this.amount,
+    required this.amountMinor,
     required this.dateTime,
     required this.paymentMethod,
     required this.isIncome,
@@ -54,12 +54,12 @@ class TransactionEntity extends Equatable {
     this.voiceRecordId,
   });
 
-  /// How much this transaction adds to its category budget's `spent`.
+  /// How much this transaction adds to its category budget's `spentMinor`.
   ///
   /// Income never counts against a spending budget. The rule lives here, in
   /// the domain, so every backend adapter applies the same one when it
   /// writes the transaction and the budget together (audit C5).
-  double get budgetImpact => isIncome ? 0 : amount;
+  int get budgetImpactMinor => isIncome ? 0 : amountMinor;
 
   // ---------------------------------------------------------------------------
   // FACTORY HELPERS (Manual + Receipt)
@@ -70,7 +70,7 @@ class TransactionEntity extends Equatable {
     required String id,
     required String merchant,
     required String category,
-    required double amount,
+    required int amountMinor,
     required DateTime dateTime,
     required String paymentMethod,
   }) {
@@ -78,7 +78,7 @@ class TransactionEntity extends Equatable {
       id: id,
       merchant: merchant,
       category: category,
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: dateTime,
       paymentMethod: paymentMethod,
       isIncome: false,
@@ -92,7 +92,7 @@ class TransactionEntity extends Equatable {
     required String id,
     required String merchant,
     required String category,
-    required double amount,
+    required int amountMinor,
     required DateTime dateTime,
     required String paymentMethod,
   }) {
@@ -100,7 +100,7 @@ class TransactionEntity extends Equatable {
       id: id,
       merchant: merchant,
       category: category,
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: dateTime,
       paymentMethod: paymentMethod,
       isIncome: true,
@@ -114,7 +114,7 @@ class TransactionEntity extends Equatable {
     required String id,
     required String merchant,
     required String category,
-    required double amount,
+    required int amountMinor,
     required DateTime dateTime,
     required String paymentMethod,
     required String receiptId,
@@ -123,7 +123,7 @@ class TransactionEntity extends Equatable {
       id: id,
       merchant: merchant,
       category: category,
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: dateTime,
       paymentMethod: paymentMethod,
       isIncome: false,
@@ -137,7 +137,7 @@ class TransactionEntity extends Equatable {
     required String id,
     required String merchant,
     required String category,
-    required double amount,
+    required int amountMinor,
     required DateTime dateTime,
     required String paymentMethod,
     required String receiptId,
@@ -146,7 +146,7 @@ class TransactionEntity extends Equatable {
       id: id,
       merchant: merchant,
       category: category,
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: dateTime,
       paymentMethod: paymentMethod,
       isIncome: true,
@@ -160,7 +160,7 @@ class TransactionEntity extends Equatable {
     required String id,
     required String merchant,
     required String category,
-    required double amount,
+    required int amountMinor,
     required DateTime dateTime,
     required String paymentMethod,
     String? smsRecordId,
@@ -169,7 +169,7 @@ class TransactionEntity extends Equatable {
       id: id,
       merchant: merchant,
       category: category,
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: dateTime,
       paymentMethod: paymentMethod,
       isIncome: false,
@@ -184,7 +184,7 @@ class TransactionEntity extends Equatable {
     required String id,
     required String merchant,
     required String category,
-    required double amount,
+    required int amountMinor,
     required DateTime dateTime,
     required String paymentMethod,
     String? smsRecordId,
@@ -193,7 +193,7 @@ class TransactionEntity extends Equatable {
       id: id,
       merchant: merchant,
       category: category,
-      amount: amount,
+      amountMinor: amountMinor,
       dateTime: dateTime,
       paymentMethod: paymentMethod,
       isIncome: true,
@@ -211,7 +211,7 @@ class TransactionEntity extends Equatable {
     String? id,
     String? merchant,
     String? category,
-    double? amount,
+    int? amountMinor,
     DateTime? dateTime,
     String? paymentMethod,
     TransactionSource? source,
@@ -224,7 +224,7 @@ class TransactionEntity extends Equatable {
       id: id ?? this.id,
       merchant: merchant ?? this.merchant,
       category: category ?? this.category,
-      amount: amount ?? this.amount,
+      amountMinor: amountMinor ?? this.amountMinor,
       dateTime: dateTime ?? this.dateTime,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       isIncome: isIncome ?? this.isIncome,
@@ -240,7 +240,7 @@ class TransactionEntity extends Equatable {
     id,
     merchant,
     category,
-    amount,
+    amountMinor,
     dateTime,
     paymentMethod,
     isIncome,

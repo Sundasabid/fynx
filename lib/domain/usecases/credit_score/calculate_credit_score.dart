@@ -29,7 +29,7 @@ class CreditScoreCalculator {
     required List<TransactionEntity> transactions,
     required List<BudgetEntity> budgets,
     required List<DebtEntity> debts,
-    required double totalSavedInVaults,
+    required int totalSavedInVaultsMinor,
     DateTime? now,
   }) {
     final today = now ?? DateTime.now();
@@ -41,15 +41,32 @@ class CreditScoreCalculator {
     final expenseTx = transactions
         .where((t) => !t.isIncome && !t.dateTime.isBefore(windowStart))
         .toList();
-    final totalIncomeWindow = incomeTx.fold(0.0, (s, t) => s + t.amount);
-    final totalExpenseWindow = expenseTx.fold(0.0, (s, t) => s + t.amount);
+    final totalIncomeWindowMinor = incomeTx.fold(
+      0,
+      (s, t) => s + t.amountMinor,
+    );
+    final totalExpenseWindowMinor = expenseTx.fold(
+      0,
+      (s, t) => s + t.amountMinor,
+    );
 
-    final incomeFactor = _incomeRegularity(incomeTx, today, totalIncomeWindow);
+    final incomeFactor = _incomeRegularity(
+      incomeTx,
+      today,
+      totalIncomeWindowMinor,
+    );
     final spendingFactor =
-        _spendingDiscipline(budgets, totalIncomeWindow, totalExpenseWindow);
-    final savingsFactor = _savingsRate(transactions, totalSavedInVaults);
+        _spendingDiscipline(
+          budgets,
+          totalIncomeWindowMinor,
+          totalExpenseWindowMinor,
+        );
+    final savingsFactor = _savingsRate(
+      transactions,
+      totalSavedInVaultsMinor,
+    );
     final billsFactor = _billReliability(transactions);
-    final debtFactor = _debtExposure(debts, totalIncomeWindow);
+    final debtFactor = _debtExposure(debts, totalIncomeWindowMinor);
 
     final factors = [incomeFactor, spendingFactor, savingsFactor, billsFactor, debtFactor];
     return _combine(factors, today);
@@ -83,12 +100,12 @@ class CreditScoreCalculator {
   static CreditFactor _incomeRegularity(
     List<TransactionEntity> incomeTx,
     DateTime today,
-    double totalIncomeWindow,
+    int totalIncomeWindowMinor,
   ) {
-    final monthlyTotals = <String, double>{};
+    final monthlyTotals = <String, int>{};
     for (final tx in incomeTx) {
       final key = _monthKey(tx.dateTime);
-      monthlyTotals[key] = (monthlyTotals[key] ?? 0) + tx.amount;
+      monthlyTotals[key] = (monthlyTotals[key] ?? 0) + tx.amountMinor;
     }
 
     final monthKeys = List.generate(
@@ -141,10 +158,10 @@ class CreditScoreCalculator {
   // ---------------------------------------------------------------------
   static CreditFactor _spendingDiscipline(
     List<BudgetEntity> budgets,
-    double totalIncomeWindow,
-    double totalExpenseWindow,
+    int totalIncomeWindowMinor,
+    int totalExpenseWindowMinor,
   ) {
-    final activeBudgets = budgets.where((b) => b.limit > 0).toList();
+    final activeBudgets = budgets.where((b) => b.limitMinor > 0).toList();
     double? budgetAdherence;
     if (activeBudgets.isNotEmpty) {
       final notExceeded = activeBudgets.where((b) => !b.isExceeded).length;
@@ -153,8 +170,8 @@ class CreditScoreCalculator {
 
     double? ratioScore;
     double? ratio;
-    if (totalIncomeWindow > 0) {
-      ratio = totalExpenseWindow / totalIncomeWindow;
+    if (totalIncomeWindowMinor > 0) {
+      ratio = totalExpenseWindowMinor / totalIncomeWindowMinor;
       ratioScore = ((1.2 - ratio) / (1.2 - 0.5) * 100).clamp(0.0, 100.0);
     }
 
@@ -199,12 +216,13 @@ class CreditScoreCalculator {
   // ---------------------------------------------------------------------
   static CreditFactor _savingsRate(
     List<TransactionEntity> allTransactions,
-    double totalSavedInVaults,
+    int totalSavedInVaultsMinor,
   ) {
-    final allTimeIncome =
-        allTransactions.where((t) => t.isIncome).fold(0.0, (s, t) => s + t.amount);
+    final allTimeIncomeMinor = allTransactions
+        .where((t) => t.isIncome)
+        .fold(0, (s, t) => s + t.amountMinor);
 
-    if (allTimeIncome <= 0) {
+    if (allTimeIncomeMinor <= 0) {
       return const CreditFactor(
         type: CreditFactorType.savingsRate,
         label: 'Savings Rate',
@@ -215,7 +233,7 @@ class CreditScoreCalculator {
       );
     }
 
-    final ratio = totalSavedInVaults / allTimeIncome;
+    final ratio = totalSavedInVaultsMinor / allTimeIncomeMinor;
     final score = (ratio / 0.20 * 100).clamp(0.0, 100.0).round();
 
     return CreditFactor(
@@ -298,12 +316,15 @@ class CreditScoreCalculator {
   //    not a data gap — so it scores 100 rather than being marked
   //    insufficient.
   // ---------------------------------------------------------------------
-  static CreditFactor _debtExposure(List<DebtEntity> debts, double totalIncomeWindow) {
-    final totalBorrowed = debts
+  static CreditFactor _debtExposure(
+    List<DebtEntity> debts,
+    int totalIncomeWindowMinor,
+  ) {
+    final totalBorrowedMinor = debts
         .where((d) => d.type == DebtType.borrowed && !d.isSettled)
-        .fold(0.0, (s, d) => s + d.amount);
+        .fold(0, (s, d) => s + d.amountMinor);
 
-    if (totalBorrowed <= 0) {
+    if (totalBorrowedMinor <= 0) {
       return const CreditFactor(
         type: CreditFactorType.debtExposure,
         label: 'Debt Exposure',
@@ -313,7 +334,7 @@ class CreditScoreCalculator {
       );
     }
 
-    if (totalIncomeWindow <= 0) {
+    if (totalIncomeWindowMinor <= 0) {
       return CreditFactor(
         type: CreditFactorType.debtExposure,
         label: 'Debt Exposure',
@@ -323,7 +344,7 @@ class CreditScoreCalculator {
       );
     }
 
-    final dti = totalBorrowed / totalIncomeWindow;
+    final dti = totalBorrowedMinor / totalIncomeWindowMinor;
     final score = ((0.5 - dti) / 0.5 * 100).clamp(0.0, 100.0).round();
     return CreditFactor(
       type: CreditFactorType.debtExposure,

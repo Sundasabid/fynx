@@ -56,17 +56,18 @@ abstract class TransactionRepository {
     required DateTime to,
   });
 
-  /// Deletes a transaction and gives [budgetImpact] back to [category]'s
-  /// budget, in the same single atomic write as [addTransaction].
+  /// Deletes a transaction and gives [budgetImpactMinor] back to
+  /// [category]'s budget, in the same single atomic write as
+  /// [addTransaction].
   ///
   /// Takes the three fields rather than the entity because the callers that
   /// delete a receipt or a forwarded SMS hold that record, not the
-  /// transaction it created; pass [TransactionEntity.budgetImpact] when you
-  /// do have the entity. [budgetImpact] of 0 touches no budget.
+  /// transaction it created; pass [TransactionEntity.budgetImpactMinor] when
+  /// you do have the entity. A [budgetImpactMinor] of 0 touches no budget.
   Future<Result<void>> deleteTransaction({
     required String transactionId,
     required String category,
-    required double budgetImpact,
+    required int budgetImpactMinor,
   });
 }
 
@@ -137,26 +138,28 @@ class TransactionFilter {
 /// Money in, money out and per-category spend for a date window.
 class TransactionTotals {
   const TransactionTotals({
-    required this.income,
-    required this.expense,
-    required this.byCategory,
+    required this.incomeMinor,
+    required this.expenseMinor,
+    required this.byCategoryMinor,
     required this.count,
   });
 
   const TransactionTotals.empty()
-    : income = 0,
-      expense = 0,
-      byCategory = const {},
+    : incomeMinor = 0,
+      expenseMinor = 0,
+      byCategoryMinor = const {},
       count = 0;
 
-  final double income;
-  final double expense;
+  /// All in minor units (paise), summed as integers so the total of a long
+  /// window is exact. See [Money].
+  final int incomeMinor;
+  final int expenseMinor;
 
   /// Spend per category name. Income is not included.
-  final Map<String, double> byCategory;
+  final Map<String, int> byCategoryMinor;
 
   /// How many transactions the window held.
   final int count;
 
-  double get balance => income - expense;
+  int get balanceMinor => incomeMinor - expenseMinor;
 }

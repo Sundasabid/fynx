@@ -15,6 +15,7 @@
 
 import '../../entities/ai_action.dart';
 import '../../entities/transaction.dart';
+import '../../../core/money/money.dart';
 
 /// Result of validating one tool call.
 sealed class AiActionValidation {
@@ -37,15 +38,16 @@ final class AiActionRejected extends AiActionValidation {
 class AiActionValidator {
   const AiActionValidator._();
 
-  /// Upper bound on a single transaction or budget, matching the limit the
-  /// SMS parser already rejects above
-  /// (forwarded_sms_repository_impl.dart: `amount > 10000000`).
-  static const double maxAmount = 10000000;
+  /// Upper bound on a single transaction or budget, in minor units —
+  /// 10,000,000 of the currency's major unit, matching the limit the SMS
+  /// parser already rejects above (forwarded_sms_repository_impl.dart).
+  static const int maxAmountMinor = 10000000 * Money.minorUnitsPerMajor;
 
   /// Monthly income is a larger quantity than one transaction, but still
   /// bounded — an unbounded value silently breaks every budget percentage,
   /// insight and credit-score factor derived from it.
-  static const double maxMonthlyIncome = 100000000;
+  static const int maxMonthlyIncomeMinor =
+      100000000 * Money.minorUnitsPerMajor;
 
   /// Merchant text is echoed back into the next prompt's context block, so
   /// it is length-capped and stripped of line breaks that could be used to
@@ -84,8 +86,8 @@ class AiActionValidator {
     Map<String, dynamic> args,
     List<String> allowedCategories,
   ) {
-    final amount = _amount(args['amount']);
-    if (amount == null) return _badAmount;
+    final amountMinor = _amountMinor(args['amount']);
+    if (amountMinor == null) return _badAmount;
 
     final category = _category(args['category'], allowedCategories);
     if (category == null) return _badCategory(allowedCategories);
@@ -99,7 +101,7 @@ class AiActionValidator {
 
     return AiActionAccepted(
       AddTransactionAction(
-        amount: amount,
+        amountMinor: amountMinor,
         category: category,
         isIncome: isIncome,
         merchant: _merchant(args['merchant']),
@@ -138,7 +140,7 @@ class AiActionValidator {
       DeleteTransactionAction(
         transactionId: target.id,
         merchant: _merchant(target.merchant),
-        amount: target.amount,
+        amountMinor: target.amountMinor,
         isIncome: target.isIncome,
       ),
     );
@@ -148,13 +150,15 @@ class AiActionValidator {
     Map<String, dynamic> args,
     List<String> allowedCategories,
   ) {
-    final limit = _amount(args['limit']);
-    if (limit == null) return _badAmount;
+    final limitMinor = _amountMinor(args['limit']);
+    if (limitMinor == null) return _badAmount;
 
     final category = _category(args['category'], allowedCategories);
     if (category == null) return _badCategory(allowedCategories);
 
-    return AiActionAccepted(AddBudgetAction(category: category, limit: limit));
+    return AiActionAccepted(
+      AddBudgetAction(category: category, limitMinor: limitMinor),
+    );
   }
 
   static AiActionValidation _updateIncome(Map<String, dynamic> args) {
@@ -164,15 +168,17 @@ class AiActionValidator {
         "That income figure didn't look like a number, so I left it unchanged.",
       );
     }
-    final income = raw.toDouble();
+    final incomeMinor = Money.fromMajor(raw);
     // Zero is allowed: it is how a user clears the figure.
-    if (income < 0 || income > maxMonthlyIncome) {
+    if (incomeMinor < 0 || incomeMinor > maxMonthlyIncomeMinor) {
       return const AiActionRejected(
         "That income figure looked out of range, so I left it unchanged.",
       );
     }
 
-    return AiActionAccepted(UpdateIncomeAction(monthlyIncome: income));
+    return AiActionAccepted(
+      UpdateIncomeAction(monthlyIncomeMinor: incomeMinor),
+    );
   }
 
   // -------------------------------------------------------------------
@@ -196,12 +202,18 @@ class AiActionValidator {
     );
   }
 
-  /// Positive, finite and within [maxAmount]; null when any of that fails.
-  static double? _amount(Object? raw) {
+  /// Positive, finite and within [maxAmountMinor], as minor units; null
+  /// when any of that fails.
+  ///
+  /// The model writes major units — `450.5` means 450.50 — so the figure is
+  /// converted here, at the edge. Unlike a figure the user typed, a third
+  /// decimal place is rounded rather than refused: the model's precision is
+  /// not a signal of intent, and refusing would only make it guess again.
+  static int? _amountMinor(Object? raw) {
     if (raw is! num || !raw.isFinite) return null;
-    final value = raw.toDouble();
-    if (value <= 0 || value > maxAmount) return null;
-    return value;
+    final minor = Money.fromMajor(raw);
+    if (minor <= 0 || minor > maxAmountMinor) return null;
+    return minor;
   }
 
   /// Matches [raw] against the user's own categories, ignoring case and

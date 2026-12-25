@@ -18,6 +18,7 @@ import '../../domain/repositories/auth_repository.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/chat/validate_ai_action.dart';
 import '../../domain/entities/budget.dart';
+import '../../core/money/money.dart';
 
 /// The Gemini function-calling tool declarations for `getChatResponse`, in
 /// the raw REST schema shape (`type` values are the uppercase Gemini enum
@@ -517,10 +518,15 @@ class ChatRepositoryImpl implements ChatRepository {
   Future<Map<String, dynamic>> _executeAction(AiAction action) async {
     try {
       switch (action) {
-        case AddBudgetAction(:final category, :final limit):
+        case AddBudgetAction(:final category, :final limitMinor):
           if (_budgetRepository == null) return _unavailable;
           await _budgetRepository.saveBudget(
-            BudgetEntity(id: '', category: category, limit: limit, spent: 0),
+            BudgetEntity(
+              id: '',
+              category: category,
+              limitMinor: limitMinor,
+              spentMinor: 0,
+            ),
           );
           return {
             'status': 'success',
@@ -528,7 +534,7 @@ class ChatRepositoryImpl implements ChatRepository {
           };
 
         case AddTransactionAction(
-          :final amount,
+          :final amountMinor,
           :final category,
           :final isIncome,
           :final merchant,
@@ -538,7 +544,7 @@ class ChatRepositoryImpl implements ChatRepository {
           final tx = isIncome
               ? TransactionEntity.manualIncome(
                   id: id,
-                  amount: amount,
+                  amountMinor: amountMinor,
                   category: category,
                   merchant: merchant,
                   dateTime: DateTime.now(),
@@ -546,7 +552,7 @@ class ChatRepositoryImpl implements ChatRepository {
                 )
               : TransactionEntity.manualExpense(
                   id: id,
-                  amount: amount,
+                  amountMinor: amountMinor,
                   category: category,
                   merchant: merchant,
                   dateTime: DateTime.now(),
@@ -579,17 +585,17 @@ class ChatRepositoryImpl implements ChatRepository {
           await _transactionRepository.deleteTransaction(
             transactionId: target.id,
             category: target.category,
-            budgetImpact: target.budgetImpact,
+            budgetImpactMinor: target.budgetImpactMinor,
           );
           return {
             'status': 'success',
             'message': 'Transaction deleted. Confirm it to the user in one line.',
           };
 
-        case UpdateIncomeAction(:final monthlyIncome):
+        case UpdateIncomeAction(:final monthlyIncomeMinor):
           if (_authRepository == null) return _unavailable;
           await _authRepository.updateFinancialProfile(
-            monthlyIncome: monthlyIncome,
+            monthlyIncomeMinor: monthlyIncomeMinor,
           );
           return {
             'status': 'success',
@@ -631,23 +637,26 @@ class ChatRepositoryImpl implements ChatRepository {
       (t) => t.dateTime.isAfter(now.subtract(const Duration(days: 30))),
     );
 
+    // Summed as minor units, then written into the prompt as major ones:
+    // the model reasons about the figures it reads, so "1250" where 12.50 is
+    // meant would have it advising on a hundredfold of the real number.
     final totalIncome = transactions
         .where((t) => t.isIncome)
-        .fold(0.0, (total, t) => total + t.amount);
+        .fold(0, (total, t) => total + t.amountMinor);
     final totalExpenses = transactions
         .where((t) => !t.isIncome)
-        .fold(0.0, (total, t) => total + t.amount);
+        .fold(0, (total, t) => total + t.amountMinor);
 
     final last30Income = last30Days
         .where((t) => t.isIncome)
-        .fold(0.0, (total, t) => total + t.amount);
+        .fold(0, (total, t) => total + t.amountMinor);
     final last30Expenses = last30Days
         .where((t) => !t.isIncome)
-        .fold(0.0, (total, t) => total + t.amount);
+        .fold(0, (total, t) => total + t.amountMinor);
 
-    final categories = <String, double>{};
+    final categories = <String, int>{};
     for (var t in transactions.where((t) => !t.isIncome)) {
-      categories[t.category] = (categories[t.category] ?? 0.0) + t.amount;
+      categories[t.category] = (categories[t.category] ?? 0) + t.amountMinor;
     }
 
     final topCategories = categories.entries.toList()
@@ -657,23 +666,25 @@ class ChatRepositoryImpl implements ChatRepository {
         .take(15)
         .map(
           (t) =>
-              "- [ID: ${t.id}] ${t.dateTime.day}/${t.dateTime.month}/${t.dateTime.year}: ${t.isIncome ? '+' : '-'}${t.amount} | ${t.category} (${t.merchant})",
+              '- [ID: ${t.id}] ${t.dateTime.day}/${t.dateTime.month}/'
+              '${t.dateTime.year}: ${t.isIncome ? '+' : '-'}'
+              '${Money.format(t.amountMinor)} | ${t.category} (${t.merchant})',
         )
         .join("\n");
 
     return """
 Financial Summary (Lifetime):
-- Total Income: $totalIncome
-- Total Expenses: $totalExpenses
-- Current Balance: ${totalIncome - totalExpenses}
+- Total Income: ${Money.format(totalIncome)}
+- Total Expenses: ${Money.format(totalExpenses)}
+- Current Balance: ${Money.format(totalIncome - totalExpenses)}
 
 Last 30 Days:
-- Income: $last30Income
-- Expenses: $last30Expenses
-- Net: ${last30Income - last30Expenses}
+- Income: ${Money.format(last30Income)}
+- Expenses: ${Money.format(last30Expenses)}
+- Net: ${Money.format(last30Income - last30Expenses)}
 
 Top Spending Categories:
-${topCategories.take(5).map((e) => "  * ${e.key}: ${e.value}").join("\n")}
+${topCategories.take(5).map((e) => "  * ${e.key}: ${Money.format(e.value)}").join("\n")}
 
 Recent activity:
 $recentTx
@@ -683,7 +694,7 @@ $recentTx
   @override
   Future<Result<String>> getPurchasePlan({
     required String purchaseName,
-    required double amount,
+    required int amountMinor,
     required DateTime targetDate,
     required String financialSummary,
   }) async {
@@ -694,7 +705,7 @@ $recentTx
 
     final daysUntil = targetDate.difference(DateTime.now()).inDays;
     final prompt =
-        "You are Fynx, a financial coach. The user wants to buy '$purchaseName' costing $amount PKR "
+        "You are Fynx, a financial coach. The user wants to buy '$purchaseName' costing ${Money.format(amountMinor)} PKR "
         "within $daysUntil days (by ${targetDate.day}/${targetDate.month}/${targetDate.year}). "
         "Their financial situation: $financialSummary. "
         "Generate a VERY DETAILED, VISUAL 'Path to Purchase' plan. "

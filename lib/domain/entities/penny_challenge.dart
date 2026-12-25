@@ -8,7 +8,8 @@ class PennyChallenge extends Equatable {
   final bool isAccepted;
   final bool isCompleted;
   final DateTime? completedAt;
-  final double? savingsAmount;
+  /// What accepting it is meant to save, in minor units (paise).
+  final int? savingsAmountMinor;
 
   const PennyChallenge({
     required this.id,
@@ -18,14 +19,14 @@ class PennyChallenge extends Equatable {
     this.isAccepted = false,
     this.isCompleted = false,
     this.completedAt,
-    this.savingsAmount,
+    this.savingsAmountMinor,
   });
 
   PennyChallenge copyWith({
     bool? isAccepted,
     bool? isCompleted,
     DateTime? completedAt,
-    double? savingsAmount,
+    int? savingsAmountMinor,
   }) {
     return PennyChallenge(
       id: id,
@@ -35,11 +36,11 @@ class PennyChallenge extends Equatable {
       isAccepted: isAccepted ?? this.isAccepted,
       isCompleted: isCompleted ?? this.isCompleted,
       completedAt: completedAt ?? this.completedAt,
-      savingsAmount: savingsAmount ?? this.savingsAmount,
+      savingsAmountMinor: savingsAmountMinor ?? this.savingsAmountMinor,
     );
   }
 
   @override
-  List<Object?> get props => [id, title, description, weekStart, isAccepted, isCompleted, completedAt, savingsAmount];
+  List<Object?> get props => [id, title, description, weekStart, isAccepted, isCompleted, completedAt, savingsAmountMinor];
 }
 

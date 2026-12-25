@@ -11,6 +11,7 @@ import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../error/firebase_error_mapper.dart';
 import '../services/supabase_functions_client.dart';
+import '../../core/money/money.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
@@ -49,7 +50,9 @@ class AuthRepositoryImpl implements AuthRepository {
             fullName: data['fullName'] ?? '',
             phoneNumber: data['phoneNumber'] as String?,
             bio: data['bio'] as String?,
-            monthlyIncome: (data['monthlyIncome'] as num?)?.toDouble() ?? 0.0,
+            monthlyIncomeMinor: Money.fromJson(
+              data['monthlyIncomeMinor'] ?? data['monthlyIncome'],
+            ),
             currency: data['currency'] ?? 'USD',
             onyxPoints: data['onyxPoints'] ?? 0,
             // Read here so the settings screen does not fetch the user
@@ -271,11 +274,11 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Result<void>> updateFinancialProfile({
-    double? monthlyIncome,
+    int? monthlyIncomeMinor,
     String? currency,
   }) => FirebaseErrorMapper.guard(() async {
     final updates = <String, dynamic>{
-      if (monthlyIncome != null) 'monthlyIncome': monthlyIncome,
+      if (monthlyIncomeMinor != null) 'monthlyIncomeMinor': monthlyIncomeMinor,
       if (currency != null) 'currency': currency,
     };
     if (updates.isEmpty) return;

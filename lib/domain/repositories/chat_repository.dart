@@ -45,7 +45,7 @@ abstract class ChatRepository {
   /// An AI "path to purchase" plan with category-wise reductions.
   Future<Result<String>> getPurchasePlan({
     required String purchaseName,
-    required double amount,
+    required int amountMinor,
     required DateTime targetDate,
     required String financialSummary,
   });

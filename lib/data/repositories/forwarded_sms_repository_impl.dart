@@ -9,6 +9,7 @@ import '../../domain/repositories/forwarded_sms_repository.dart';
 import '../error/firebase_error_mapper.dart';
 import '../pagination/firestore_paging.dart';
 import '../services/sms_parsing_service.dart';
+import '../../core/money/money.dart';
 
 class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
   ForwardedSmsRepositoryImpl() : _parser = SmsParsingService();
@@ -96,7 +97,7 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
           'rawText': record.rawText,
           'status': record.status.name,
           'merchantName': record.merchantName,
-          'amount': record.amount,
+          'amountMinor': record.amountMinor,
           'category': record.category,
           'isIncome': record.isIncome,
           'dateTime': Timestamp.fromDate(record.dateTime),
@@ -126,7 +127,9 @@ class ForwardedSmsRepositoryImpl implements ForwardedSmsRepository {
       rawText: data['rawText'] ?? '',
       status: _parseStatus(data['status']),
       merchantName: data['merchantName'],
-      amount: (data['amount'] as num?)?.toDouble(),
+      amountMinor: Money.fromJsonOrNull(
+        data['amountMinor'] ?? data['amount'],
+      ),
       category: data['category'],
       isIncome: data['isIncome'],
       dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),

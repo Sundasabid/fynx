@@ -28,7 +28,7 @@ abstract class AuthRepository {
 
   /// Updates the figures collected during onboarding.
   Future<Result<void>> updateFinancialProfile({
-    double? monthlyIncome,
+    int? monthlyIncomeMinor,
     String? currency,
   });
 

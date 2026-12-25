@@ -11,7 +11,8 @@ class ForwardedSmsEntity extends Equatable {
   final String rawText;
   final ForwardedSmsStatus status;
   final String? merchantName;
-  final double? amount;
+  /// What the parser read off the SMS, in minor units (paise).
+  final int? amountMinor;
   final String? category;
   final bool? isIncome;
   final DateTime dateTime;
@@ -25,7 +26,7 @@ class ForwardedSmsEntity extends Equatable {
     required this.status,
     required this.dateTime,
     this.merchantName,
-    this.amount,
+    this.amountMinor,
     this.category,
     this.isIncome,
     this.transactionId,
@@ -34,7 +35,7 @@ class ForwardedSmsEntity extends Equatable {
   ForwardedSmsEntity copyWith({
     ForwardedSmsStatus? status,
     String? merchantName,
-    double? amount,
+    int? amountMinor,
     String? category,
     bool? isIncome,
     String? transactionId,
@@ -45,7 +46,7 @@ class ForwardedSmsEntity extends Equatable {
       dateTime: dateTime,
       status: status ?? this.status,
       merchantName: merchantName ?? this.merchantName,
-      amount: amount ?? this.amount,
+      amountMinor: amountMinor ?? this.amountMinor,
       category: category ?? this.category,
       isIncome: isIncome ?? this.isIncome,
       transactionId: transactionId ?? this.transactionId,
@@ -58,7 +59,7 @@ class ForwardedSmsEntity extends Equatable {
     rawText,
     status,
     merchantName,
-    amount,
+    amountMinor,
     category,
     isIncome,
     dateTime,

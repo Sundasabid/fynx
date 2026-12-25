@@ -3,7 +3,8 @@ import 'package:equatable/equatable.dart';
 class PlannedPurchase extends Equatable {
   final String id;
   final String name;
-  final double amount;
+  /// What it is expected to cost, in minor units (paise). See [Money].
+  final int amountMinor;
   final DateTime targetDate;
   final DateTime createdAt;
   final String? aiAdvice;
@@ -12,7 +13,7 @@ class PlannedPurchase extends Equatable {
   const PlannedPurchase({
     required this.id,
     required this.name,
-    required this.amount,
+    required this.amountMinor,
     required this.targetDate,
     required this.createdAt,
     this.aiAdvice,
@@ -26,7 +27,7 @@ class PlannedPurchase extends Equatable {
     return PlannedPurchase(
       id: id,
       name: name,
-      amount: amount,
+      amountMinor: amountMinor,
       targetDate: targetDate,
       createdAt: createdAt,
       aiAdvice: aiAdvice ?? this.aiAdvice,
@@ -35,5 +36,13 @@ class PlannedPurchase extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, name, amount, targetDate, createdAt, aiAdvice, isAiLoading];
+  List<Object?> get props => [
+    id,
+    name,
+    amountMinor,
+    targetDate,
+    createdAt,
+    aiAdvice,
+    isAiLoading,
+  ];
 }

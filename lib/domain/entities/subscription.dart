@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:penny/core/money/money.dart';
 
 enum BillingCycle {
   weekly,
@@ -9,7 +10,8 @@ enum BillingCycle {
 class SubscriptionEntity extends Equatable {
   final String id;
   final String name;
-  final double amount;
+  /// What it bills each cycle, in minor units (paise). See [Money].
+  final int amountMinor;
   final DateTime nextDueDate;
   final BillingCycle cycle;
   final String category;
@@ -17,7 +19,7 @@ class SubscriptionEntity extends Equatable {
   const SubscriptionEntity({
     required this.id,
     required this.name,
-    required this.amount,
+    required this.amountMinor,
     required this.nextDueDate,
     required this.cycle,
     required this.category,
@@ -26,7 +28,7 @@ class SubscriptionEntity extends Equatable {
   SubscriptionEntity copyWith({
     String? id,
     String? name,
-    double? amount,
+    int? amountMinor,
     DateTime? nextDueDate,
     BillingCycle? cycle,
     String? category,
@@ -34,7 +36,7 @@ class SubscriptionEntity extends Equatable {
     return SubscriptionEntity(
       id: id ?? this.id,
       name: name ?? this.name,
-      amount: amount ?? this.amount,
+      amountMinor: amountMinor ?? this.amountMinor,
       nextDueDate: nextDueDate ?? this.nextDueDate,
       cycle: cycle ?? this.cycle,
       category: category ?? this.category,
@@ -45,7 +47,7 @@ class SubscriptionEntity extends Equatable {
     return {
       'id': id,
       'name': name,
-      'amount': amount,
+      'amountMinor': amountMinor,
       'nextDueDate': nextDueDate.toIso8601String(),
       'cycle': cycle.name,
       'category': category,
@@ -68,7 +70,7 @@ class SubscriptionEntity extends Equatable {
     return SubscriptionEntity(
       id: id,
       name: map['name'] ?? 'Unknown',
-      amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
+      amountMinor: Money.fromJson(map['amountMinor'] ?? map['amount']),
       nextDueDate: map['nextDueDate'] != null
           ? (DateTime.tryParse(map['nextDueDate'].toString()) ?? DateTime.now())
           : DateTime.now(),
@@ -78,5 +80,5 @@ class SubscriptionEntity extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, name, amount, nextDueDate, cycle, category];
+  List<Object?> get props => [id, name, amountMinor, nextDueDate, cycle, category];
 }

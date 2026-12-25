@@ -25,12 +25,13 @@ class DeleteForwardedSmsUseCase {
     if (txId == null) return const Ok(null);
 
     // Income, or an amount the parser never found, leaves the budget alone.
-    final refund = record.isIncome == false ? (record.amount ?? 0) : 0.0;
+    final refundMinor =
+        record.isIncome == false ? (record.amountMinor ?? 0) : 0;
 
     return transactionRepository.deleteTransaction(
       transactionId: txId,
       category: record.category ?? 'Others',
-      budgetImpact: refund,
+      budgetImpactMinor: refundMinor,
     );
   }
 }

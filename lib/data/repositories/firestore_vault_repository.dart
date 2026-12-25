@@ -7,6 +7,7 @@ import '../../core/pagination/paginated.dart';
 import '../../domain/entities/vault.dart';
 import '../../domain/repositories/vault_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../../core/money/money.dart';
 
 class FirestoreVaultRepository implements VaultRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -40,8 +41,12 @@ class FirestoreVaultRepository implements VaultRepository {
               VaultEntity(
                 id: doc.id,
                 name: data['name'] ?? 'Vault',
-                targetAmount: (data['targetAmount'] as num?)?.toDouble() ?? 0.0,
-                savedAmount: (data['savedAmount'] as num?)?.toDouble() ?? 0.0,
+                targetAmountMinor: Money.fromJson(
+                  data['targetAmountMinor'] ?? data['targetAmount'],
+                ),
+                savedAmountMinor: Money.fromJson(
+                  data['savedAmountMinor'] ?? data['savedAmount'],
+                ),
                 colorHex: data['colorHex'] ?? '0xFF2196F3',
                 iconName: data['iconName'] ?? 'savings',
                 createdAt:
@@ -65,8 +70,8 @@ class FirestoreVaultRepository implements VaultRepository {
             : collection.doc(vault.id);
         await ref.set({
           'name': vault.name,
-          'targetAmount': vault.targetAmount,
-          'savedAmount': vault.savedAmount,
+          'targetAmountMinor': vault.targetAmountMinor,
+          'savedAmountMinor': vault.savedAmountMinor,
           'colorHex': vault.colorHex,
           'iconName': vault.iconName,
           'createdAt': Timestamp.fromDate(vault.createdAt),
@@ -78,8 +83,8 @@ class FirestoreVaultRepository implements VaultRepository {
       FirebaseErrorMapper.guard(() async {
         await _vaults(_requireUid()).doc(vault.id).update({
           'name': vault.name,
-          'targetAmount': vault.targetAmount,
-          'savedAmount': vault.savedAmount,
+          'targetAmountMinor': vault.targetAmountMinor,
+          'savedAmountMinor': vault.savedAmountMinor,
           'colorHex': vault.colorHex,
           'iconName': vault.iconName,
         });

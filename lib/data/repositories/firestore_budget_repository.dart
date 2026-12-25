@@ -7,6 +7,7 @@ import '../../core/pagination/paginated.dart';
 import '../../domain/entities/budget.dart';
 import '../../domain/repositories/budget_repository.dart';
 import '../error/firebase_error_mapper.dart';
+import '../../core/money/money.dart';
 
 class FirestoreBudgetRepository implements BudgetRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -37,8 +38,12 @@ class FirestoreBudgetRepository implements BudgetRepository {
               BudgetEntity(
                 id: doc.id,
                 category: data['category'] ?? '',
-                limit: (data['limit'] as num?)?.toDouble() ?? 0.0,
-                spent: (data['spent'] as num?)?.toDouble() ?? 0.0,
+                limitMinor: Money.fromJson(
+                  data['limitMinor'] ?? data['limit'],
+                ),
+                spentMinor: Money.fromJson(
+                  data['spentMinor'] ?? data['spent'],
+                ),
                 period: data['period'] ?? 'Monthly',
               ),
             );
@@ -58,14 +63,14 @@ class FirestoreBudgetRepository implements BudgetRepository {
             : collection.doc(budget.id);
         await ref.set({
           'category': budget.category,
-          'limit': budget.limit,
-          'spent': budget.spent,
+          'limitMinor': budget.limitMinor,
+          'spentMinor': budget.spentMinor,
           'period': budget.period,
         }, SetOptions(merge: true));
       });
 
   @override
-  Future<Result<void>> updateSpentAmount(String category, double amount) =>
+  Future<Result<void>> updateSpentAmount(String category, int amountMinor) =>
       FirebaseErrorMapper.guard(() async {
         final query = await _budgets(_requireUid())
             .where('category', isEqualTo: category)
@@ -74,7 +79,7 @@ class FirestoreBudgetRepository implements BudgetRepository {
 
         if (query.docs.isEmpty) return;
         await query.docs.first.reference.update({
-          'spent': FieldValue.increment(amount),
+          'spentMinor': FieldValue.increment(amountMinor),
         });
       });
 

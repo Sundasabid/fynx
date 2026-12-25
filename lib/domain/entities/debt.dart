@@ -6,7 +6,8 @@ class DebtEntity extends Equatable {
   final String id;
   final String personName;
   final String? phoneNumber;
-  final double amount;
+  /// What is owed, in minor units (paise). See [Money].
+  final int amountMinor;
   final DateTime dateTime;
   final DebtType type;
   final bool isSettled;
@@ -15,7 +16,7 @@ class DebtEntity extends Equatable {
     required this.id,
     required this.personName,
     this.phoneNumber,
-    required this.amount,
+    required this.amountMinor,
     required this.dateTime,
     required this.type,
     this.isSettled = false,
@@ -25,7 +26,7 @@ class DebtEntity extends Equatable {
     String? id,
     String? personName,
     String? phoneNumber,
-    double? amount,
+    int? amountMinor,
     DateTime? dateTime,
     DebtType? type,
     bool? isSettled,
@@ -34,7 +35,7 @@ class DebtEntity extends Equatable {
       id: id ?? this.id,
       personName: personName ?? this.personName,
       phoneNumber: phoneNumber ?? this.phoneNumber,
-      amount: amount ?? this.amount,
+      amountMinor: amountMinor ?? this.amountMinor,
       dateTime: dateTime ?? this.dateTime,
       type: type ?? this.type,
       isSettled: isSettled ?? this.isSettled,
@@ -46,7 +47,7 @@ class DebtEntity extends Equatable {
         id,
         personName,
         phoneNumber,
-        amount,
+        amountMinor,
         dateTime,
         type,
         isSettled,

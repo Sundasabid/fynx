@@ -13,6 +13,7 @@ import '../../domain/repositories/receipt_repository.dart';
 import '../error/firebase_error_mapper.dart';
 import '../pagination/firestore_paging.dart';
 import '../services/gemini_receipt_processor.dart';
+import '../../core/money/money.dart';
 
 class ReceiptRepositoryImpl implements ReceiptRepository {
   ReceiptRepositoryImpl({required this.aiProcessor});
@@ -43,7 +44,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
           'id': receipt.id,
           'imagePath': receipt.imagePath,
           'merchantName': receipt.merchantName,
-          'amount': receipt.amount,
+          'amountMinor': receipt.amountMinor,
           'category': receipt.category,
           'dateTime': Timestamp.fromDate(receipt.dateTime),
         });
@@ -79,7 +80,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
       id: data['id'] ?? docId,
       imagePath: data['imagePath'] ?? '',
       merchantName: data['merchantName'] ?? 'Unknown',
-      amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+      amountMinor: Money.fromJson(data['amountMinor'] ?? data['amount']),
       category: data['category'] ?? 'others',
       dateTime: (data['dateTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );

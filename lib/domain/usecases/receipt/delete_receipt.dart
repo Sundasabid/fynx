@@ -27,7 +27,7 @@ class DeleteReceiptUseCase {
     return transactionRepository.deleteTransaction(
       transactionId: 'tx_${receipt.id}',
       category: receipt.category,
-      budgetImpact: receipt.amount.toDouble(),
+      budgetImpactMinor: receipt.amountMinor,
     );
   }
 }

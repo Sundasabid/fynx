@@ -13,10 +13,12 @@
 // cannot hold an invalid value (see AiActionValidator), and something the
 // UI can describe to the user before anything is written.
 //
-// Pure Dart: no Flutter, no packages. The confirmation UI lives in the
-// presentation layer and is reached through [AiActionConfirmer].
+// Pure Dart: no Flutter. The confirmation UI lives in the presentation
+// layer and is reached through [AiActionConfirmer].
 
 import 'package:equatable/equatable.dart';
+
+import 'package:penny/core/money/money.dart';
 
 /// One "field: value" line shown in the confirmation prompt.
 class AiActionDetail extends Equatable {
@@ -50,13 +52,14 @@ sealed class AiAction extends Equatable {
 }
 
 final class AddTransactionAction extends AiAction {
-  final double amount;
+  /// In minor units (paise), as the validator parsed it. See [Money].
+  final int amountMinor;
   final String category;
   final bool isIncome;
   final String merchant;
 
   const AddTransactionAction({
-    required this.amount,
+    required this.amountMinor,
     required this.category,
     required this.isIncome,
     required this.merchant,
@@ -73,26 +76,28 @@ final class AddTransactionAction extends AiAction {
 
   @override
   List<AiActionDetail> get details => [
-    AiActionDetail('Amount', amount.toStringAsFixed(2)),
+    AiActionDetail('Amount', Money.format(amountMinor)),
     AiActionDetail('Type', isIncome ? 'Income' : 'Expense'),
     AiActionDetail('Category', category),
     AiActionDetail('Merchant', merchant),
   ];
 
   @override
-  List<Object?> get props => [amount, category, isIncome, merchant];
+  List<Object?> get props => [amountMinor, category, isIncome, merchant];
 }
 
 final class DeleteTransactionAction extends AiAction {
   final String transactionId;
   final String merchant;
-  final double amount;
+
+  /// In minor units (paise). See [Money].
+  final int amountMinor;
   final bool isIncome;
 
   const DeleteTransactionAction({
     required this.transactionId,
     required this.merchant,
-    required this.amount,
+    required this.amountMinor,
     required this.isIncome,
   });
 
@@ -111,19 +116,21 @@ final class DeleteTransactionAction extends AiAction {
   @override
   List<AiActionDetail> get details => [
     AiActionDetail('Merchant', merchant),
-    AiActionDetail('Amount', amount.toStringAsFixed(2)),
+    AiActionDetail('Amount', Money.format(amountMinor)),
     AiActionDetail('Type', isIncome ? 'Income' : 'Expense'),
   ];
 
   @override
-  List<Object?> get props => [transactionId, merchant, amount, isIncome];
+  List<Object?> get props => [transactionId, merchant, amountMinor, isIncome];
 }
 
 final class AddBudgetAction extends AiAction {
   final String category;
-  final double limit;
 
-  const AddBudgetAction({required this.category, required this.limit});
+  /// In minor units (paise). See [Money].
+  final int limitMinor;
+
+  const AddBudgetAction({required this.category, required this.limitMinor});
 
   @override
   String get toolName => 'add_budget';
@@ -137,17 +144,18 @@ final class AddBudgetAction extends AiAction {
   @override
   List<AiActionDetail> get details => [
     AiActionDetail('Category', category),
-    AiActionDetail('Monthly limit', limit.toStringAsFixed(2)),
+    AiActionDetail('Monthly limit', Money.format(limitMinor)),
   ];
 
   @override
-  List<Object?> get props => [category, limit];
+  List<Object?> get props => [category, limitMinor];
 }
 
 final class UpdateIncomeAction extends AiAction {
-  final double monthlyIncome;
+  /// In minor units (paise). See [Money].
+  final int monthlyIncomeMinor;
 
-  const UpdateIncomeAction({required this.monthlyIncome});
+  const UpdateIncomeAction({required this.monthlyIncomeMinor});
 
   @override
   String get toolName => 'update_income';
@@ -165,11 +173,11 @@ final class UpdateIncomeAction extends AiAction {
 
   @override
   List<AiActionDetail> get details => [
-    AiActionDetail('New monthly income', monthlyIncome.toStringAsFixed(2)),
+    AiActionDetail('New monthly income', Money.format(monthlyIncomeMinor)),
   ];
 
   @override
-  List<Object?> get props => [monthlyIncome];
+  List<Object?> get props => [monthlyIncomeMinor];
 }
 
 /// Asks the user to approve [action]; resolves true only on explicit

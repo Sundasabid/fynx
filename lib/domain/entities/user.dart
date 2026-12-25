@@ -12,7 +12,8 @@ class UserEntity extends Equatable {
   final String? phoneNumber;
   final String? photoUrl;
   final String? bio;
-  final double? monthlyIncome;
+  /// What they say they earn a month, in minor units (paise).
+  final int? monthlyIncomeMinor;
   final String? currency;
   final int onyxPoints;
   final UserPreferences preferences;
@@ -24,7 +25,7 @@ class UserEntity extends Equatable {
     this.phoneNumber,
     this.photoUrl,
     this.bio,
-    this.monthlyIncome,
+    this.monthlyIncomeMinor,
     this.currency,
     this.onyxPoints = 0,
     this.preferences = const UserPreferences(),
@@ -42,7 +43,7 @@ class UserEntity extends Equatable {
     String? phoneNumber,
     String? photoUrl,
     String? bio,
-    double? monthlyIncome,
+    int? monthlyIncomeMinor,
     String? currency,
     int? onyxPoints,
     UserPreferences? preferences,
@@ -54,7 +55,7 @@ class UserEntity extends Equatable {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       photoUrl: photoUrl ?? this.photoUrl,
       bio: bio ?? this.bio,
-      monthlyIncome: monthlyIncome ?? this.monthlyIncome,
+      monthlyIncomeMinor: monthlyIncomeMinor ?? this.monthlyIncomeMinor,
       currency: currency ?? this.currency,
       onyxPoints: onyxPoints ?? this.onyxPoints,
       preferences: preferences ?? this.preferences,
@@ -69,7 +70,7 @@ class UserEntity extends Equatable {
     phoneNumber,
     photoUrl,
     bio,
-    monthlyIncome,
+    monthlyIncomeMinor,
     currency,
     onyxPoints,
     preferences,

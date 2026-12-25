@@ -8,6 +8,7 @@ import '../../domain/entities/transaction.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../error/firebase_error_mapper.dart';
 import '../pagination/firestore_paging.dart';
+import '../../core/money/money.dart';
 
 class FirestoreTransactionRepository implements TransactionRepository {
   /// Both dependencies are injectable so the atomic write can be tested
@@ -48,7 +49,7 @@ class FirestoreTransactionRepository implements TransactionRepository {
           batch: batch,
           uid: uid,
           category: transaction.category,
-          delta: transaction.budgetImpact,
+          deltaMinor: transaction.budgetImpactMinor,
         );
 
         await batch.commit();
@@ -137,26 +138,29 @@ class FirestoreTransactionRepository implements TransactionRepository {
     // window is capped (see the interface note for the backend phase).
     final snapshot = await _windowQuery(from: from, to: to).get();
 
-    var income = 0.0;
-    var expense = 0.0;
-    final byCategory = <String, double>{};
+    var incomeMinor = 0;
+    var expenseMinor = 0;
+    final byCategoryMinor = <String, int>{};
 
     for (final doc in snapshot.docs) {
       final data = doc.data();
-      final amount = (data['amount'] as num?)?.toDouble() ?? 0;
+      final amountMinor = Money.fromJson(
+        data['amountMinor'] ?? data['amount'],
+      );
       if (data['isIncome'] == true) {
-        income += amount;
+        incomeMinor += amountMinor;
       } else {
-        expense += amount;
+        expenseMinor += amountMinor;
         final category = (data['category'] as String?) ?? 'General';
-        byCategory[category] = (byCategory[category] ?? 0) + amount;
+        byCategoryMinor[category] =
+            (byCategoryMinor[category] ?? 0) + amountMinor;
       }
     }
 
     return TransactionTotals(
-      income: income,
-      expense: expense,
-      byCategory: byCategory,
+      incomeMinor: incomeMinor,
+      expenseMinor: expenseMinor,
+      byCategoryMinor: byCategoryMinor,
       count: snapshot.docs.length,
     );
   });
@@ -198,7 +202,7 @@ class FirestoreTransactionRepository implements TransactionRepository {
   Future<Result<void>> deleteTransaction({
     required String transactionId,
     required String category,
-    required double budgetImpact,
+    required int budgetImpactMinor,
   }) => FirebaseErrorMapper.guard(() async {
     final uid = _requireUid();
     final batch = _firestore.batch();
@@ -209,7 +213,7 @@ class FirestoreTransactionRepository implements TransactionRepository {
       uid: uid,
       // Giving the amount back, so the sign is flipped.
       category: category,
-      delta: -budgetImpact,
+      deltaMinor: -budgetImpactMinor,
     );
 
     await batch.commit();
@@ -226,9 +230,9 @@ class FirestoreTransactionRepository implements TransactionRepository {
     required WriteBatch batch,
     required String uid,
     required String category,
-    required double delta,
+    required int deltaMinor,
   }) async {
-    if (delta == 0) return;
+    if (deltaMinor == 0) return;
 
     final match = await _budgets(uid)
         .where('category', isEqualTo: category)
@@ -239,7 +243,7 @@ class FirestoreTransactionRepository implements TransactionRepository {
     if (match.docs.isEmpty) return;
 
     batch.update(match.docs.first.reference, {
-      'spent': FieldValue.increment(delta),
+      'spentMinor': FieldValue.increment(deltaMinor),
     });
   }
 
@@ -248,7 +252,7 @@ class FirestoreTransactionRepository implements TransactionRepository {
     return TransactionEntity(
       id: data['id'] ?? doc.id,
       merchant: data['merchant'] ?? 'Unknown',
-      amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
+      amountMinor: Money.fromJson(data['amountMinor'] ?? data['amount']),
       dateTime: (data['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
       isIncome: data['isIncome'] ?? false,
       category: data['category'] ?? 'General',
@@ -263,7 +267,7 @@ class FirestoreTransactionRepository implements TransactionRepository {
   Map<String, dynamic> _toMap(TransactionEntity transaction) => {
     'id': transaction.id,
     'merchant': transaction.merchant,
-    'amount': transaction.amount,
+    'amountMinor': transaction.amountMinor,
     'date': Timestamp.fromDate(transaction.dateTime),
     'isIncome': transaction.isIncome,
     'category': transaction.category,
