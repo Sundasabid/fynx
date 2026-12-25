@@ -60,7 +60,6 @@ import 'core/network/token_store.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'data/services/sms_auto_capture_service.dart';
 
@@ -83,7 +82,6 @@ Future<void> _startFynx() async {
   // zone. This call is idempotent and kept only so _startFynx is safe to
   // call directly from a test.
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: ".env");
 
   // Initialize Preferences & Session Storage
   final settingsService = SettingsService();
