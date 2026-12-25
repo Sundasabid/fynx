@@ -48,6 +48,10 @@ import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
         PUBLIC_APP_URL: Joi.string()
           .uri({ scheme: ['http', 'https'] })
           .default('http://localhost:3000'),
+
+        // Where receipt photos are written. A volume in a container; a
+        // relative folder on a laptop.
+        STORAGE_DIR: Joi.string().default('./storage'),
         PORT: Joi.number().default(3000),
         NODE_ENV: Joi.string()
           .valid('development', 'test', 'production')

@@ -1,5 +1,11 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ReceiptsService } from '../receipts/receipts.service';
 import { AiContextService } from './ai-context.service';
 import {
   AiValidationService,
@@ -41,6 +47,7 @@ export class AiService {
     private readonly context: AiContextService,
     private readonly validation: AiValidationService,
     private readonly prisma: PrismaService,
+    private readonly receipts: ReceiptsService,
   ) {}
 
   // ------------------------------------------------------------- chat ---
@@ -97,6 +104,16 @@ export class AiService {
   ): Promise<ExtractionResult> {
     const categories = await this.categoryNames(userId);
 
+    // The photo is read from this user's own storage, by the reference the
+    // upload returned. A caller cannot name somebody else's file: the storage
+    // layer looks only inside the authenticated user's folder.
+    const image = await this.receipts.imageForExtraction(userId, dto.imageUrl);
+    if (!image) {
+      // The upload is a separate request, so a client that skipped it, or
+      // retried an extraction after the receipt was deleted, lands here.
+      throw new NotFoundException('That photo is no longer available');
+    }
+
     const answer = await this.gemini.generateText({
       jsonOnly: true,
       systemInstruction: extractionPrompt(categories),
@@ -104,11 +121,13 @@ export class AiService {
         {
           role: 'user',
           parts: [
+            {
+              inlineData: {
+                mimeType: image.mimeType,
+                data: image.bytes.toString('base64'),
+              },
+            },
             { text: 'Read this receipt.' },
-            // TODO(storage): fetch the uploaded image and pass it as
-            // inlineData. Until the upload endpoint has storage behind it
-            // there is nothing to fetch, so the URL goes in as text.
-            { text: `Image: ${dto.imageUrl}` },
           ],
         },
       ],

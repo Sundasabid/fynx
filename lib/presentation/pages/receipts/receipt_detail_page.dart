@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +7,7 @@ import '../../../domain/entities/receipt.dart';
 import '../../../domain/repositories/receipt_repository.dart';
 import '../../bloc/receipt/receipt_bloc.dart';
 import '../../bloc/receipt/receipt_event.dart';
+import '../../widgets/receipts/receipt_photo.dart';
 import '../../../config/themes/app_colors.dart';
 import 'package:penny/core/money/money.dart';
 
@@ -200,22 +200,7 @@ class _ReceiptDetailView extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(32),
-                child: Image.file(
-                  File(receipt.imagePath),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    color: isDark
-                        ? const Color(0xFF1C252E)
-                        : const Color(0xFFF1F5F9),
-                    child: Center(
-                      child: Icon(
-                        Icons.receipt_long_rounded,
-                        size: 64,
-                        color: isDark ? Colors.white10 : Colors.black12,
-                      ),
-                    ),
-                  ),
-                ),
+                child: ReceiptPhoto(imageReference: receipt.imagePath),
               ),
             ),
             const SizedBox(height: 32),

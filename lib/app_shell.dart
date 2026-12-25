@@ -8,6 +8,7 @@ import 'core/utils/receipt_process_helper.dart';
 import 'core/widgets/bottom_navigation/app_bottom_nav.dart';
 import 'core/widgets/buttons/expandable_fab.dart';
 import 'core/widgets/feedback/app_toast.dart';
+import 'domain/entities/scanned_receipt.dart';
 import 'presentation/bloc/transaction_bloc.dart';
 import 'presentation/bloc/transaction_state.dart';
 
@@ -62,7 +63,7 @@ class _AddTransactionFab extends StatelessWidget {
     return AddTransactionFab(
       onManualEntry: () => context.push(Routes.addExpense),
       onScanReceipt: () async {
-        final result = await context.push<Map<String, dynamic>>(
+        final result = await context.push<ScannedReceipt>(
           Routes.scanReceipt,
         );
         if (result != null && context.mounted) {

@@ -61,3 +61,5 @@ backend/node_modules/
 backend/dist/
 backend/.env
 backend/coverage/
+# Uploaded receipt photos: users' own financial records, never in Git.
+backend/storage/

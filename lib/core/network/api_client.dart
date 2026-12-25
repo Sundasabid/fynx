@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../error/failures.dart';
@@ -77,6 +79,30 @@ class ApiClient {
       cancelToken: cancelToken,
     );
     return _unwrap(response, fromData, path);
+  }
+
+  /// GET for a response that is a file rather than the envelope.
+  ///
+  /// The only such routes are the receipt photos, which are served as image
+  /// bytes with `@RawResponse()` on the server: there is nowhere in a JPEG
+  /// to put `success` and `errors`. Everything else goes through [get] and
+  /// `ApiResponse<T>` (CLAUDE.md §10).
+  Future<Uint8List> getBytes(
+    String path, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _dio.get<List<int>>(
+      path,
+      options: Options(responseType: ResponseType.bytes),
+      cancelToken: cancelToken,
+    );
+
+    final bytes = response.data;
+    if (bytes == null || bytes.isEmpty) {
+      throw ServerFailure(debugDetail: '$path returned no bytes');
+    }
+
+    return Uint8List.fromList(bytes);
   }
 
   Future<T> post<T>(

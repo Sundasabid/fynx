@@ -64,6 +64,9 @@ class FakeApiServer {
     body: {'success': true, 'message': null, 'data': data, 'errors': null},
   );
 
+  /// A file route's answer: the bytes themselves, with no envelope.
+  static ApiReply bytes(List<int> body) => (status: 200, body: body);
+
   /// A failure the server reports, with its own internal wording.
   static ApiReply fail(
     int status, {
@@ -100,6 +103,20 @@ class _Adapter implements HttpClientAdapter {
       ),
     );
     final answer = _server._reply(options);
+
+    // A file route answers with bytes and no envelope — the receipt photos
+    // are the only ones — so a reply whose body is already bytes is sent as
+    // they are rather than JSON-encoded into an array of numbers.
+    if (answer.body case final List<int> bytes) {
+      return ResponseBody.fromBytes(
+        bytes,
+        answer.status,
+        headers: {
+          Headers.contentTypeHeader: ['image/jpeg'],
+        },
+      );
+    }
+
     return ResponseBody.fromString(
       jsonEncode(answer.body),
       answer.status,

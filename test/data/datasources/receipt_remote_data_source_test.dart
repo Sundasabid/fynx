@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/error/failures.dart';
 import 'package:penny/core/error/result.dart';
@@ -87,14 +90,76 @@ void main() {
     });
   });
 
+  group('the photo', () {
+    test('is uploaded as multipart and answered with a reference', () async {
+      final photo = File(
+        '${Directory.systemTemp.createTempSync('fynx-scan').path}/r.jpg',
+      )..writeAsBytesSync(List<int>.filled(2048, 7));
+      addTearDown(() => photo.parent.deleteSync(recursive: true));
+
+      final source = ReceiptRemoteDataSource(
+        (server = FakeApiServer.replying([
+          FakeApiServer.ok({'url': 'receipts/images/abc.jpg'}),
+        ])).client,
+      );
+
+      final reference = await source.uploadImage(photo.path);
+
+      expect(reference, 'receipts/images/abc.jpg');
+      expect(server.lastCall.method, 'POST');
+      expect(server.lastCall.path, '/receipts/images');
+      // Multipart, not base64: base64 would put a third more of the user's
+      // mobile data on the wire for the same photo.
+      expect(server.lastCall.body, isA<FormData>());
+    });
+
+    test('an upload answered without a reference is a ServerFailure', () async {
+      final photo = File(
+        '${Directory.systemTemp.createTempSync('fynx-scan').path}/r.jpg',
+      )..writeAsBytesSync(List<int>.filled(2048, 7));
+      addTearDown(() => photo.parent.deleteSync(recursive: true));
+
+      final source = ReceiptRemoteDataSource(
+        (server = FakeApiServer.replying([
+          FakeApiServer.ok({'stored': true}),
+        ])).client,
+      );
+
+      await expectLater(
+        source.uploadImage(photo.path),
+        throwsA(isA<ServerFailure>()),
+      );
+    });
+
+    test('is read back as bytes, not through the envelope', () async {
+      // The route answers with a JPEG, which has nowhere to put `success`.
+      final r = repo([
+        FakeApiServer.bytes(const [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]),
+      ]);
+
+      final bytes = _value(await r.readReceiptImage('receipts/images/a.jpg'));
+
+      expect(bytes, [0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+      expect(server.lastCall.path, '/receipts/images/a.jpg');
+    });
+
+    test('a photo the server no longer has comes back as a Failure', () async {
+      final r = repo([FakeApiServer.fail(404)]);
+
+      final failure = _failure(
+        await r.readReceiptImage('receipts/images/gone.jpg'),
+      );
+
+      expect(failure, isA<NotFoundFailure>());
+    });
+  });
+
   group('AI extraction', () {
     test('an image the phone no longer has fails as a Failure, not a throw',
         () async {
       final r = repo([FakeApiServer.ok({'url': 'https://cdn.test/u/1.jpg'})]);
 
-      final failure = _failure(
-        await r.extractDetailsWithAI('/tmp/does-not-exist.jpg', const []),
-      );
+      final failure = _failure(await r.scanReceipt('/tmp/does-not-exist.jpg'));
 
       // A path that has gone — cache cleared between picking and scanning —
       // must come back as a Failure with something sayable on it, not as a
@@ -113,7 +178,7 @@ void main() {
 
       Object? thrown;
       try {
-        await source.extractDetails('https://cdn.test/u/1.jpg');
+        await source.extractDetails('receipts/images/u1.jpg');
       } catch (error) {
         thrown = error;
       }
@@ -139,7 +204,7 @@ void main() {
 
       Object? thrown;
       try {
-        await source.extractDetails('https://cdn.test/u/1.jpg');
+        await source.extractDetails('receipts/images/u1.jpg');
       } catch (error) {
         thrown = error;
       }
@@ -165,21 +230,52 @@ void main() {
         ])).client,
       );
 
-      final record = await source.extractDetails('https://cdn.test/u/1.jpg');
+      final record = await source.extractDetails('receipts/images/u1.jpg');
 
-      expect(record['amountMinor'], 125050);
-      // Sent by url, not by re-uploading the image for every read.
-      expect(server.lastCall.json, {'imageUrl': 'https://cdn.test/u/1.jpg'});
+      expect(record.amountMinor, 125050);
+      expect(record.merchant, 'Imtiaz');
+      expect(record.category, 'Grocery');
+      expect(record.dateTime, DateTime.utc(2026, 12, 24, 9, 30).toLocal());
+      // The reference travels back out with the record, because the screen
+      // needs both: the fields to show, and the reference to save.
+      expect(record.imageReference, 'receipts/images/u1.jpg');
+      // Sent by reference, not by re-uploading the photo for every read.
+      expect(server.lastCall.json, {'imageUrl': 'receipts/images/u1.jpg'});
+    });
+
+    test('a record missing an amount or a date fails the read', () async {
+      // Promised on an `extracted` answer, so a missing one means the wire
+      // format moved — worth failing, rather than a zero in the amount field
+      // that someone then confirms.
+      final source = ReceiptRemoteDataSource(
+        (server = FakeApiServer.replying([
+          FakeApiServer.ok({
+            'status': 'extracted',
+            'record': {'merchant': 'Imtiaz', 'category': 'Grocery'},
+          }),
+        ])).client,
+      );
+
+      await expectLater(
+        source.extractDetails('receipts/images/u1.jpg'),
+        throwsA(isA<ServerFailure>()),
+      );
     });
 
     test('the categories are not sent — the server owns that list', () async {
       final source = ReceiptRemoteDataSource(
         (server = FakeApiServer.replying([
-          FakeApiServer.ok({'status': 'extracted', 'record': <String, Object?>{}}),
+          FakeApiServer.ok({
+            'status': 'extracted',
+            'record': {
+              'amountMinor': 1,
+              'dateTime': '2026-12-24T09:30:00.000Z',
+            },
+          }),
         ])).client,
       );
 
-      await source.extractDetails('https://cdn.test/u/1.jpg');
+      await source.extractDetails('receipts/images/u1.jpg');
 
       expect(server.lastCall.json.keys, ['imageUrl']);
     });
@@ -192,7 +288,7 @@ void main() {
       );
 
       await expectLater(
-        source.extractDetails('https://cdn.test/u/1.jpg'),
+        source.extractDetails('receipts/images/u1.jpg'),
         throwsA(isA<ServerFailure>()),
       );
     });

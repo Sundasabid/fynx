@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -16,6 +15,8 @@ import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/pagination/paginated_list_view.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/receipt.dart';
+import '../../../domain/entities/scanned_receipt.dart';
+import '../../widgets/receipts/receipt_photo.dart';
 import '../../../domain/repositories/receipt_repository.dart';
 
 import 'package:go_router/go_router.dart';
@@ -48,7 +49,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
   }
 
   Future<void> _openScanner() async {
-    final result = await context.push<Map<String, dynamic>>(
+    final result = await context.push<ScannedReceipt>(
       Routes.scanReceipt,
     );
     if (result != null && mounted) {
@@ -200,20 +201,7 @@ class _ReceiptCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.file(
-                      File(receipt.imagePath),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: isDark
-                            ? const Color(0xFF1C252E)
-                            : const Color(0xFFF1F5F9),
-                        child: Icon(
-                          Icons.receipt_long_rounded,
-                          size: AppIconSize.lg,
-                          color: isDark ? Colors.white24 : Colors.black12,
-                        ),
-                      ),
-                    ),
+                    ReceiptPhoto(imageReference: receipt.imagePath),
                     Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(

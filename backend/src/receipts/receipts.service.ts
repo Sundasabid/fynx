@@ -1,9 +1,21 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Receipt } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildPage, decodeCursor } from '../common/pagination/cursor';
 import { PageQueryDto, PageResult, resolveLimit } from '../common/pagination/page.dto';
 import { CreateReceiptDto } from './dto/receipt.dto';
+import { checkReceiptImage } from './receipt-images';
+import {
+  imageReference,
+  parseImageReference,
+  ReceiptStorageService,
+  StoredImageBytes,
+} from './receipt-storage.service';
 
 /** The gallery's header figures, which the app could not compute before. */
 export interface ReceiptTotals {
@@ -13,7 +25,10 @@ export interface ReceiptTotals {
 
 @Injectable()
 export class ReceiptsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: ReceiptStorageService,
+  ) {}
 
   async page(
     userId: string,
@@ -85,11 +100,70 @@ export class ReceiptsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    // Read the path before the row goes, so the file can be found afterwards.
+    const receipt = await this.prisma.receipt.findFirst({
+      where: { id, userId },
+      select: { imagePath: true },
+    });
+    if (!receipt) throw new NotFoundException('Receipt not found');
+
     const deleted = await this.prisma.receipt.deleteMany({
       where: { id, userId },
     });
     if (deleted.count === 0) throw new NotFoundException('Receipt not found');
-    // TODO(storage): delete the uploaded image too, once the upload
-    // endpoint has a storage backend behind it.
+
+    // Deleting a receipt deletes its photo. A row removed while its image
+    // stays on disk is the user's own financial record kept after they asked
+    // for it to go.
+    const stored = parseImageReference(receipt.imagePath);
+    if (stored) {
+      await this.storage.remove(userId, stored.id, stored.extension);
+    }
+  }
+
+  // ------------------------------------------------------------ images ---
+
+  /**
+   * Stores one uploaded photo.
+   *
+   * The reference returned is relative (`receipts/images/<id>.<ext>`), not an
+   * absolute URL: moving this server to another host should not invalidate
+   * every receipt already saved.
+   */
+  async storeImage(
+    userId: string,
+    bytes?: Buffer,
+  ): Promise<{ url: string }> {
+    if (!bytes) {
+      throw new BadRequestException('No photo was uploaded.');
+    }
+
+    const check = checkReceiptImage(bytes);
+    if (!check.ok) throw new HttpException(check.message, check.status);
+
+    const stored = await this.storage.save(userId, bytes, check.extension);
+    return { url: imageReference(stored) };
+  }
+
+  /** Reads back one of this user's photos, by its `<id>.<ext>` filename. */
+  async readImage(
+    userId: string,
+    file: string,
+  ): Promise<StoredImageBytes | null> {
+    const stored = parseImageReference(`receipts/images/${file}`);
+    if (!stored) return null;
+
+    return this.storage.read(userId, stored.id, stored.extension);
+  }
+
+  /** The bytes behind a receipt's stored reference, for the extractor. */
+  async imageForExtraction(
+    userId: string,
+    reference: string,
+  ): Promise<StoredImageBytes | null> {
+    const stored = parseImageReference(reference);
+    if (!stored) return null;
+
+    return this.storage.read(userId, stored.id, stored.extension);
   }
 }

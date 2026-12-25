@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import '../../core/error/result.dart';
 import '../../core/pagination/paginated.dart';
 import '../entities/receipt.dart';
+import '../entities/scanned_receipt.dart';
 
 abstract class ReceiptRepository {
   Future<Result<void>> saveReceipt(ReceiptEntity receipt);
@@ -22,8 +25,22 @@ abstract class ReceiptRepository {
 
   Future<Result<String>> extractTextFromReceipt(String imageRef);
 
-  Future<Result<Map<String, dynamic>>> extractDetailsWithAI(
-    String imagePath,
-    List<String> availableCategories,
-  );
+  /// Stores the photo and reads the receipt's fields off it.
+  ///
+  /// One call, because the two halves are useless apart: the extractor reads
+  /// the stored photo rather than an upload of its own, so a photo taken once
+  /// is sent once however many times it is read.
+  ///
+  /// The user's categories are not a parameter. The server reads this user's
+  /// own list and refuses a category outside it, which a client cannot widen
+  /// (audit H4).
+  Future<Result<ScannedReceipt>> scanReceipt(String localImagePath);
+
+  /// The bytes of a stored receipt photo, for showing it on screen.
+  ///
+  /// Fetched through the repository rather than by a URL an image widget
+  /// loads itself, because the route is authenticated and the access token
+  /// rotates: the one place that knows about tokens stays the HTTP client's
+  /// interceptor, and no widget has to be told about them (CLAUDE.md §4).
+  Future<Result<Uint8List>> readReceiptImage(String imageReference);
 }

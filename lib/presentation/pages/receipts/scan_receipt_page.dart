@@ -5,6 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/error/result.dart';
+import '../../../core/money/money.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../domain/entities/scanned_receipt.dart';
 import '../../../domain/repositories/receipt_repository.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
@@ -22,7 +25,15 @@ class ScanReceiptPage extends StatefulWidget {
 class _ScanReceiptPageState extends State<ScanReceiptPage>
     with SingleTickerProviderStateMixin {
   ScanStage _stage = ScanStage.idle;
-  String? _imagePath;
+
+  /// The photo on this phone, shown in the review stage.
+  String? _localImagePath;
+
+  /// Where the server stored it. This, not the path above, is what goes on
+  /// the receipt: a device path points at a file only this installation can
+  /// see, so every saved receipt broke on a reinstall (audit H10).
+  String? _imageReference;
+
   String? _error;
 
   // Extracted Data (Editable)
@@ -52,7 +63,6 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
 
   Future<void> _scan() async {
     final repo = context.read<ReceiptRepository>();
-    final categoryBloc = context.read<CategoryBloc>();
 
     // 1. Pick/Scan Image
     final String imagePath;
@@ -70,24 +80,22 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
         return;
     }
 
-    _imagePath = imagePath;
+    _localImagePath = imagePath;
     if (!mounted) return;
     setState(() {
       _stage = ScanStage.processing;
       _error = null;
     });
 
-    // 2. AI Extraction
-    final categoryNames = categoryBloc.state.categories
-        .map((c) => c.name)
-        .toList();
-    final extracted = await repo.extractDetailsWithAI(imagePath, categoryNames);
+    // 2. Store the photo and read its fields. One call: the extractor reads
+    // the stored photo, so it is uploaded once however many times it is read.
+    final scanned = await repo.scanReceipt(imagePath);
 
     if (!mounted) return;
 
     // The repository already turned any provider error into a Failure, so
     // the screen shows its short message and never the raw text (audit H2).
-    if (extracted case Err(:final failure)) {
+    if (scanned case Err(:final failure)) {
       setState(() {
         _stage = ScanStage.error;
         _error = failure.userMessage;
@@ -95,31 +103,44 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
       return;
     }
 
-    // Map results to controllers for Review Stage
-    final data = extracted.valueOr(const {});
-    final rawAmount = data['amount'] ?? data['totalAmount'] ?? 0.0;
-    _merchantController.text = data['merchantName'] ?? 'Unknown';
-    _amountController.text = (rawAmount is num) ? rawAmount.toString() : '0.0';
-    _selectedCategory = data['category'] ?? 'other';
-
-    final rawDate = data['date'];
-    if (rawDate is String) {
-      _selectedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
-    }
+    final receipt = (scanned as Ok<ScannedReceipt>).value;
+    _imageReference = receipt.imageReference;
+    _merchantController.text = receipt.merchant;
+    _amountController.text = Money.toInput(receipt.amountMinor);
+    // The server already matched the category against this user's own list,
+    // so it is in the dropdown; the fallback is for an older stored receipt.
+    _selectedCategory = receipt.category.isEmpty ? 'other' : receipt.category;
+    _selectedDate = receipt.dateTime;
 
     setState(() => _stage = ScanStage.review);
   }
 
   void _onConfirm() {
-    final amount = double.tryParse(_amountController.text) ?? 0.0;
+    final amountMinor = Money.tryParse(_amountController.text);
+    final merchant = _merchantController.text.trim();
+    final reference = _imageReference;
 
-    Navigator.of(context).pop({
-      'imagePath': _imagePath,
-      'merchantName': _merchantController.text.trim(),
-      'amount': amount,
-      'category': _selectedCategory,
-      'dateTime': _selectedDate,
-    });
+    // The confirm button is only shown in the review stage, which is only
+    // reached once the photo is stored — but the amount is editable, and an
+    // empty or nonsense one must not travel as a zero.
+    if (amountMinor == null || amountMinor <= 0 || reference == null) {
+      AppToast.warning(context, 'Please enter a valid amount.');
+      return;
+    }
+    if (merchant.isEmpty) {
+      AppToast.warning(context, 'Please enter who you paid.');
+      return;
+    }
+
+    Navigator.of(context).pop(
+      ScannedReceipt(
+        imageReference: reference,
+        merchant: merchant,
+        category: _selectedCategory,
+        amountMinor: amountMinor,
+        dateTime: _selectedDate,
+      ),
+    );
   }
 
   @override
@@ -267,15 +288,17 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Receipt Preview
-          if (_imagePath != null)
+          // The photo still on this phone, not the stored copy: the user
+          // just took it, so a round trip to fetch it back would be a wait
+          // for a picture already on screen a moment ago.
+          if (_localImagePath != null)
             Container(
               height: 200,
               width: double.infinity,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
                 image: DecorationImage(
-                  image: FileImage(File(_imagePath!)),
+                  image: FileImage(File(_localImagePath!)),
                   fit: BoxFit.cover,
                 ),
                 boxShadow: [

@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../../core/error/failures.dart';
 import '../../core/network/api_client.dart';
 import '../../core/pagination/paginated.dart';
+import '../../domain/entities/scanned_receipt.dart';
 import '../models/page_envelope.dart';
 import '../models/receipt_dto.dart';
 
@@ -42,11 +45,12 @@ class ReceiptRemoteDataSource {
   Future<void> remove(String id) =>
       _client.send('/receipts/$id', method: 'DELETE');
 
-  /// Uploads the image and returns the durable URL to store on the receipt.
+  /// Uploads the photo and returns the reference to store on the receipt.
   ///
   /// This is the fix for audit H10 — a device path in the database leaves
-  /// every receipt image behind on a reinstall. Multipart, so the bytes do
-  /// not pass through a base64 string the size of the file.
+  /// every receipt image behind on a reinstall, because the path points at a
+  /// file only that installation of the app could see. Multipart, so the
+  /// bytes do not pass through a base64 string a third larger than the file.
   Future<String> uploadImage(String localPath) async {
     final form = FormData.fromMap({
       'image': await MultipartFile.fromFile(localPath),
@@ -65,21 +69,29 @@ class ReceiptRemoteDataSource {
     );
   }
 
-  /// Asks the server to read the receipt's fields off the uploaded image.
+  /// The bytes of a stored photo.
+  ///
+  /// The route is authenticated, so this goes through the same client as
+  /// everything else and the auth interceptor attaches and refreshes the
+  /// token. An image widget pointed at the URL would have to carry a token
+  /// of its own and would break silently when it expired.
+  Future<Uint8List> imageBytes(String reference) =>
+      _client.getBytes('/$reference');
+
+  /// Asks the server to read the receipt's fields off the stored photo.
   ///
   /// The categories are not sent: the server clamps the result to this
   /// user's own categories and validates the amount and the date, rejecting
-  /// rather than coercing (audit H4). That validation does not exist on the
-  /// app's receipt path today, which is a live bug this endpoint closes.
-  Future<Map<String, dynamic>> extractDetails(String imageUrl) {
-    return _client.post<Map<String, dynamic>>(
+  /// rather than coercing (audit H4).
+  Future<ScannedReceipt> extractDetails(String imageReference) {
+    return _client.post<ScannedReceipt>(
       '/ai/receipts/extract',
-      body: {'imageUrl': imageUrl},
-      fromData: _extraction,
+      body: {'imageUrl': imageReference},
+      fromData: (data) => _extraction(data, imageReference),
     );
   }
 
-  static Map<String, dynamic> _extraction(Object? data) {
+  static ScannedReceipt _extraction(Object? data, String imageReference) {
     if (data is! Map<String, dynamic>) {
       throw ServerFailure(
         debugDetail: 'extraction was ${data.runtimeType}, not an object',
@@ -87,7 +99,10 @@ class ReceiptRemoteDataSource {
     }
 
     return switch (data['status']) {
-      'extracted' => (data['record'] as Map).cast<String, dynamic>(),
+      'extracted' => _record(
+        (data['record'] as Map).cast<String, dynamic>(),
+        imageReference,
+      ),
       // A photo of something that is not a receipt. The screen asks for
       // another picture rather than showing an error about the model.
       'notATransaction' => throw ValidationFailure(
@@ -103,5 +118,32 @@ class ReceiptRemoteDataSource {
         debugDetail: 'unknown extraction status: $unknown',
       ),
     };
+  }
+
+  /// Reads the validated record strictly.
+  ///
+  /// Every field is one the server promises on an `extracted` answer, so a
+  /// missing or mistyped one means the wire format changed — which is worth
+  /// a failure, not a zero in an amount field somebody then confirms.
+  static ScannedReceipt _record(
+    Map<String, dynamic> record,
+    String imageReference,
+  ) {
+    final amountMinor = record['amountMinor'];
+    final dateTime = DateTime.tryParse(record['dateTime'] as String? ?? '');
+
+    if (amountMinor is! int || dateTime == null) {
+      throw ServerFailure(
+        debugDetail: 'extracted receipt was missing an amount or a date',
+      );
+    }
+
+    return ScannedReceipt(
+      imageReference: imageReference,
+      merchant: record['merchant'] as String? ?? '',
+      category: record['category'] as String? ?? '',
+      amountMinor: amountMinor,
+      dateTime: dateTime.toLocal(),
+    );
   }
 }

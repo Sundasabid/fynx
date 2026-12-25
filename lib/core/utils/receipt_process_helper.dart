@@ -6,43 +6,33 @@ import '../../presentation/bloc/receipt/receipt_event.dart';
 import '../../presentation/bloc/transaction_bloc.dart';
 import '../../presentation/bloc/transaction_event.dart';
 import '../../domain/entities/transaction.dart';
+import '../../domain/entities/scanned_receipt.dart';
 import '../widgets/feedback/app_toast.dart';
 import 'package:uuid/uuid.dart';
 import 'app_logger.dart';
-import 'package:penny/core/money/money.dart';
 
 class ReceiptProcessHelper {
-  static void processScanResult(BuildContext context, Map<String, dynamic> result) {
-    if (result.isEmpty) return;
-
+  /// Saves a confirmed scan as a receipt and as a transaction.
+  ///
+  /// Takes the typed result the review screen produced rather than a map of
+  /// loose keys. The map it used to take was read with three different
+  /// spellings of every field and a default for each — so a key the server
+  /// renamed would silently become "Unknown Merchant" and an amount of zero
+  /// instead of failing where someone would notice (CLAUDE.md §5).
+  static void processScanResult(BuildContext context, ScannedReceipt result) {
     // Show immediate feedback to user
     AppToast.loading(context, 'Processing your receipt...');
 
-    // The merchant name is the user's own financial data, so only its shape
-    // is logged, never the value (audit L9).
-    AppLogger.debug(
-      'receipt',
-      'logging scan result with ${result.length} fields',
-    );
+    // The merchant name is the user's own financial data, so only the fact
+    // of the scan is logged, never the value (audit L9).
+    AppLogger.debug('receipt', 'saving a confirmed scan');
 
     final receiptId = const Uuid().v4();
-    final imagePath = result['imagePath'] as String;
-    
-    // Support both AI generator keys and fallback scanner keys
-    final merchantName = (result['merchantName'] as String?)?.trim().isNotEmpty == true
-        ? (result['merchantName'] as String)
-        : 'Unknown Merchant';
-    
-    // The scanner reports major units, as the AI read them off the
-    // receipt, so convert once here at the edge.
-    final rawAmount = result['amount'] ?? result['totalAmount'];
-    final amountMinor = rawAmount is num ? Money.fromMajor(rawAmount) : 0;
-    
-    final category = (result['category'] as String?)?.trim().isNotEmpty == true
-        ? (result['category'] as String)
-        : 'other';
-    
-    final dateTime = (result['dateTime'] as DateTime?) ?? DateTime.now();
+    final imagePath = result.imageReference;
+    final merchantName = result.merchant;
+    final amountMinor = result.amountMinor;
+    final category = result.category;
+    final dateTime = result.dateTime;
 
     // 1. Add to Receipt Bloc (Gallery). SaveReceiptRequested's handler
     // already reloads and re-emits the receipt list itself on success —

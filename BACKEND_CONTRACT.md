@@ -319,15 +319,43 @@ on signup or on first `GET`. Duplicate name for the same user and type → 409.
 | GET | `/receipts` | `getReceiptPage` (paginated) |
 | GET | `/receipts/:id` | `getReceiptById` — the detail route is reached by id |
 | DELETE | `/receipts/:id` | `deleteReceipt` |
-| POST | `/receipts/images` | **new** — image upload, multipart |
-| POST | `/ai/receipts/extract` | `extractDetailsWithAI` — see §3 |
+| POST | `/receipts/images` | image upload, multipart; answers `{url}` |
+| GET | `/receipts/images/:file` | the stored photo's bytes |
+| POST | `/ai/receipts/extract` | `scanReceipt`'s second half — see §3 |
 
-**`POST /receipts/images` fixes audit H10.** Today `ReceiptEntity.imagePath`
-is a device-local file path stored in the database, so every receipt image is
-lost on reinstall, cache clear or a new device, leaving a row pointing at
-nothing. The upload returns a durable URL (or a storage key the app resolves
-through a signed-URL endpoint) and `imagePath` becomes that. Enforce a
-content-type allow-list and a size cap; the app compresses before sending.
+**This is audit H10.** `ReceiptEntity.imagePath` used to hold a device-local
+file path, so every receipt image was lost on reinstall, cache clear or a new
+phone, leaving a row pointing at nothing.
+
+It now holds a **relative reference** — `receipts/images/<uuid>.<ext>` — not
+an absolute URL, so moving the server to another host does not invalidate
+every receipt already saved.
+
+- **The bytes decide the format, not the upload.** The first bytes are
+  sniffed and the file is stored and served as what it actually is, so a PNG
+  uploaded as `image/jpeg` does not end up as a file whose contents and
+  content type disagree. SVG is refused: it is a document that can carry
+  script, and it would be served from this server's own origin.
+- **The server names the file**, never the upload: a client-supplied filename
+  is the other way files end up stored as something they are not.
+- **Ownership is structural.** A photo lives under its owner's user id, and
+  the serve route only ever looks inside the authenticated caller's folder —
+  so an id belonging to someone else is simply not found, and there is no
+  ownership check to forget. An unguessable id would not have been enough on
+  its own (CLAUDE.md §8).
+- **No request path is ever joined onto the storage root.** Every segment is
+  either the authenticated user's id or an id the server generated, and both
+  are checked against a UUID pattern before the filesystem is touched.
+- **Deleting a receipt deletes its photo**, best effort: the row has already
+  gone, and failing the delete would leave the user looking at a receipt they
+  asked to remove.
+- **The app fetches a photo through its HTTP client**, not by handing a URL to
+  an image widget: the route is authenticated and the access token rotates, so
+  the one place that knows about tokens stays the interceptor.
+
+The extractor reads the stored photo and passes it to the model as image data.
+The app therefore uploads once and extracts by reference, so a photo taken
+once is sent once however many times it is read.
 
 `pickReceiptImage` and `extractTextFromReceipt` stay on the device — they are
 the image picker and on-device OCR.

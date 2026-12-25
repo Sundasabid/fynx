@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import '../../core/error/result.dart';
 import '../../core/pagination/paginated.dart';
 import '../../domain/entities/receipt.dart';
+import '../../domain/entities/scanned_receipt.dart';
 import '../../domain/repositories/receipt_repository.dart';
 import '../datasources/receipt_remote_data_source.dart';
 import '../datasources/receipt_scanner_data_source.dart';
@@ -63,18 +66,18 @@ class ApiReceiptRepository implements ReceiptRepository {
       _scanner.extractText(imageRef);
 
   @override
-  Future<Result<Map<String, dynamic>>> extractDetailsWithAI(
-    String imagePath,
-    List<String> availableCategories,
-  ) {
-    // `availableCategories` is ignored: the server reads this user's own
-    // categories and clamps to them, which a client cannot widen (audit H4).
-    // The parameter stays until the Firestore implementation goes.
+  Future<Result<ScannedReceipt>> scanReceipt(String localImagePath) {
     return DioErrorMapper.guard(() async {
-      // Upload first: the extractor reads the stored image, not an upload of
-      // its own, so one photo is sent once however many times it is read.
-      final imageUrl = await _remote.uploadImage(imagePath);
-      return _remote.extractDetails(imageUrl);
+      // Upload first: the extractor reads the stored photo, not an upload of
+      // its own, so one photo is sent once however many times it is read —
+      // and the reference comes back whether or not the extraction then
+      // finds a receipt in it.
+      final reference = await _remote.uploadImage(localImagePath);
+      return _remote.extractDetails(reference);
     });
   }
+
+  @override
+  Future<Result<Uint8List>> readReceiptImage(String imageReference) =>
+      DioErrorMapper.guard(() => _remote.imageBytes(imageReference));
 }
