@@ -8,8 +8,7 @@ import '../error/dio_error_mapper.dart';
 
 /// [AuthRepository] over the REST API.
 class ApiAuthRepository implements AuthRepository {
-  ApiAuthRepository(this._remote, {Uuid uuid = const Uuid()})
-    : _uuid = uuid;
+  ApiAuthRepository(this._remote, {this._uuid = const Uuid()});
 
   final AuthRemoteDataSource _remote;
   final Uuid _uuid;

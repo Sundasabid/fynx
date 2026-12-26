@@ -17,12 +17,10 @@ import 'token_store.dart';
 /// sign-out, decided in one place, however many requests were in flight.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
-    required TokenStore tokens,
-    required Dio refreshClient,
-    required Future<void> Function() onSessionExpired,
-  }) : _tokens = tokens,
-       _refreshClient = refreshClient,
-       _onSessionExpired = onSessionExpired;
+    required this._tokens,
+    required this._refreshClient,
+    required this._onSessionExpired,
+  });
 
   final TokenStore _tokens;
 

@@ -18,8 +18,8 @@ import '../models/receipt_dto.dart';
 class ApiReceiptRepository implements ReceiptRepository {
   const ApiReceiptRepository(
     this._remote, {
-    ReceiptScannerDataSource scanner = const ReceiptScannerDataSource(),
-  }) : _scanner = scanner;
+    this._scanner = const ReceiptScannerDataSource(),
+  });
 
   final ReceiptRemoteDataSource _remote;
   final ReceiptScannerDataSource _scanner;

@@ -7,15 +7,13 @@ import '../../../core/services/settings_service.dart';
 class ThemeBloc extends Bloc<ThemeEvent, ThemeState> {
   final SettingsService _settingsService;
 
-  ThemeBloc({required SettingsService settingsService}) 
-    : _settingsService = settingsService,
-      super(const ThemeState(ThemeMode.light)) {
-    
+  ThemeBloc({required this._settingsService})
+    : super(const ThemeState(ThemeMode.light)) {
     on<ToggleThemeRequested>((event, emit) async {
       final newMode = state.themeMode == ThemeMode.light
           ? ThemeMode.dark
           : ThemeMode.light;
-      
+
       await _settingsService.setThemeMode(newMode);
       emit(ThemeState(newMode));
     });

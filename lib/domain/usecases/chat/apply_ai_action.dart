@@ -22,14 +22,11 @@ import '../../repositories/transaction_repository.dart';
 /// as to anything a person typed. The assistant gets no shortcut.
 class ApplyAiAction {
   const ApplyAiAction({
-    required TransactionRepository transactions,
-    required BudgetRepository budgets,
-    required AuthRepository auth,
-    Uuid uuid = const Uuid(),
-  }) : _transactions = transactions,
-       _budgets = budgets,
-       _auth = auth,
-       _uuid = uuid;
+    required this._transactions,
+    required this._budgets,
+    required this._auth,
+    this._uuid = const Uuid(),
+  });
 
   final TransactionRepository _transactions;
   final BudgetRepository _budgets;

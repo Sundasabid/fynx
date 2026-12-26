@@ -13,9 +13,7 @@ import '../models/user_dto.dart';
 /// the pair and pushes the profile, sign-out clears it and pushes null, and
 /// every `/me` write pushes the profile the endpoint returned.
 class AuthRemoteDataSource {
-  AuthRemoteDataSource({required ApiClient client, required TokenStore tokens})
-    : _client = client,
-      _tokens = tokens;
+  AuthRemoteDataSource({required this._client, required this._tokens});
 
   final ApiClient _client;
   final TokenStore _tokens;
@@ -97,10 +95,7 @@ class AuthRemoteDataSource {
       fromData: _tokenPair,
     );
 
-    await _tokens.save(
-      accessToken: pair.access,
-      refreshToken: pair.refresh,
-    );
+    await _tokens.save(accessToken: pair.access, refreshToken: pair.refresh);
 
     // One round trip more than putting the profile in the login response,
     // and one fewer place for the profile's shape to live.
@@ -118,7 +113,10 @@ class AuthRemoteDataSource {
     final refreshToken = await _tokens.readRefreshToken();
     try {
       if (refreshToken != null) {
-        await _client.send('/auth/logout', body: {'refreshToken': refreshToken});
+        await _client.send(
+          '/auth/logout',
+          body: {'refreshToken': refreshToken},
+        );
       }
     } catch (error) {
       AppLogger.error('auth', 'logout call failed; clearing anyway', error);

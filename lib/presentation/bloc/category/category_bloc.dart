@@ -11,9 +11,8 @@ import 'category_event.dart';
 import 'category_state.dart';
 
 class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
-  CategoryBloc({required CategoryRepository categoryRepository})
-    : _categoryRepository = categoryRepository,
-      super(const CategoryState()) {
+  CategoryBloc({required this._categoryRepository})
+    : super(const CategoryState()) {
     on<LoadCategoriesRequested>(_onLoadCategories);
     on<AddCategoryRequested>(_onAddCategory);
     on<UpdateCategoryRequested>(_onUpdateCategory);
@@ -62,9 +61,7 @@ class CategoryBloc extends Bloc<CategoryEvent, CategoryState> {
   }
 
   void _onCategoriesError(CategoriesError event, Emitter<CategoryState> emit) {
-    emit(
-      state.copyWith(status: CategoryStatus.error, failure: event.failure),
-    );
+    emit(state.copyWith(status: CategoryStatus.error, failure: event.failure));
   }
 
   Future<void> _onAddCategory(

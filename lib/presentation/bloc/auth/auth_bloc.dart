@@ -10,12 +10,8 @@ import 'auth_event.dart';
 import 'auth_state.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc({
-    required AuthRepository authRepository,
-    required SettingsService settingsService,
-  }) : _authRepository = authRepository,
-       _settingsService = settingsService,
-       super(const AuthState.unknown()) {
+  AuthBloc({required this._authRepository, required this._settingsService})
+    : super(const AuthState.unknown()) {
     on<AuthUserChanged>(_onUserChanged);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthSignupRequested>(_onSignupRequested);

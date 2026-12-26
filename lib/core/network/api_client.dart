@@ -20,7 +20,7 @@ import 'token_store.dart';
 /// `DioErrorMapper.guard`, which turns a `DioException` into the right
 /// [Failure]. Catching here would mean deciding twice.
 class ApiClient {
-  ApiClient({required Dio dio}) : _dio = dio;
+  ApiClient({required this._dio});
 
   /// Builds the configured client, including its auth interceptor.
   ///
@@ -87,10 +87,7 @@ class ApiClient {
   /// bytes with `@RawResponse()` on the server: there is nowhere in a JPEG
   /// to put `success` and `errors`. Everything else goes through [get] and
   /// `ApiResponse<T>` (CLAUDE.md §10).
-  Future<Uint8List> getBytes(
-    String path, {
-    CancelToken? cancelToken,
-  }) async {
+  Future<Uint8List> getBytes(String path, {CancelToken? cancelToken}) async {
     final response = await _dio.get<List<int>>(
       path,
       options: Options(responseType: ResponseType.bytes),

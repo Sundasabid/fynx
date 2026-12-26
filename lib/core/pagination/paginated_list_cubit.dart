@@ -7,9 +7,8 @@ import 'paginated.dart';
 
 /// Fetches one page. Supplied by whoever owns the data (a use case or a
 /// repository method), so this cubit never knows where rows come from.
-typedef PageFetcher<T> = Future<Result<PageResult<T>>> Function(
-  PageRequest request,
-);
+typedef PageFetcher<T> =
+    Future<Result<PageResult<T>>> Function(PageRequest request);
 
 /// Where a paginated list currently stands.
 enum PaginatedStatus {
@@ -109,11 +108,9 @@ class PaginatedListState<T> extends Equatable {
 /// page loads for the same cursor.
 class PaginatedListCubit<T> extends Cubit<PaginatedListState<T>> {
   PaginatedListCubit({
-    required PageFetcher<T> fetch,
-    int pageSize = PageRequest.defaultPageSize,
-  }) : _fetch = fetch,
-       _pageSize = pageSize,
-       super(PaginatedListState<T>());
+    required this._fetch,
+    this._pageSize = PageRequest.defaultPageSize,
+  }) : super(PaginatedListState<T>());
 
   final PageFetcher<T> _fetch;
   final int _pageSize;
@@ -211,10 +208,7 @@ class PaginatedListCubit<T> extends Cubit<PaginatedListState<T>> {
           } else {
             // Keep the rows already loaded and put the error at the bottom.
             emit(
-              state.copyWith(
-                nextPageFailure: failure,
-                isLoadingMore: false,
-              ),
+              state.copyWith(nextPageFailure: failure, isLoadingMore: false),
             );
           }
       }

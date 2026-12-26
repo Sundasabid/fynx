@@ -13,16 +13,12 @@ import '../models/page_envelope.dart';
 /// belongs in a paginated data source, not here.
 class BoundedCollectionDataSource<D> {
   const BoundedCollectionDataSource({
-    required ApiClient client,
-    required String path,
-    required D Function(Map<String, dynamic> row) fromJson,
-    required Map<String, dynamic> Function(D dto) toJson,
-    required String Function(D dto) idOf,
-  }) : _client = client,
-       _path = path,
-       _fromJson = fromJson,
-       _toJson = toJson,
-       _idOf = idOf;
+    required this._client,
+    required this._path,
+    required this._fromJson,
+    required this._toJson,
+    required this._idOf,
+  });
 
   final ApiClient _client;
 
