@@ -62,6 +62,17 @@ dependencies:
   freezed_annotation: ^3.1.0
   json_annotation: ^4.9.0
 
+  # Shrinking a receipt photo before it is uploaded (audit H5). All three
+  # were already in the tree as transitive dependencies of `pdf` and `dio`;
+  # they are declared here because the app imports them directly, and a
+  # transitive dependency can disappear when its parent is upgraded.
+  #
+  # `image` is pure Dart, so the work runs inside `Isolate.run` with no
+  # platform channel and nothing new on the native side.
+  image: ^4.10.1
+  mime: ^2.0.0
+  path: ^1.9.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

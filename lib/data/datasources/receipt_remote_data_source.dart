@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../core/error/failures.dart';
 import '../../core/network/api_client.dart';
 import '../../core/pagination/paginated.dart';
+import '../../core/utils/image_compressor.dart';
 import '../../domain/entities/scanned_receipt.dart';
 import '../models/page_envelope.dart';
 import '../models/receipt_dto.dart';
@@ -51,22 +52,42 @@ class ReceiptRemoteDataSource {
   /// every receipt image behind on a reinstall, because the path points at a
   /// file only that installation of the app could see. Multipart, so the
   /// bytes do not pass through a base64 string a third larger than the file.
+  ///
+  /// The photo is shrunk first, on another isolate, and the part carries the
+  /// type the file actually is rather than a guess (audit H5).
   Future<String> uploadImage(String localPath) async {
-    final form = FormData.fromMap({
-      'image': await MultipartFile.fromFile(localPath),
-    });
+    final image = await ImageCompressor.compress(localPath);
 
-    return _client.post<String>(
-      '/receipts/images',
-      body: form,
-      fromData: (data) {
-        final url = data is Map ? data['url'] : null;
-        if (url is! String || url.isEmpty) {
-          throw ServerFailure(debugDetail: 'upload returned no url');
-        }
-        return url;
-      },
-    );
+    try {
+      final form = FormData.fromMap({
+        'image': await MultipartFile.fromFile(
+          image.path,
+          // Without this dio sends application/octet-stream, which tells the
+          // server nothing about what it is storing.
+          contentType: DioMediaType.parse(image.mimeType),
+          // The temporary copy's name means nothing to anyone. The file the
+          // user chose keeps its own.
+          filename: image.isTemporary ? 'receipt.jpg' : null,
+        ),
+      });
+
+      return await _client.post<String>(
+        '/receipts/images',
+        body: form,
+        fromData: (data) {
+          final url = data is Map ? data['url'] : null;
+          if (url is! String || url.isEmpty) {
+            throw ServerFailure(debugDetail: 'upload returned no url');
+          }
+          return url;
+        },
+      );
+    } finally {
+      // Whether the upload worked or not: the copy has no other purpose, and
+      // it is a photo of someone's spending sitting in a shared temp
+      // directory.
+      await image.dispose();
+    }
   }
 
   /// The bytes of a stored photo.

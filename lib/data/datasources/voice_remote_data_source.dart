@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import '../../core/error/failures.dart';
 import '../../core/network/api_client.dart';
@@ -25,7 +27,7 @@ class VoiceRemoteDataSource {
   Future<ExtractedTransaction> extract({
     required List<int> audioBytes,
     required String mimeType,
-  }) {
+  }) async {
     if (audioBytes.isEmpty) {
       throw ValidationFailure(
         message: "That recording came out empty. Try again.",
@@ -39,11 +41,19 @@ class VoiceRemoteDataSource {
       );
     }
 
+    // On another isolate: base64 of a four-megabyte recording is several
+    // megabytes of string building, and the screen that called this is
+    // showing a recording animation while it happens (audit M8,
+    // CLAUDE.md §1).
+    final encoded = await Isolate.run(
+      () => base64Encode(Uint8List.fromList(audioBytes)),
+    );
+
     return _client.post<ExtractedTransaction>(
       '/ai/voice/extract',
       // base64 rather than multipart: the payload is small, and the one
       // endpoint on the other side wants JSON like every other AI route.
-      body: {'audio': base64Encode(audioBytes), 'mimeType': mimeType},
+      body: {'audio': encoded, 'mimeType': mimeType},
       fromData: _extracted,
     );
   }
