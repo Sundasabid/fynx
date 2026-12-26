@@ -160,6 +160,7 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
         ),
         centerTitle: true,
         leading: IconButton(
+          tooltip: 'Close the scanner',
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),

@@ -52,7 +52,9 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
         setState(() {
           _receipt = value;
           _isLoading = false;
-          _errorMessage = value == null ? 'That receipt is no longer here.' : null;
+          _errorMessage = value == null
+              ? 'That receipt is no longer here.'
+              : null;
         });
       case Err(:final failure):
         setState(() {
@@ -170,6 +172,7 @@ class _ReceiptDetailView extends StatelessWidget {
         ),
         actions: [
           IconButton(
+            tooltip: 'Delete this receipt',
             icon: const Icon(
               Icons.delete_outline_rounded,
               color: Colors.redAccent,

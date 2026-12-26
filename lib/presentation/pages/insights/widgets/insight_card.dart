@@ -116,23 +116,32 @@ class InsightCard extends StatelessWidget {
           ),
 
           // --- DISMISS BUTTON (X) ---
+          // An IconButton rather than a GestureDetector around a padded
+          // circle: that was a 22x22 target with no spoken name, against the
+          // 48x48 CLAUDE.md §11 asks for.
+          //
+          // The chip itself stays small. `MaterialTapTargetSize.padded` is
+          // Flutter's own answer to this exact problem — it wraps the button
+          // in a hit area at least 48x48 without changing a pixel of what is
+          // painted — so the card does not grow a large grey disc in its
+          // corner and the control is still easy to hit.
           Positioned(
-            top: 12,
-            right: 12,
-            child: GestureDetector(
-              onTap: onDismiss,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.close,
-                  size: 14,
-                  color: Color(0xFF667085),
-                ),
+            top: 6,
+            right: 6,
+            child: IconButton(
+              tooltip: 'Dismiss this insight',
+              onPressed: onDismiss,
+              iconSize: 14,
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: 0.05),
+                shape: const CircleBorder(),
+                foregroundColor: const Color(0xFF667085),
+                padding: EdgeInsets.zero,
+                fixedSize: const Size(28, 28),
+                minimumSize: const Size(28, 28),
+                tapTargetSize: MaterialTapTargetSize.padded,
               ),
+              icon: const Icon(Icons.close),
             ),
           ),
         ],

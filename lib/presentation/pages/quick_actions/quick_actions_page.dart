@@ -99,6 +99,7 @@ class QuickActionsPage extends StatelessWidget {
         ),
         centerTitle: true,
         leading: IconButton(
+          tooltip: 'Close',
           icon: Icon(
             Icons.close_rounded,
             color: isDark ? Colors.white : Colors.black87,

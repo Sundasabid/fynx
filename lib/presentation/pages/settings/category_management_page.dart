@@ -135,10 +135,7 @@ class CategoryManagementPage extends StatelessWidget {
                       color: Color(color).withValues(alpha: 0.2),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      icon,
-                      color: Color(color),
-                    ),
+                    child: Icon(icon, color: Color(color)),
                   ),
                   title: Text(
                     cat.name,
@@ -153,6 +150,7 @@ class CategoryManagementPage extends StatelessWidget {
                           color: Colors.grey,
                         )
                       : IconButton(
+                          tooltip: 'Delete this category',
                           icon: const Icon(
                             Icons.delete_outline_rounded,
                             color: Colors.red,

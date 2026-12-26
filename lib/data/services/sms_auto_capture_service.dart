@@ -290,8 +290,9 @@ class SmsAutoCaptureService {
 
   /// Entry point shared by the foreground and background handlers.
   static Future<void> handleIncomingSms(String? sender, String? body) async {
-    if (!isFinancialSender(sender, body) || body == null || body.isEmpty)
+    if (!isFinancialSender(sender, body) || body == null || body.isEmpty) {
       return;
+    }
 
     // A build with no server address cannot save anything, and queueing
     // would only grow a list nothing will ever drain.

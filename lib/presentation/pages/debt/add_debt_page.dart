@@ -126,6 +126,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
           ),
           centerTitle: true,
           leading: IconButton(
+            tooltip: 'Close without saving',
             icon: Icon(
               Icons.close,
               color: isDark ? Colors.white70 : Colors.black54,
@@ -216,11 +217,20 @@ class _AddDebtPageState extends State<AddDebtPage> {
                       letterSpacing: 2,
                     ),
                   ),
-                  GestureDetector(
-                    onTap: () => setState(() {
+                  // A TextButton, not a GestureDetector around ten-point
+                  // text: that was a target about fifteen pixels tall, for
+                  // the control that switches how the whole form works
+                  // (CLAUDE.md §11).
+                  TextButton(
+                    onPressed: () => setState(() {
                       _isManualMode = !_isManualMode;
                       _isSearching = false;
                     }),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
                     child: Text(
                       _isManualMode ? "CHOOSE CONTACT" : "ADD MANUALLY",
                       style: const TextStyle(
@@ -325,9 +335,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(
-            color: AppColors.neon.withValues(alpha: 0.3),
-          ),
+          borderSide: BorderSide(color: AppColors.neon.withValues(alpha: 0.3)),
         ),
       ),
     );
@@ -380,9 +388,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
       decoration: BoxDecoration(
         color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.neon.withValues(alpha: 0.2),
-        ),
+        border: Border.all(color: AppColors.neon.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
@@ -421,6 +427,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
             ),
           ),
           IconButton(
+            tooltip: 'Choose a different person',
             icon: const Icon(
               Icons.edit_rounded,
               color: AppColors.neon,
@@ -463,9 +470,7 @@ class _AddDebtPageState extends State<AddDebtPage> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(
-            color: AppColors.neon.withValues(alpha: 0.3),
-          ),
+          borderSide: BorderSide(color: AppColors.neon.withValues(alpha: 0.3)),
         ),
       ),
     );
@@ -491,7 +496,9 @@ class _AddDebtPageState extends State<AddDebtPage> {
                 backgroundColor: (isDark ? Colors.white : Colors.black)
                     .withValues(alpha: 0.05),
                 child: Text(
-                  (contact.displayName ?? '').isNotEmpty ? contact.displayName![0] : "?",
+                  (contact.displayName ?? '').isNotEmpty
+                      ? contact.displayName![0]
+                      : "?",
                   style: TextStyle(
                     color: isDark ? Colors.white70 : Colors.black54,
                     fontSize: 12,

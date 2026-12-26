@@ -341,6 +341,12 @@ class DashboardPage extends StatelessWidget {
                               children: [
                                 Center(
                                   child: IconButton(
+                                    // The label carries what the red dot
+                                    // says, because colour alone must not
+                                    // carry meaning (CLAUDE.md §11).
+                                    tooltip: hasAlerts
+                                        ? 'Insights, with new alerts'
+                                        : 'Insights',
                                     icon: Icon(
                                       hasAlerts
                                           ? Icons.notifications_active_rounded

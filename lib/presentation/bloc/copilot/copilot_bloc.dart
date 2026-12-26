@@ -269,8 +269,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
     final challenge = s.activeChallenge;
-    if (challenge == null || !challenge.isAccepted || challenge.isCompleted)
+    if (challenge == null || !challenge.isAccepted || challenge.isCompleted) {
       return;
+    }
     if (_challengeActionInFlight) return;
     _challengeActionInFlight = true;
 

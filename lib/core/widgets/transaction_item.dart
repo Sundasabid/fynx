@@ -135,6 +135,9 @@ class TransactionItem extends StatelessWidget {
               ),
               if (onDelete != null)
                 IconButton(
+                  // Named, because a bare bin icon in a list row tells a
+                  // screen reader nothing about what it would delete.
+                  tooltip: 'Delete this transaction',
                   onPressed: onDelete,
                   icon: Icon(
                     Icons.delete_outline_rounded,
@@ -143,9 +146,21 @@ class TransactionItem extends StatelessWidget {
                         ? Colors.red.withValues(alpha: 0.7)
                         : Colors.red,
                   ),
+                  // `EdgeInsets.zero` with an unbounded BoxConstraints and
+                  // a compact density left an 18x18 target — for a
+                  // destructive action, in a scrolling list, right next to
+                  // the amount (CLAUDE.md §11).
+                  //
+                  // The icon is still 18. The hit area is 48x48, which the
+                  // constraints state outright rather than leaving to
+                  // `tapTargetSize`: a compact visual density shrinks the
+                  // padded area back below 48, and the two together reached
+                  // 40.
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                 ),
             ],
           ),
@@ -170,5 +185,4 @@ class TransactionItem extends StatelessWidget {
         return Icons.category_rounded;
     }
   }
-
 }

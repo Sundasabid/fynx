@@ -116,6 +116,7 @@ class _OnyxInsightsView extends StatelessWidget {
       backgroundColor: Colors.black,
       elevation: 0,
       leading: IconButton(
+        tooltip: 'Go back',
         icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white70),
         onPressed: () => Navigator.pop(context),
       ),

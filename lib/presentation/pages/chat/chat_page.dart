@@ -136,9 +136,8 @@ class _ChatPageState extends State<ChatPage> {
                                       if (leading == 1 && index == 0) {
                                         return _LoadOlderButton(
                                           isLoading: state.isLoadingMore,
-                                          onPressed: () => context
-                                              .read<ChatBloc>()
-                                              .add(
+                                          onPressed: () =>
+                                              context.read<ChatBloc>().add(
                                                 LoadOlderMessagesRequested(),
                                               ),
                                         );
@@ -519,16 +518,19 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
             const SizedBox(width: 12),
-            GestureDetector(
-              onTap: _sendMessage,
-              child: Container(
+            // The target was already 48x48, but a GestureDetector has no
+            // role and no name: a screen reader announced an image
+            // (CLAUDE.md §11).
+            IconButton(
+              tooltip: 'Send',
+              onPressed: _sendMessage,
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.neon,
+                foregroundColor: Colors.white,
+                shape: const CircleBorder(),
                 padding: const EdgeInsets.all(12),
-                decoration: const BoxDecoration(
-                  color: AppColors.neon,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.send_rounded, color: Colors.white),
               ),
+              icon: const Icon(Icons.send_rounded),
             ),
           ],
         ),
@@ -702,26 +704,26 @@ class _ChatBubble extends StatelessWidget {
                 ),
               )
             : (isLatestAI
-                ? _TypewriterText(
-                    text: message.text,
-                    style: TextStyle(
-                      color: isDark ? Colors.white : Colors.black87,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  )
-                : MarkdownBody(
-                    data: message.text,
-                    styleSheet: MarkdownStyleSheet(
-                      p: TextStyle(
+                  ? _TypewriterText(
+                      text: message.text,
+                      style: TextStyle(
                         color: isDark ? Colors.white : Colors.black87,
                         fontWeight: FontWeight.w600,
                         fontSize: 15,
                       ),
-                      strong: const TextStyle(fontWeight: FontWeight.w900),
-                      listBullet: const TextStyle(color: AppColors.neon),
-                    ),
-                  )),
+                    )
+                  : MarkdownBody(
+                      data: message.text,
+                      styleSheet: MarkdownStyleSheet(
+                        p: TextStyle(
+                          color: isDark ? Colors.white : Colors.black87,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                        strong: const TextStyle(fontWeight: FontWeight.w900),
+                        listBullet: const TextStyle(color: AppColors.neon),
+                      ),
+                    )),
       ),
     );
   }

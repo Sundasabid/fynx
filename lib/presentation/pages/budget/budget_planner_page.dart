@@ -428,6 +428,7 @@ class _BudgetCategoryCard extends StatelessWidget {
                 ),
               ),
               IconButton(
+                tooltip: 'Delete this budget',
                 icon: Icon(
                   Icons.delete_outline_rounded,
                   color: isDark

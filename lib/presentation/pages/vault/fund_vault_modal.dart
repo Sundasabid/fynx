@@ -37,8 +37,10 @@ class _FundVaultModalState extends State<FundVaultModal> {
     final color = _colorFromHex(widget.vault.colorHex);
     // Calculate remaining amount needed
     final remainingMinor =
-        (widget.vault.targetAmountMinor - widget.vault.savedAmountMinor)
-            .clamp(0, Money.maxMinor);
+        (widget.vault.targetAmountMinor - widget.vault.savedAmountMinor).clamp(
+          0,
+          Money.maxMinor,
+        );
 
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
@@ -149,6 +151,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
               children: [
                 _buildArrowButton(
                   icon: Icons.remove_circle_outline_rounded,
+                  label: 'Put in less',
                   color: color,
                   isEnabled: _allocateValueMinor > 0,
                   onPressed: () => setState(() {
@@ -197,12 +200,12 @@ class _FundVaultModalState extends State<FundVaultModal> {
                 ),
                 _buildArrowButton(
                   icon: Icons.add_circle_outline_rounded,
+                  label: 'Put in more',
                   color: color,
                   isEnabled: _allocateValueMinor < remainingMinor,
                   onPressed: () => setState(() {
                     var next =
-                        ((_allocateValueMinor + _stepMinor - 1) ~/
-                            _stepMinor) *
+                        ((_allocateValueMinor + _stepMinor - 1) ~/ _stepMinor) *
                         _stepMinor;
                     if (next == _allocateValueMinor) next += _stepMinor;
                     _allocateValueMinor = next.clamp(0, remainingMinor);
@@ -246,8 +249,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
                   ? () {
                       final updated = widget.vault.copyWith(
                         savedAmountMinor:
-                            widget.vault.savedAmountMinor +
-                            _allocateValueMinor,
+                            widget.vault.savedAmountMinor + _allocateValueMinor,
                       );
                       context.read<VaultBloc>().add(
                         UpdateVaultRequested(updated),
@@ -282,11 +284,13 @@ class _FundVaultModalState extends State<FundVaultModal> {
 
   Widget _buildArrowButton({
     required IconData icon,
+    required String label,
     required Color color,
     required bool isEnabled,
     required VoidCallback onPressed,
   }) {
     return IconButton(
+      tooltip: label,
       onPressed: isEnabled ? onPressed : null,
       icon: Container(
         padding: const EdgeInsets.all(4),

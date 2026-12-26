@@ -86,20 +86,23 @@ class PurchasePlannerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              GestureDetector(
-                onTap: onRemove,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.redAccent.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.close,
-                    size: 14,
-                    color: Colors.redAccent,
-                  ),
+              // 30x30 and unnamed before this, for a control that throws
+              // away a saved plan. The chip keeps its size; the hit area is
+              // padded out to 48x48 around it (CLAUDE.md §11).
+              IconButton(
+                tooltip: 'Remove this plan',
+                onPressed: onRemove,
+                iconSize: 14,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
+                  foregroundColor: Colors.redAccent,
+                  shape: const CircleBorder(),
+                  padding: EdgeInsets.zero,
+                  fixedSize: const Size(30, 30),
+                  minimumSize: const Size(30, 30),
+                  tapTargetSize: MaterialTapTargetSize.padded,
                 ),
+                icon: const Icon(Icons.close),
               ),
             ],
           ),
