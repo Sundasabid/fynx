@@ -20,9 +20,7 @@ class PlatformSecureStore implements SecureKeyValueStore {
     this._storage = const FlutterSecureStorage(
       // first_unlock, not first_unlock_this_device: the token should survive
       // a device restore, and it is useless without the account's password.
-      iOptions: IOSOptions(
-        accessibility: KeychainAccessibility.first_unlock,
-      ),
+      iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
     ),
   ]);
 

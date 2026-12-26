@@ -61,7 +61,10 @@ class DebtBloc extends Bloc<DebtEvent, DebtState> {
     await _reload(emit, addSuccess: addSuccess);
   }
 
-  Future<void> _reload(Emitter<DebtState> emit, {bool addSuccess = false}) async {
+  Future<void> _reload(
+    Emitter<DebtState> emit, {
+    bool addSuccess = false,
+  }) async {
     switch (await repository.getDebts()) {
       case Ok(:final List<DebtEntity> value):
         emit(

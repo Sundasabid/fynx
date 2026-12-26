@@ -50,8 +50,7 @@ class AiActionValidator {
   /// Monthly income is a larger quantity than one transaction, but still
   /// bounded — an unbounded value silently breaks every budget percentage,
   /// insight and credit-score factor derived from it.
-  static const int maxMonthlyIncomeMinor =
-      100000000 * Money.minorUnitsPerMajor;
+  static const int maxMonthlyIncomeMinor = 100000000 * Money.minorUnitsPerMajor;
 
   /// Merchant text is echoed back into the next prompt's context block, so
   /// it is length-capped and stripped of line breaks that could be used to

@@ -115,13 +115,16 @@ class SmsAutoCaptureService {
   );
 
   /// Matches amounts like "PKR 7,000.00" or "Rs.1020" / "Rs 1,020".
-  static final RegExp _amountPattern = RegExp(r'(PKR|RS\.?)\s*[\d,]+(\.\d{1,2})?');
+  static final RegExp _amountPattern = RegExp(
+    r'(PKR|RS\.?)\s*[\d,]+(\.\d{1,2})?',
+  );
 
   /// True if the message body itself reads like a real account transaction
   /// notification, independent of who the sender claims to be.
   static bool _looksLikeTransaction(String body) {
     final normalized = body.toUpperCase();
-    return _amountPattern.hasMatch(normalized) && _transactionVerbPattern.hasMatch(normalized);
+    return _amountPattern.hasMatch(normalized) &&
+        _transactionVerbPattern.hasMatch(normalized);
   }
 
   /// Many Pakistani banks/wallets send alerts from short numeric codes
@@ -145,7 +148,11 @@ class SmsAutoCaptureService {
   /// Queues a financial-sender SMS that failed to parse for a reason that
   /// might resolve itself (no network, timeout) rather than discarding it —
   /// drained again via [drainPendingQueue] on the next opportunity.
-  static Future<void> _queueForRetry(String sender, String body, DateTime receivedAt) async {
+  static Future<void> _queueForRetry(
+    String sender,
+    String body,
+    DateTime receivedAt,
+  ) async {
     final box = await _openPendingBox();
     await box.put(const Uuid().v4(), {
       'sender': sender,
@@ -169,8 +176,14 @@ class SmsAutoCaptureService {
         await box.delete(key);
         continue;
       }
-      final receivedAt = receivedAtRaw != null ? DateTime.tryParse(receivedAtRaw) : null;
-      final succeeded = await _captureOne(sender, body, receivedAt ?? DateTime.now());
+      final receivedAt = receivedAtRaw != null
+          ? DateTime.tryParse(receivedAtRaw)
+          : null;
+      final succeeded = await _captureOne(
+        sender,
+        body,
+        receivedAt ?? DateTime.now(),
+      );
       if (succeeded) await box.delete(key);
     }
   }
@@ -178,7 +191,11 @@ class SmsAutoCaptureService {
   /// Core capture pipeline for one SMS already confirmed to be from a known
   /// financial sender. Returns true on a definitive outcome (saved, or
   /// genuinely not a transaction) and false only on a retryable failure.
-  static Future<bool> _captureOne(String sender, String body, DateTime receivedAt) async {
+  static Future<bool> _captureOne(
+    String sender,
+    String body,
+    DateTime receivedAt,
+  ) async {
     try {
       final backend = await _backend();
       if (backend == null) {
@@ -273,7 +290,8 @@ class SmsAutoCaptureService {
 
   /// Entry point shared by the foreground and background handlers.
   static Future<void> handleIncomingSms(String? sender, String? body) async {
-    if (!isFinancialSender(sender, body) || body == null || body.isEmpty) return;
+    if (!isFinancialSender(sender, body) || body == null || body.isEmpty)
+      return;
 
     // A build with no server address cannot save anything, and queueing
     // would only grow a list nothing will ever drain.

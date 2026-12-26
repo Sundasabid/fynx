@@ -5,6 +5,7 @@ import '../../../domain/entities/debt.dart';
 class DebtState extends Equatable {
   final List<DebtEntity> debts;
   final bool isLoading;
+
   /// What went wrong, as a typed [Failure] rather than exception text.
   final Failure? failure;
 
@@ -21,11 +22,7 @@ class DebtState extends Equatable {
   });
 
   factory DebtState.initial() {
-    return const DebtState(
-      debts: [],
-      isLoading: false,
-      addSuccess: false,
-    );
+    return const DebtState(debts: [], isLoading: false, addSuccess: false);
   }
 
   DebtState copyWith({

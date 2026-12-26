@@ -111,7 +111,8 @@ class ReceiptRemoteDataSource {
       ),
       'rejected' => throw ValidationFailure(
         message: "We couldn't read the details off that receipt.",
-        debugDetail: 'receipt extraction rejected: '
+        debugDetail:
+            'receipt extraction rejected: '
             '${(data['problems'] as List?)?.join('; ')}',
       ),
       final unknown => throw ServerFailure(

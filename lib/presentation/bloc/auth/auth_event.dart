@@ -66,10 +66,7 @@ class AuthFinancialProfileUpdated extends AuthEvent {
   final int? monthlyIncomeMinor;
   final String? currency;
 
-  const AuthFinancialProfileUpdated({
-    this.monthlyIncomeMinor,
-    this.currency,
-  });
+  const AuthFinancialProfileUpdated({this.monthlyIncomeMinor, this.currency});
 
   @override
   List<Object?> get props => [monthlyIncomeMinor, currency];

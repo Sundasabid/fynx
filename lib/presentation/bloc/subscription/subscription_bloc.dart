@@ -41,8 +41,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   ) async {
     emit(state.copyWith(isLoading: true, actionSuccess: false));
 
-    if (await repository.addSubscription(event.subscription)
-        case Err(:final failure)) {
+    if (await repository.addSubscription(event.subscription) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -63,8 +64,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   ) async {
     emit(state.copyWith(isLoading: true));
 
-    if (await repository.deleteSubscription(event.id)
-        case Err(:final failure)) {
+    if (await repository.deleteSubscription(event.id) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -89,8 +91,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
       dateTime: DateTime.now(),
       paymentMethod: 'Auto-Pay',
     );
-    if (await transactionRepository.addTransaction(tx)
-        case Err(:final failure)) {
+    if (await transactionRepository.addTransaction(tx) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -112,8 +115,9 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
 
     // 3. Save it.
     final updatedSub = sub.copyWith(nextDueDate: nextDue);
-    if (await repository.updateSubscription(updatedSub)
-        case Err(:final failure)) {
+    if (await repository.updateSubscription(updatedSub) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -131,7 +135,8 @@ class SubscriptionBloc extends Bloc<SubscriptionEvent, SubscriptionState> {
   }
 
   String _dueSoonBody(int amountMinor) =>
-      r'Your $' '${Money.format(amountMinor)} bill is due soon.';
+      r'Your $'
+      '${Money.format(amountMinor)} bill is due soon.';
 
   /// Re-reads the list, soonest due date first.
   Future<void> _reload(

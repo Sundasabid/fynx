@@ -18,10 +18,10 @@ class InsightLoaded extends InsightState {
   final String? dailyTip;
   final String? dynamicNarrative;
   final bool isAiLoading;
-  
+
   /// The specific insight that should trigger a global popup alert
   final InsightEntity? pendingAlert;
-  
+
   /// IDs of insights that the user has manually dismissed
   final Set<String> dismissedIds;
 
@@ -36,12 +36,18 @@ class InsightLoaded extends InsightState {
   });
 
   /// Returns only insights that aren't dismissed
-  List<InsightEntity> get visibleInsights => 
+  List<InsightEntity> get visibleInsights =>
       insights.where((i) => !dismissedIds.contains(i.id)).toList();
 
   @override
   List<Object?> get props => [
-    insights, aiCoachNote, dailyTip, dynamicNarrative, isAiLoading, pendingAlert, dismissedIds
+    insights,
+    aiCoachNote,
+    dailyTip,
+    dynamicNarrative,
+    isAiLoading,
+    pendingAlert,
+    dismissedIds,
   ];
 
   InsightLoaded copyWith({
@@ -60,7 +66,9 @@ class InsightLoaded extends InsightState {
       dailyTip: dailyTip ?? this.dailyTip,
       dynamicNarrative: dynamicNarrative ?? this.dynamicNarrative,
       isAiLoading: isAiLoading ?? this.isAiLoading,
-      pendingAlert: clearPendingAlert ? null : (pendingAlert ?? this.pendingAlert),
+      pendingAlert: clearPendingAlert
+          ? null
+          : (pendingAlert ?? this.pendingAlert),
       dismissedIds: dismissedIds ?? this.dismissedIds,
     );
   }

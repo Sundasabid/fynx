@@ -37,10 +37,7 @@ class CreditScoreRemoteDataSource {
   ///
   /// The score and band are sent as the app showed them, so the consent
   /// record says what was actually on screen when it was given.
-  Future<void> saveReferralConsent({
-    required int score,
-    required String band,
-  }) {
+  Future<void> saveReferralConsent({required int score, required String band}) {
     return _client.send(
       '/credit-score/referral-consent',
       body: {'score': score, 'band': band},

@@ -43,8 +43,9 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    if (await repository.addTransaction(event.transaction)
-        case Err(:final failure)) {
+    if (await repository.addTransaction(event.transaction) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -57,8 +58,9 @@ class TransactionBloc extends Bloc<TransactionEvent, TransactionState> {
   ) async {
     emit(state.copyWith(isLoading: true, addSuccess: false));
 
-    if (await repository.deleteTransaction(event.transaction.id)
-        case Err(:final failure)) {
+    if (await repository.deleteTransaction(event.transaction.id) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }

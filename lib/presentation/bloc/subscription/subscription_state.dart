@@ -5,6 +5,7 @@ import '../../../domain/entities/subscription.dart';
 class SubscriptionState extends Equatable {
   final bool isLoading;
   final List<SubscriptionEntity> subscriptions;
+
   /// What went wrong, as a typed [Failure] rather than exception text.
   final Failure? failure;
 

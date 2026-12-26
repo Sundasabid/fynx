@@ -55,11 +55,8 @@ abstract class ChatMessageDto with _$ChatMessageDto {
   factory ChatMessageDto.fromJson(Map<String, dynamic> json) =>
       _$ChatMessageDtoFromJson(json);
 
-  ChatMessage toEntity() => ChatMessage(
-    text: text,
-    role: role,
-    timestamp: timestamp.toUtc(),
-  );
+  ChatMessage toEntity() =>
+      ChatMessage(text: text, role: role, timestamp: timestamp.toUtc());
 
   factory ChatMessageDto.fromEntity(ChatMessage entity) => ChatMessageDto(
     text: entity.text,

@@ -25,7 +25,11 @@ class BudgetRemoteDataSource {
   /// Upsert. The app supplies the id, so re-saving an edited budget replaces
   /// it rather than creating a second one for the same category.
   Future<void> save(BudgetDto dto) {
-    return _client.send('/budgets/${dto.id}', method: 'PUT', body: dto.toJson());
+    return _client.send(
+      '/budgets/${dto.id}',
+      method: 'PUT',
+      body: dto.toJson(),
+    );
   }
 
   /// Sets a category's spent figure to an absolute amount.

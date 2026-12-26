@@ -61,10 +61,7 @@ class TransactionRangeState extends Equatable {
 
   /// Whether the rows on hand already cover [start]..[end].
   bool covers(DateTime start, DateTime end) =>
-      from != null &&
-      to != null &&
-      !from!.isAfter(start) &&
-      !to!.isBefore(end);
+      from != null && to != null && !from!.isAfter(start) && !to!.isBefore(end);
 
   TransactionRangeState copyWith({
     List<TransactionEntity>? transactions,

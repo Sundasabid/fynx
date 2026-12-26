@@ -44,10 +44,8 @@ abstract final class DioErrorMapper {
         : 'HTTP $statusCode: $debugDetail';
 
     return switch (statusCode) {
-      400 || 422 => ValidationFailure(
-        fieldErrors: fieldErrors,
-        debugDetail: detail,
-      ),
+      400 ||
+      422 => ValidationFailure(fieldErrors: fieldErrors, debugDetail: detail),
       401 => UnauthorizedFailure(debugDetail: detail),
       403 => UnauthorizedFailure(
         message: "You don't have permission to do that.",

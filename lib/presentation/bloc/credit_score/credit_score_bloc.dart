@@ -96,7 +96,11 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
     final previousMonthKey = _monthKey(DateTime(now.year, now.month - 1));
 
     final saved = await repository.saveSnapshot(
-      CreditScoreSnapshot(monthKey: monthKey, overallScore: entity.overallScore, savedAt: now),
+      CreditScoreSnapshot(
+        monthKey: monthKey,
+        overallScore: entity.overallScore,
+        savedAt: now,
+      ),
     );
     if (saved case Err(:final failure)) return Err(failure);
 
@@ -139,5 +143,6 @@ class CreditScoreBloc extends Bloc<CreditScoreEvent, CreditScoreState> {
     emit(s.copyWith(referralSubmitted: true, isSubmittingReferral: false));
   }
 
-  static String _monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  static String _monthKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}';
 }

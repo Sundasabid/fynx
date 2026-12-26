@@ -5,12 +5,14 @@ import '../../../../domain/entities/vault.dart';
 class VaultState extends Equatable {
   final bool isLoading;
   final List<VaultEntity> vaults;
+
   /// What went wrong, as a typed [Failure] rather than exception text.
   final Failure? failure;
 
   /// The only error text the UI may show: short, friendly and free of any
   /// backend detail (audit H2).
   String? get errorMessage => failure?.userMessage;
+
   /// In minor units (paise). See [Money].
   final int totalSavedInVaultsMinor;
 
@@ -22,10 +24,10 @@ class VaultState extends Equatable {
   });
 
   factory VaultState.initial() => const VaultState(
-        isLoading: false,
-        vaults: [],
-        totalSavedInVaultsMinor: 0,
-      );
+    isLoading: false,
+    vaults: [],
+    totalSavedInVaultsMinor: 0,
+  );
 
   VaultState copyWith({
     bool? isLoading,

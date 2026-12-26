@@ -6,6 +6,7 @@ class SaveReceiptRequested extends ReceiptEvent {
   final String receiptId;
   final String imagePath;
   final String merchantName;
+
   /// In minor units (paise). See [Money].
   final int amountMinor;
   final String category;

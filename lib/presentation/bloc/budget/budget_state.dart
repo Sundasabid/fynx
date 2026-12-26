@@ -5,6 +5,7 @@ import '../../../domain/entities/budget.dart';
 class BudgetState extends Equatable {
   final List<BudgetEntity> budgets;
   final bool isLoading;
+
   /// What went wrong, as a typed [Failure] rather than exception text.
   final Failure? failure;
 

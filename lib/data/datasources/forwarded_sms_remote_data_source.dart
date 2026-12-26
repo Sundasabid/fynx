@@ -53,8 +53,7 @@ class ForwardedSmsRemoteDataSource {
   Future<void> save(ForwardedSmsDto dto) =>
       _client.send('/sms', body: dto.toJson());
 
-  Future<void> remove(String id) =>
-      _client.send('/sms/$id', method: 'DELETE');
+  Future<void> remove(String id) => _client.send('/sms/$id', method: 'DELETE');
 
   /// Runs the message through the server's parser.
   ///

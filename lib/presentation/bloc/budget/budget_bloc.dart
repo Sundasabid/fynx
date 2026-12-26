@@ -32,7 +32,9 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
     Emitter<BudgetState> emit,
   ) async {
     emit(state.copyWith(isLoading: true, isSaved: false));
-    if (await budgetRepository.saveBudget(event.budget) case Err(:final failure)) {
+    if (await budgetRepository.saveBudget(event.budget) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }
@@ -49,8 +51,9 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
     Emitter<BudgetState> emit,
   ) async {
     emit(state.copyWith(isLoading: true));
-    if (await budgetRepository.deleteBudget(event.budgetId)
-        case Err(:final failure)) {
+    if (await budgetRepository.deleteBudget(event.budgetId) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(isLoading: false, failure: failure));
       return;
     }

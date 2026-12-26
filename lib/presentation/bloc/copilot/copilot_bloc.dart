@@ -57,7 +57,10 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     return super.close();
   }
 
-  Future<void> _onLoad(LoadCopilotRequested event, Emitter<CopilotState> emit) async {
+  Future<void> _onLoad(
+    LoadCopilotRequested event,
+    Emitter<CopilotState> emit,
+  ) async {
     final transactions = transactionBloc.state.recentTransactions;
 
     // Load persisted data
@@ -84,17 +87,19 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final dailySpendMinor = _getDailySpendThisMonthMinor(transactions);
     final projectedMinor = _getProjectedMonthEndMinor(transactions);
 
-    emit(CopilotLoaded(
-      healthScore: score,
-      purchases: purchases.valueOr(const []),
-      challenges: challenges,
-      activeChallenge: activeChallenge,
-      isChallengeLoading: false,
-      subscriptions: subs,
-      totalFixedCostsMinor: totalFixedMinor,
-      actualDailySpendMinor: dailySpendMinor,
-      projectedMonthEndMinor: projectedMinor,
-    ));
+    emit(
+      CopilotLoaded(
+        healthScore: score,
+        purchases: purchases.valueOr(const []),
+        challenges: challenges,
+        activeChallenge: activeChallenge,
+        isChallengeLoading: false,
+        subscriptions: subs,
+        totalFixedCostsMinor: totalFixedMinor,
+        actualDailySpendMinor: dailySpendMinor,
+        projectedMonthEndMinor: projectedMinor,
+      ),
+    );
   }
 
   PennyChallenge? _detectActiveChallenge(List<PennyChallenge> challenges) {
@@ -108,7 +113,10 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     return null;
   }
 
-  Future<void> _onAddPurchase(AddPlannedPurchase event, Emitter<CopilotState> emit) async {
+  Future<void> _onAddPurchase(
+    AddPlannedPurchase event,
+    Emitter<CopilotState> emit,
+  ) async {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
 
@@ -130,10 +138,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final income = transactions.where((t) => t.isIncome).toList();
     final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
-    final totalOutMinor = expenses.fold(
-      0,
-      (total, t) => total + t.amountMinor,
-    );
+    final totalOutMinor = expenses.fold(0, (total, t) => total + t.amountMinor);
     final balanceMinor = totalInMinor - totalOutMinor;
 
     // Category breakdown. Summed as minor units, written into the prompt
@@ -159,7 +164,8 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       purchaseName: event.name,
       amountMinor: event.amountMinor,
       targetDate: event.targetDate,
-      financialSummary: 'Balance: ${Money.format(balanceMinor)} PKR. '
+      financialSummary:
+          'Balance: ${Money.format(balanceMinor)} PKR. '
           'Monthly categories: $topCats. '
           'Days until target: $daysUntil.',
     );
@@ -167,8 +173,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     // A failed plan shows an apology on the card, never the upstream error
     // text (audit H2).
     final advised = newPurchase.copyWith(
-      aiAdvice:
-          plan.valueOrNull ?? 'Fynx couldn\'t generate a plan right now.',
+      aiAdvice: plan.valueOrNull ?? 'Fynx couldn\'t generate a plan right now.',
       isAiLoading: false,
     );
     await _save(advised, 'purchase plan not saved');
@@ -184,16 +189,20 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   /// Writes a planned purchase, logging rather than hiding a storage error:
   /// the card is already on screen and the next load re-reads the truth.
   Future<void> _save(PlannedPurchase purchase, String context) async {
-    if (await copilotRepository.savePlannedPurchase(purchase)
-        case Err(:final failure)) {
+    if (await copilotRepository.savePlannedPurchase(purchase) case Err(
+      :final failure,
+    )) {
       AppLogger.error('copilot', context, failure);
     }
   }
 
-  Future<void> _onRemovePurchase(RemovePlannedPurchase event, Emitter<CopilotState> emit) async {
+  Future<void> _onRemovePurchase(
+    RemovePlannedPurchase event,
+    Emitter<CopilotState> emit,
+  ) async {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
-    
+
     // The card stays put when the delete fails, so a second tap retries it
     // instead of the list and the backend drifting apart.
     if (await copilotRepository.deletePlannedPurchase(event.purchaseId)
@@ -202,12 +211,17 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       return;
     }
 
-    emit(s.copyWith(
-      purchases: s.purchases.where((p) => p.id != event.purchaseId).toList(),
-    ));
+    emit(
+      s.copyWith(
+        purchases: s.purchases.where((p) => p.id != event.purchaseId).toList(),
+      ),
+    );
   }
 
-  Future<void> _onAcceptChallenge(AcceptChallenge event, Emitter<CopilotState> emit) async {
+  Future<void> _onAcceptChallenge(
+    AcceptChallenge event,
+    Emitter<CopilotState> emit,
+  ) async {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
     final challenge = s.activeChallenge;
@@ -229,23 +243,34 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     if (awarded case Err(:final failure)) {
       AppLogger.error('copilot', 'challenge accept failed', failure);
-      emit(s.copyWith(
-        challengeActionError: "Couldn't accept the challenge. Please try again.",
-      ));
+      emit(
+        s.copyWith(
+          challengeActionError:
+              "Couldn't accept the challenge. Please try again.",
+        ),
+      );
       emit(s);
       return;
     }
 
     final updatedChallenge = challenge.copyWith(isAccepted: true);
-    final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
-    emit(s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList));
+    final updatedList = s.challenges
+        .map((c) => c.id == updatedChallenge.id ? updatedChallenge : c)
+        .toList();
+    emit(
+      s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList),
+    );
   }
 
-  Future<void> _onCompleteChallenge(CompleteChallenge event, Emitter<CopilotState> emit) async {
+  Future<void> _onCompleteChallenge(
+    CompleteChallenge event,
+    Emitter<CopilotState> emit,
+  ) async {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
     final challenge = s.activeChallenge;
-    if (challenge == null || !challenge.isAccepted || challenge.isCompleted) return;
+    if (challenge == null || !challenge.isAccepted || challenge.isCompleted)
+      return;
     if (_challengeActionInFlight) return;
     _challengeActionInFlight = true;
 
@@ -260,9 +285,12 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     if (awarded case Err(:final failure)) {
       AppLogger.error('copilot', 'challenge completion failed', failure);
-      emit(s.copyWith(
-        challengeActionError: "Couldn't mark the challenge complete. Please try again.",
-      ));
+      emit(
+        s.copyWith(
+          challengeActionError:
+              "Couldn't mark the challenge complete. Please try again.",
+        ),
+      );
       emit(s);
       return;
     }
@@ -273,20 +301,27 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       isCompleted: true,
       completedAt: DateTime.now(),
     );
-    final updatedList = s.challenges.map((c) => c.id == updatedChallenge.id ? updatedChallenge : c).toList();
-    emit(s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList));
+    final updatedList = s.challenges
+        .map((c) => c.id == updatedChallenge.id ? updatedChallenge : c)
+        .toList();
+    emit(
+      s.copyWith(activeChallenge: updatedChallenge, challenges: updatedList),
+    );
   }
 
-
-  Future<void> _onGenerateChallenge(GenerateNewChallenge event, Emitter<CopilotState> emit) async {
+  Future<void> _onGenerateChallenge(
+    GenerateNewChallenge event,
+    Emitter<CopilotState> emit,
+  ) async {
     if (state is! CopilotLoaded) return;
     final s = state as CopilotLoaded;
 
     // IF refreshing and current isn't accepted, delete it to keep history clean
     final previous = s.activeChallenge;
     if (previous != null && !previous.isAccepted) {
-      if (await copilotRepository.deleteChallenge(previous.id)
-          case Err(:final failure)) {
+      if (await copilotRepository.deleteChallenge(previous.id) case Err(
+        :final failure,
+      )) {
         AppLogger.error('copilot', 'old challenge not removed', failure);
       }
     }
@@ -319,8 +354,9 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
         challenge = _fallbackChallenge();
     }
 
-    if (await copilotRepository.saveChallenge(challenge)
-        case Err(:final failure)) {
+    if (await copilotRepository.saveChallenge(challenge) case Err(
+      :final failure,
+    )) {
       AppLogger.error('copilot', 'challenge not saved', failure);
     }
 
@@ -330,11 +366,13 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
           .where((c) => c.id != (previous?.id ?? ''))
           .toList();
 
-      emit(current.copyWith(
-        activeChallenge: challenge,
-        challenges: [challenge, ...filteredChallenges],
-        isChallengeLoading: false,
-      ));
+      emit(
+        current.copyWith(
+          activeChallenge: challenge,
+          challenges: [challenge, ...filteredChallenges],
+          isChallengeLoading: false,
+        ),
+      );
     }
   }
 
@@ -381,8 +419,6 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     );
   }
 
-
-
   // ---------------------------------------------------------------------------
   // CALCULATIONS
   // ---------------------------------------------------------------------------
@@ -393,16 +429,15 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final income = transactions.where((t) => t.isIncome).toList();
     final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
-    final totalOutMinor = expenses.fold(
-      0,
-      (total, t) => total + t.amountMinor,
-    );
+    final totalOutMinor = expenses.fold(0, (total, t) => total + t.amountMinor);
 
     // 1. Savings Rate (40% weight)
     double savingsScore = 0;
     if (totalInMinor > 0) {
-      final rate = ((totalInMinor - totalOutMinor) / totalInMinor)
-          .clamp(0.0, 1.0);
+      final rate = ((totalInMinor - totalOutMinor) / totalInMinor).clamp(
+        0.0,
+        1.0,
+      );
       savingsScore = rate * 100;
     }
 
@@ -421,15 +456,22 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     // 3. Activity Score (30% weight) — are they logging regularly?
     double activityScore = 0;
     final now = DateTime.now();
-    final last30 = transactions.where((t) =>
-    t.dateTime.isAfter(now.subtract(const Duration(days: 30)))).length;
+    final last30 = transactions
+        .where(
+          (t) => t.dateTime.isAfter(now.subtract(const Duration(days: 30))),
+        )
+        .length;
     activityScore = (last30 / 30 * 100).clamp(0.0, 100.0);
 
-    final score = (savingsScore * 0.4 + consistencyScore * 0.3 + activityScore * 0.3).round();
+    final score =
+        (savingsScore * 0.4 + consistencyScore * 0.3 + activityScore * 0.3)
+            .round();
     return score.clamp(0, 100);
   }
 
-  List<DetectedSubscription> _detectSubscriptions(List<TransactionEntity> transactions) {
+  List<DetectedSubscription> _detectSubscriptions(
+    List<TransactionEntity> transactions,
+  ) {
     final expenses = transactions.where((t) => !t.isIncome).toList();
     final merchantCount = <String, List<int>>{};
 
@@ -441,23 +483,24 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
 
     final subs = <DetectedSubscription>[];
     for (final entry in merchantCount.entries) {
-      if (entry.value.length >= 3) { // At least 3 transactions = recurring
+      if (entry.value.length >= 3) {
+        // At least 3 transactions = recurring
         final avgMinor =
             entry.value.reduce((a, b) => a + b) ~/ entry.value.length;
-        subs.add(DetectedSubscription(
-          merchant: entry.key[0].toUpperCase() + entry.key.substring(1),
-          avgAmountMinor: avgMinor,
-          occurrences: entry.value.length,
-        ));
+        subs.add(
+          DetectedSubscription(
+            merchant: entry.key[0].toUpperCase() + entry.key.substring(1),
+            avgAmountMinor: avgMinor,
+            occurrences: entry.value.length,
+          ),
+        );
       }
     }
     subs.sort((a, b) => b.avgAmountMinor.compareTo(a.avgAmountMinor));
     return subs.take(10).toList();
   }
 
-  List<int> _getDailySpendThisMonthMinor(
-    List<TransactionEntity> transactions,
-  ) {
+  List<int> _getDailySpendThisMonthMinor(List<TransactionEntity> transactions) {
     final now = DateTime.now();
     final daysElapsed = now.day;
     final dailySpend = List<int>.filled(daysElapsed, 0);
@@ -477,11 +520,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   int _getProjectedMonthEndMinor(List<TransactionEntity> transactions) {
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final expenses = transactions.where((t) =>
-    !t.isIncome &&
-        t.dateTime.month == now.month &&
-        t.dateTime.year == now.year
-    ).toList();
+    final expenses = transactions
+        .where(
+          (t) =>
+              !t.isIncome &&
+              t.dateTime.month == now.month &&
+              t.dateTime.year == now.year,
+        )
+        .toList();
 
     if (expenses.isEmpty || now.day < 3) return 0;
 

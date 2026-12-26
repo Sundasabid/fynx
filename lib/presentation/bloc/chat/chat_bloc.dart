@@ -171,8 +171,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     DeleteSessionRequested event,
     Emitter<ChatState> emit,
   ) async {
-    if (await chatRepository.deleteSession(event.sessionId)
-        case Err(:final failure)) {
+    if (await chatRepository.deleteSession(event.sessionId) case Err(
+      :final failure,
+    )) {
       emit(state.copyWith(failure: failure));
       return;
     }
@@ -180,9 +181,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     final wasOpen = state.currentSessionId == event.sessionId;
     emit(
       state.copyWith(
-        sessions: state.sessions
-            .where((s) => s.id != event.sessionId)
-            .toList(),
+        sessions: state.sessions.where((s) => s.id != event.sessionId).toList(),
         currentSessionId: wasOpen ? null : state.currentSessionId,
         messages: wasOpen ? [] : state.messages,
         failure: null,
@@ -204,9 +203,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       state.copyWith(
         sessions: state.sessions
             .map(
-              (s) => s.id == event.sessionId
-                  ? s.copyWith(title: event.title)
-                  : s,
+              (s) =>
+                  s.id == event.sessionId ? s.copyWith(title: event.title) : s,
             )
             .toList(),
         failure: null,
@@ -294,8 +292,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
             state.copyWith(
               sessions: state.sessions
                   .map(
-                    (s) =>
-                        s.id == sessionId ? s.copyWith(title: newTitle) : s,
+                    (s) => s.id == sessionId ? s.copyWith(title: newTitle) : s,
                   )
                   .toList(),
             ),
@@ -314,15 +311,12 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       ..add(userMessage);
 
     emit(
-      state.copyWith(
-        messages: updatedMessages,
-        isLoading: true,
-        failure: null,
-      ),
+      state.copyWith(messages: updatedMessages, isLoading: true, failure: null),
     );
 
-    if (await chatRepository.saveMessage(sessionId, userMessage)
-        case Err(:final failure)) {
+    if (await chatRepository.saveMessage(sessionId, userMessage) case Err(
+      :final failure,
+    )) {
       AppLogger.error('chat', 'user message not saved', failure);
     }
 
@@ -391,9 +385,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
         await _append(
           sessionId,
           messages,
-          _modelMessage(
-            "I couldn't make that change: ${failure.userMessage}",
-          ),
+          _modelMessage("I couldn't make that change: ${failure.userMessage}"),
           emit,
         );
     }
@@ -409,8 +401,9 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     ChatMessage message,
     Emitter<ChatState> emit,
   ) async {
-    if (await chatRepository.saveMessage(sessionId, message)
-        case Err(:final failure)) {
+    if (await chatRepository.saveMessage(sessionId, message) case Err(
+      :final failure,
+    )) {
       AppLogger.error('chat', 'a message was not saved', failure);
     }
 

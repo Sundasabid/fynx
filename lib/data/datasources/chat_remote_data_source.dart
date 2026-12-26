@@ -46,7 +46,8 @@ class ChatRemoteDataSource {
     return _client.post<ChatSessionDto>(
       '/chat/sessions',
       body: {'title': title},
-      fromData: (data) => ChatSessionDto.fromJson(data! as Map<String, dynamic>),
+      fromData: (data) =>
+          ChatSessionDto.fromJson(data! as Map<String, dynamic>),
     );
   }
 
@@ -113,9 +114,7 @@ class ChatRemoteDataSource {
   Future<String> dailyTip() => _plainText('/ai/tips/daily', const {});
 
   Future<String> coachNote({required String insightSummary}) =>
-      _plainText('/ai/insights/coach-note', {
-        'insightSummary': insightSummary,
-      });
+      _plainText('/ai/insights/coach-note', {'insightSummary': insightSummary});
 
   Future<String> purchasePlan({
     required String purchaseName,
@@ -131,9 +130,7 @@ class ChatRemoteDataSource {
   });
 
   Future<String> weeklyChallenge({required String spendingSummary}) =>
-      _plainText('/ai/challenges/weekly', {
-        'spendingSummary': spendingSummary,
-      });
+      _plainText('/ai/challenges/weekly', {'spendingSummary': spendingSummary});
 
   Future<String> _plainText(String path, Map<String, Object?> body) {
     return _client.post<String>(
