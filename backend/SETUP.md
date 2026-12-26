@@ -67,7 +67,9 @@ nothing crashes. The AI features simply do nothing.
 2. Sign in with a Google account.
 3. **Create API key** → it offers to create a new Google Cloud project, which
    is fine. Accept.
-4. Copy the key. It starts with `AIza`.
+4. Copy the key. Google issues two shapes and both are valid: an older one
+   starting with `AIza`, and a newer one starting with `AQ.`. Length and
+   prefix are the only difference; the API takes either in the same header.
 5. Send me the key. That is `GEMINI_API_KEY`.
 
 > **Important:** this key must never reach the app. It lives on the server
@@ -149,7 +151,7 @@ start the server against the real database:
 ```
 DATABASE_URL   = postgresql://…-pooler.…   (step 1 — required)
 DIRECT_URL     = postgresql://…            (step 1 — the same host, no -pooler)
-GEMINI_API_KEY = AIza…                     (step 2 — AI features)
+GEMINI_API_KEY = AIza… or AQ.…             (step 2 — AI features)
 SMTP_URL       = smtps://resend:re_…@smtp.resend.com:465
 MAIL_FROM      = onboarding@resend.dev     (or your verified address)
 ```
