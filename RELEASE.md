@@ -87,6 +87,8 @@ builds, and never include the user's email, transaction amounts or SMS text
 
 ```bash
 flutter build appbundle --release \
+  --flavor prod \
+  --dart-define-from-file=config/prod.json \
   --obfuscate \
   --split-debug-info=build/symbols \
   --dart-define=SENTRY_DSN=https://<key>@o000000.ingest.sentry.io/000000
@@ -99,9 +101,20 @@ What the flags do:
 
 | Flag | Why |
 | --- | --- |
+| `--flavor prod` | Picks the Android product flavor: the `com.fynx.app` id the Play listing is tied to, and the plain "Fynx" name. `dev` and `staging` carry an id suffix so all three install side by side. |
+| `--dart-define-from-file=config/prod.json` | The flavor and the API base URL, together, so the two can never disagree. See `config/README.md`. **Must match `--flavor`** — Gradle and Dart read different files and nothing checks them against each other. |
 | `--obfuscate` | Renames Dart symbols. The Java/Kotlin side is handled separately by R8 (`isMinifyEnabled`/`isShrinkResources` in `android/app/build.gradle.kts`). |
 | `--split-debug-info=build/symbols` | Writes the symbol files that turn an obfuscated stack trace back into readable Dart. **Keep these per release** — without the matching file, a Sentry crash report for that build is unreadable. |
-| `--dart-define=SENTRY_DSN=...` | The only place the DSN is supplied. |
+| `--dart-define=SENTRY_DSN=...` | The only place the DSN is supplied. The environment a crash is filed under comes from the flavor, not from here. |
+
+A staging build for testers is the same command with `staging` in both
+places. It carries a "STAGING" ribbon in the corner — a release build with no
+ribbon is production, and that is the only way to tell by looking.
+
+A build that forgets `--dart-define-from-file` has no API base URL and
+refuses to start, with a message saying so. One that points the `prod` flavor
+at a non-HTTPS URL also refuses: every token and every figure would go over
+the wire in clear.
 
 ### After a build
 
@@ -144,10 +157,23 @@ flutter build appbundle --release -Porg.gradle.jvmargs="-Xmx3G -XX:MaxMetaspaceS
 
 These are tracked in `AUDIT_REPORT.md` and are **not** done:
 
-- No `dev`/`staging`/`prod` flavors — one Firebase project serves every
-  environment (M11).
-- `android/app/google-services.json` still carries a stale
-  `com.example.app` client entry (L8).
+- **iOS flavors.** Android has all three (M11); iOS has one scheme. Xcode
+  needs three schemes and three build configurations, and those live in the
+  Xcode project rather than in any file in this repo, so they have to be made
+  in Xcode:
+  1. Product → Scheme → Manage Schemes, duplicate `Runner` as `dev`,
+     `staging` and `prod`.
+  2. For each, Project → Info → Configurations, duplicate
+     Debug/Release/Profile per flavor (`Debug-dev`, `Release-dev`, …).
+  3. Give each configuration its own `PRODUCT_BUNDLE_IDENTIFIER`
+     (`com.fynx.app.dev`, `.staging`, and plain `com.fynx.app` for prod) and
+     `PRODUCT_NAME`, matching the Android table in `config/README.md`.
+  4. Build with `flutter build ipa --flavor prod --dart-define-from-file=config/prod.json`.
+
+  Until that is done, an iOS build still gets its base URL and flavor from
+  `--dart-define-from-file`, so the ribbon and the Sentry environment are
+  right; what it does not get is a separate bundle id, so the three cannot sit
+  on one device together.
 - Play Store Data Safety and App Store privacy forms must declare the
   Sentry crash reporting added in C3, and the Gemini calls that send
   transaction context to Google (H12).

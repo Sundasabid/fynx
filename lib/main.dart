@@ -54,6 +54,7 @@ import 'presentation/bloc/subscription/subscription_bloc.dart';
 import 'presentation/bloc/subscription/subscription_event.dart';
 import 'app/di.dart';
 import 'app/router.dart';
+import 'core/config/app_flavor.dart';
 import 'core/error/error_reporting.dart';
 import 'core/network/api_config.dart';
 import 'core/network/token_store.dart';
@@ -100,11 +101,31 @@ Future<void> _startFynx() async {
     AppLogger.error(
       'startup',
       'FYNX_API_BASE_URL is not set; this build has no backend',
-      StateError('missing --dart-define=FYNX_API_BASE_URL'),
+      StateError('missing --dart-define-from-file=config/<flavor>.json'),
     );
     runApp(const InitializationErrorApp());
     return;
   }
+
+  // A production build over plain HTTP would put every token and every
+  // figure on the wire in clear, which is worse than not running at all
+  // (CLAUDE.md §4). Refused here rather than left to Android's cleartext
+  // policy, because this catches it on iOS too and names the cause.
+  //
+  // Dev and staging are allowed http, because a developer's backend is on
+  // `10.0.2.2` with no certificate. The user sees the same screen either
+  // way: there is nothing different they could do about it.
+  if (!Flavor.allowsBaseUrl(ApiConfig.baseUrl)) {
+    AppLogger.error(
+      'startup',
+      'a production build may not talk to a non-HTTPS backend',
+      StateError('FYNX_API_BASE_URL is not https in the prod flavor'),
+    );
+    runApp(const InitializationErrorApp());
+    return;
+  }
+
+  AppLogger.debug('startup', 'flavor: ${Flavor.current.name}');
 
   // Every repository, service and use case is built here, once, rather
   // than inside a widget's build() (audit: dependency injection).
@@ -362,10 +383,16 @@ class _AppViewState extends State<AppView> {
           return MaterialApp.router(
             routerConfig: _router,
             debugShowCheckedModeBanner: false,
-            title: 'FYNX',
+            title: Flavor.current.appName,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeState.themeMode,
+            // A release staging build looks exactly like the real app and
+            // signs in against a different database. The ribbon is the only
+            // thing standing between a tester and a bug report about having
+            // "lost" their data (audit M11).
+            builder: (context, child) =>
+                FlavorBanner(child: child ?? const SizedBox.shrink()),
           );
         },
       ),

@@ -18,10 +18,10 @@ class CreditFactorTile extends StatelessWidget {
   Color _colorFor(int score) {
     if (score >= 75) return AppColors.neon;
     if (score >= 50) return AppColors.warning;
-    if (score >= 25)
-      return const Color(
-        0xFFFF6B35,
-      ); // distinct low-tier orange, intentionally between warning and danger
+    if (score >= 25) {
+      // A distinct low-tier orange, deliberately between warning and danger.
+      return const Color(0xFFFF6B35);
+    }
     return AppColors.danger;
   }
 

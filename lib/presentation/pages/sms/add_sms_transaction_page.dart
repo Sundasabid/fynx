@@ -239,8 +239,9 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
         BlocBuilder<CategoryBloc, CategoryState>(
           builder: (context, state) {
             final names = state.categories.map((c) => c.name).toSet().toList();
-            if (!names.contains(_selectedCategory))
+            if (!names.contains(_selectedCategory)) {
               names.add(_selectedCategory);
+            }
             return DropdownButtonFormField<String>(
               initialValue: _selectedCategory,
               decoration: const InputDecoration(

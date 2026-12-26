@@ -50,6 +50,10 @@ Future<void> pumpScreen(
 
   await tester.pumpWidget(
     MaterialApp(
+      // The app sets this false too. Left on, Flutter's own debug ribbon is a
+      // second `Banner` in the tree, which a test about the flavor ribbon
+      // cannot tell from the one it is looking for.
+      debugShowCheckedModeBanner: false,
       theme: brightness == Brightness.dark
           ? AppTheme.darkTheme
           : AppTheme.lightTheme,

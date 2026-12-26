@@ -46,6 +46,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import '../config/app_flavor.dart';
 import '../utils/app_logger.dart';
 
 /// Redacts the categories of user data Fynx must never upload.
@@ -218,7 +219,11 @@ class ErrorReporting {
 
   static void _configureSentry(SentryFlutterOptions options) {
     options.dsn = _dsn;
-    options.environment = 'production';
+    // The build's own environment, not a constant. This said `production`
+    // for every build, so a crash from a tester's staging app arrived in the
+    // same feed as one in front of real users, with nothing to tell them
+    // apart (audit M11).
+    options.environment = Flavor.sentryEnvironment;
 
     // --- privacy -----------------------------------------------------
     options.sendDefaultPii = false;

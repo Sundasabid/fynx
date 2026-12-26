@@ -1,0 +1,4 @@
+{
+  "FYNX_FLAVOR": "prod",
+  "FYNX_API_BASE_URL": "https://api.fynx.app"
+}

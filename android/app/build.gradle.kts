@@ -80,15 +80,46 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.fynx.app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+    }
+
+    // Three builds that install side by side, so a tester can keep staging
+    // and production on one phone and never wonder which one they are
+    // looking at (audit M11, CLAUDE.md §13).
+    //
+    // The Dart side is told which is which through
+    // `--dart-define-from-file=config/<flavor>.json`, which also carries the
+    // matching API base URL. Pass both:
+    //
+    //   flutter run --flavor dev --dart-define-from-file=config/dev.json
+    //
+    // Gradle cannot read that file, so the id suffix and the label are
+    // declared here and the two have to be changed together. config/README.md
+    // holds the table.
+    flavorDimensions += "environment"
+
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            applicationIdSuffix = ".dev"
+            resValue("string", "app_name", "Fynx Dev")
+        }
+        create("staging") {
+            dimension = "environment"
+            applicationIdSuffix = ".staging"
+            resValue("string", "app_name", "Fynx Staging")
+        }
+        create("prod") {
+            dimension = "environment"
+            // No suffix: this is the id the Play Store listing is tied to,
+            // and it can never change.
+            resValue("string", "app_name", "Fynx")
+        }
     }
 
     signingConfigs {

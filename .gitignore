@@ -63,3 +63,8 @@ backend/.env
 backend/coverage/
 # Uploaded receipt photos: users' own financial records, never in Git.
 backend/storage/
+
+# Build configuration (config/README.md). The committed dev/staging/prod
+# files hold only a base URL, which is not a secret. A local copy that holds
+# anything private is named *.local.json and stays out of Git.
+config/*.local.json
