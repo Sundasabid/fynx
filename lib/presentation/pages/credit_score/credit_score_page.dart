@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/app_dimens.dart';
 import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../app/di.dart';
@@ -36,13 +35,19 @@ class CreditScorePage extends StatelessWidget {
         budgetBloc: context.read<BudgetBloc>(),
         repository: di(),
       ),
-      child: const _CreditScoreView(),
+      child: const CreditScoreView(),
     );
   }
 }
 
-class _CreditScoreView extends StatelessWidget {
-  const _CreditScoreView();
+/// The screen itself, separated from the bloc that feeds it.
+///
+/// Public so a widget test can pump it over a mock [CreditScoreBloc]. Driving
+/// [CreditScorePage] instead would build the real bloc, which needs four
+/// other blocs and the repository from the service locator, and the test
+/// would then be about the bloc rather than about what the screen shows.
+class CreditScoreView extends StatelessWidget {
+  const CreditScoreView({super.key});
 
   /// 0-100 scale, matching the existing Financial Health Score bands.
   /// "Good" territory and above is where a referral becomes plausible.
@@ -95,7 +100,19 @@ class _CreditScoreView extends StatelessWidget {
 
             final score = state.score;
             if (!score.hasEnoughData) {
-              return _buildEmptyState(isDark);
+              // Not an error and not a blank screen: the score genuinely does
+              // not exist yet, and the user is told what would create it
+              // (audit H8). AppEmptyView rather than a hand-rolled Column so
+              // the colours come from the theme (audit L4) and the text can
+              // scroll at a 2x system font instead of overflowing (audit M13).
+              return const AppEmptyView(
+                icon: Icons.badge_rounded,
+                title: 'Your Credit Score is still learning',
+                message:
+                    'Keep logging income, expenses, and savings for a few '
+                    "weeks — your score appears automatically once "
+                    "there's enough history to trust it.",
+              );
             }
 
             return ListView(
@@ -159,50 +176,20 @@ class _CreditScoreView extends StatelessWidget {
       children: [
         Icon(icon, color: Colors.grey, size: 16),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.5,
-            color: Colors.grey,
+        // A bare Text in a Row takes its full single-line width and runs off
+        // the right at a large system font (audit M12).
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.5,
+              color: Colors.grey,
+            ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildEmptyState(bool isDark) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.badge_rounded,
-              color: AppColors.neon.withValues(alpha: 0.4),
-              size: AppIconSize.hero,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Your Credit Score is still learning',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 17,
-                color: isDark ? Colors.white : const Color(0xFF101828),
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Keep logging income, expenses, and savings for a few weeks — '
-              'your score appears automatically once there\'s enough history to trust it.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey, height: 1.4),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -232,12 +219,14 @@ class _CreditScoreView extends StatelessWidget {
                 size: 18,
               ),
               const SizedBox(width: 8),
-              Text(
-                'You may qualify for a personal loan',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                  color: isDark ? Colors.white : const Color(0xFF101828),
+              Expanded(
+                child: Text(
+                  'You may qualify for a personal loan',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: isDark ? Colors.white : const Color(0xFF101828),
+                  ),
                 ),
               ),
             ],
@@ -262,8 +251,19 @@ class _CreditScoreView extends StatelessWidget {
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
-                      builder: (_) =>
-                          LenderReferralSheet(score: overallScore, band: band),
+                      // The sheet is a route, so it is built under the
+                      // Navigator and not under this screen's BlocProvider.
+                      // Without handing the bloc across, the sheet's
+                      // BlocConsumer threw ProviderNotFoundException the
+                      // moment it opened and the consent step could not be
+                      // reached at all (audit H8).
+                      builder: (_) => BlocProvider<CreditScoreBloc>.value(
+                        value: context.read<CreditScoreBloc>(),
+                        child: LenderReferralSheet(
+                          score: overallScore,
+                          band: band,
+                        ),
+                      ),
                     ),
               child: Text(
                 referralSubmitted ? 'Request Sent' : 'Connect Me With a Lender',

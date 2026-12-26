@@ -26,8 +26,10 @@ import '../../../config/themes/app_dimens.dart';
 /// puts this inside its own SliverFillRemaining asks the child for its
 /// intrinsic height, and a LayoutBuilder cannot answer that.
 ///
-/// Because this is itself a scroll view, a caller placing it in a sliver
-/// uses .
+/// Because this is itself a scroll view, it must not be nested inside
+/// another one along the same axis: a caller that already has a
+/// CustomScrollView wraps the content in its own SliverFillRemaining rather
+/// than putting this inside it.
 class _CentredOrScrollable extends StatelessWidget {
   const _CentredOrScrollable({required this.child});
 

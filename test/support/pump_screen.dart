@@ -119,7 +119,7 @@ String _describe(FlutterErrorDetails details) {
     // object that overflowed.
     if (text.startsWith('debugCreator:')) {
       buffer.writeln();
-      buffer.write('  \$text');
+      buffer.write('  $text');
     }
   }
 

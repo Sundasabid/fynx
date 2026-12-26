@@ -80,6 +80,15 @@ class _HealthScoreRingState extends State<HealthScoreRing>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scoreColor = _getScoreColor(widget.score);
 
+    // The ring is a drawing, not a paragraph: the number has to stay inside a
+    // circle, so it cannot follow the system font all the way up. At 2x the
+    // 42pt figure alone was taller than the 140pt box and the whole card
+    // overflowed (audit M12). The diameter grows with the font instead, and
+    // the text inside is clamped to the same ceiling so the two stay in step.
+    // 1.3 is as far as 140 can grow and still fit a 320pt phone.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    final diameter = scaler.scale(140);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(32),
@@ -102,13 +111,18 @@ class _HealthScoreRingState extends State<HealthScoreRing>
             children: [
               Icon(widget.icon, color: scoreColor, size: AppIconSize.dense),
               const SizedBox(width: 8),
-              Text(
-                widget.title,
-                style: TextStyle(
-                  color: scoreColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
+              // Flexible, or a long title at a large font runs off the right
+              // of the card instead of wrapping (audit M12).
+              Flexible(
+                child: Text(
+                  widget.title,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: scoreColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
                 ),
               ),
             ],
@@ -118,37 +132,41 @@ class _HealthScoreRingState extends State<HealthScoreRing>
             animation: _animation,
             builder: (context, child) {
               return SizedBox(
-                width: 140,
-                height: 140,
+                width: diameter,
+                height: diameter,
                 child: CustomPaint(
                   painter: _RingPainter(
                     progress: _animation.value,
                     color: scoreColor,
                     isDark: isDark,
                   ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '${(_animation.value * 100).round()}',
-                          style: TextStyle(
-                            fontSize: 42,
-                            fontWeight: FontWeight.w900,
-                            color: isDark
-                                ? Colors.white
-                                : AppColors.textOnLight,
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '${(_animation.value * 100).round()}',
+                            style: TextStyle(
+                              fontSize: 42,
+                              fontWeight: FontWeight.w900,
+                              color: isDark
+                                  ? Colors.white
+                                  : AppColors.textOnLight,
+                            ),
                           ),
-                        ),
-                        Text(
-                          _getScoreLabel(widget.score),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: scoreColor,
+                          Text(
+                            _getScoreLabel(widget.score),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: scoreColor,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
