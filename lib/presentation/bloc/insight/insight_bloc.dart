@@ -89,11 +89,13 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     Emitter<InsightState> emit,
   ) async {
     final transactions = transactionBloc.state.recentTransactions;
-    final engine = InsightEngine(
+    // Off the UI isolate: thirty passes over a 200-transaction window is
+    // several dropped frames, and this runs again after every entry the user
+    // adds (audit M8).
+    final localInsights = await InsightEngine.generateOffThread(
       transactions: transactions,
       currentMonth: event.month,
     );
-    final localInsights = engine.generateInsights();
 
     // SMART ALERT: Only show popup if transaction count increased (user just logged something)
     final justLogged = transactions.length > _lastTransactionCount;

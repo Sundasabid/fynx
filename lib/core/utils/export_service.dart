@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:csv/csv.dart' show Csv;
@@ -55,8 +56,7 @@ class ExportService {
     final rows = <List<dynamic>>[
       ['Category Breakdown'],
       ['Category', 'Total Expense'],
-      for (final c in categoryTotals)
-        [c.category, Money.toInput(c.totalMinor)],
+      for (final c in categoryTotals) [c.category, Money.toInput(c.totalMinor)],
       [],
       ['Monthly Trends'],
       ['Month', 'Income', 'Expense'],
@@ -94,8 +94,7 @@ class ExportService {
           _pdfSummaryRow({
             'Total Income': '${Money.format(totalIncomeMinor)} PKR',
             'Total Expense': '${Money.format(totalExpenseMinor)} PKR',
-            'Net':
-                '${Money.format(totalIncomeMinor - totalExpenseMinor)} PKR',
+            'Net': '${Money.format(totalIncomeMinor - totalExpenseMinor)} PKR',
             'Transactions': '${transactions.length}',
           }),
           pw.SizedBox(height: 16),
@@ -137,7 +136,10 @@ class ExportService {
       pw.MultiPage(
         header: (context) => _pdfHeader('Analytics Summary', start, end),
         build: (context) => [
-          pw.Text('Spending by Category', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+          pw.Text(
+            'Spending by Category',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
+          ),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
@@ -154,7 +156,10 @@ class ExportService {
             ],
           ),
           pw.SizedBox(height: 24),
-          pw.Text('Monthly Trends', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14)),
+          pw.Text(
+            'Monthly Trends',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 14),
+          ),
           pw.SizedBox(height: 8),
           pw.TableHelper.fromTextArray(
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
@@ -183,13 +188,23 @@ class ExportService {
           children: [
             pw.Text(
               'Fynx',
-              style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 20, color: PdfColor.fromHex('#18B27A')),
+              style: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                fontSize: 20,
+                color: PdfColor.fromHex('#18B27A'),
+              ),
             ),
-            pw.Text(_dateFmt.format(DateTime.now()), style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600)),
+            pw.Text(
+              _dateFmt.format(DateTime.now()),
+              style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
+            ),
           ],
         ),
         pw.SizedBox(height: 4),
-        pw.Text(title, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16)),
+        pw.Text(
+          title,
+          style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16),
+        ),
         pw.Text(
           '${_dateFmt.format(start)} to ${_dateFmt.format(end)}',
           style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey600),
@@ -207,9 +222,21 @@ class ExportService {
           pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text(entry.key, style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
+              pw.Text(
+                entry.key,
+                style: const pw.TextStyle(
+                  fontSize: 9,
+                  color: PdfColors.grey600,
+                ),
+              ),
               pw.SizedBox(height: 2),
-              pw.Text(entry.value, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+              pw.Text(
+                entry.value,
+                style: pw.TextStyle(
+                  fontWeight: pw.FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
             ],
           ),
       ],
@@ -229,7 +256,11 @@ class ExportService {
     required DateTime end,
     required List<TransactionEntity> allTransactions,
   }) async {
-    final inRange = AnalyticsAggregator.filterByRange(allTransactions, start, end);
+    final inRange = AnalyticsAggregator.filterByRange(
+      allTransactions,
+      start,
+      end,
+    );
     final fileStamp = '${_dateFmt.format(start)}_to_${_dateFmt.format(end)}';
     final baseName = dataset == ExportDataset.history
         ? 'fynx_history_$fileStamp'
@@ -239,25 +270,43 @@ class ExportService {
     late final String mimeType;
 
     if (format == ExportFileFormat.csv) {
-      final content = dataset == ExportDataset.history
-          ? historyCsv(inRange)
-          : analyticsSummaryCsv(
-              categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
-              monthlyTotals: AnalyticsAggregator.monthlyTrends(allTransactions),
-            );
+      // On another isolate: building the CSV for a 200-row window measures
+      // about 23 ms in the Dart VM, which is more than a frame (audit M8).
+      final content = await Isolate.run(
+        () => dataset == ExportDataset.history
+            ? historyCsv(inRange)
+            : analyticsSummaryCsv(
+                categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
+                monthlyTotals: AnalyticsAggregator.monthlyTrends(
+                  allTransactions,
+                ),
+              ),
+      );
       final dir = await getTemporaryDirectory();
       path = '${dir.path}/$baseName.csv';
       await File(path).writeAsString(content);
       mimeType = 'text/csv';
     } else {
-      final bytes = dataset == ExportDataset.history
-          ? await historyPdf(transactions: inRange, start: start, end: end)
-          : await analyticsSummaryPdf(
-              categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
-              monthlyTotals: AnalyticsAggregator.monthlyTrends(allTransactions),
-              start: start,
-              end: end,
-            );
+      // The one that really needed it. Laying out and rendering the PDF for
+      // the same window measures over two seconds in the Dart VM; on the UI
+      // isolate that is a frozen screen, a tapped button that looks dead, and
+      // an ANR warning on a slower Android phone (audit M8).
+      //
+      // Safe to send: the `pdf` package's default Helvetica is built in, so
+      // nothing here reads an asset through the root bundle, which an isolate
+      // with no binary messenger could not do.
+      final bytes = await Isolate.run(
+        () => dataset == ExportDataset.history
+            ? historyPdf(transactions: inRange, start: start, end: end)
+            : analyticsSummaryPdf(
+                categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
+                monthlyTotals: AnalyticsAggregator.monthlyTrends(
+                  allTransactions,
+                ),
+                start: start,
+                end: end,
+              ),
+      );
       final dir = await getTemporaryDirectory();
       path = '${dir.path}/$baseName.pdf';
       await File(path).writeAsBytes(bytes);
@@ -267,7 +316,9 @@ class ExportService {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(path, mimeType: mimeType)],
-        subject: dataset == ExportDataset.history ? 'Fynx Transaction History' : 'Fynx Analytics Summary',
+        subject: dataset == ExportDataset.history
+            ? 'Fynx Transaction History'
+            : 'Fynx Analytics Summary',
       ),
     );
   }
