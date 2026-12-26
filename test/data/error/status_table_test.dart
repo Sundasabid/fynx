@@ -49,10 +49,9 @@ void main() {
         },
       );
 
-      expect(
-        (failure as ValidationFailure).errorsFor('email'),
-        ['Email is required.'],
-      );
+      expect((failure as ValidationFailure).errorsFor('email'), [
+        'Email is required.',
+      ]);
     });
   });
 

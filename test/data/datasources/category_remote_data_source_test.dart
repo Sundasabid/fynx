@@ -92,17 +92,19 @@ void main() {
     expect(server.calls.length, 1);
   });
 
-  test('a later screen is given the cached list rather than a blank one',
-      () async {
-    serve([
-      FakeApiServer.ok([row()]),
-    ]);
+  test(
+    'a later screen is given the cached list rather than a blank one',
+    () async {
+      serve([
+        FakeApiServer.ok([row()]),
+      ]);
 
-    await repository.getCategories().first;
-    final second = await repository.getCategories().first;
+      await repository.getCategories().first;
+      final second = await repository.getCategories().first;
 
-    expect(second.single.name, 'Groceries');
-  });
+      expect(second.single.name, 'Groceries');
+    },
+  );
 
   test('a stream failure arrives as a Failure, not a DioException', () async {
     serve([FakeApiServer.fail(500)]);

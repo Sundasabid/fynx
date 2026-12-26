@@ -62,6 +62,7 @@ String? matchVoicePaymentMethod(String? guess) {
     return 'Online';
   }
   if (g.contains('cash')) return 'Cash';
-  if (g.contains('card') || g.contains('credit') || g.contains('debit')) return 'Card';
+  if (g.contains('card') || g.contains('credit') || g.contains('debit'))
+    return 'Card';
   return null;
 }

@@ -180,10 +180,11 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        textStyle: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700),
-      ).copyWith(
-        animationDuration: const Duration(milliseconds: 120),
-      ),
+        textStyle: GoogleFonts.poppins(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ).copyWith(animationDuration: const Duration(milliseconds: 120)),
     );
   }
 
@@ -204,7 +205,10 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        textStyle: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.poppins(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -222,7 +226,10 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
-        textStyle: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.poppins(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

@@ -43,8 +43,16 @@ class AppToast {
   static void info(BuildContext context, String message) =>
       show(context, message, type: AppToastType.info);
 
-  static void loading(BuildContext context, String message, {Duration? duration}) =>
-      show(context, message, type: AppToastType.loading, duration: duration ?? const Duration(seconds: 2));
+  static void loading(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+  }) => show(
+    context,
+    message,
+    type: AppToastType.loading,
+    duration: duration ?? const Duration(seconds: 2),
+  );
 }
 
 class _AppToastBanner extends StatefulWidget {
@@ -79,8 +87,10 @@ class _AppToastBannerState extends State<_AppToastBanner>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    _slide = Tween<Offset>(begin: const Offset(0, -1.2), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    _slide = Tween<Offset>(
+      begin: const Offset(0, -1.2),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
     _fade = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
     _controller.forward();
     _timer = Timer(widget.duration, _dismiss);
@@ -139,14 +149,19 @@ class _AppToastBannerState extends State<_AppToastBanner>
                 if ((details.primaryVelocity ?? 0) < -200) _dismiss();
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
                   color: isDark ? AppColors.darkCard : Colors.white,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: color.withValues(alpha: 0.3)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.4 : 0.08,
+                      ),
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),

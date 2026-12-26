@@ -26,42 +26,45 @@ DioException _http(
   );
 }
 
-DioException _transport(DioExceptionType type, {Object? error}) =>
-    DioException(
-      requestOptions: RequestOptions(path: '/transactions'),
-      type: type,
-      error: error,
-    );
+DioException _transport(DioExceptionType type, {Object? error}) => DioException(
+  requestOptions: RequestOptions(path: '/transactions'),
+  type: type,
+  error: error,
+);
 
 void main() {
   group('status codes map to the app\'s own failures', () {
     test('400 and 422 become a validation failure with its field errors', () {
       for (final status in [400, 422]) {
         final failure = DioErrorMapper.map(
-          _http(status, body: {
-            'success': false,
-            'message': 'Validation failed',
-            'errors': {
-              'amountMinor': ['Amount must be a whole number of paise.'],
+          _http(
+            status,
+            body: {
+              'success': false,
+              'message': 'Validation failed',
+              'errors': {
+                'amountMinor': ['Amount must be a whole number of paise.'],
+              },
             },
-          }),
+          ),
         );
 
         expect(failure, isA<ValidationFailure>(), reason: 'HTTP $status');
-        expect(
-          (failure as ValidationFailure).errorsFor('amountMinor'),
-          ['Amount must be a whole number of paise.'],
-        );
+        expect((failure as ValidationFailure).errorsFor('amountMinor'), [
+          'Amount must be a whole number of paise.',
+        ]);
       }
     });
 
-    test('a validation body the app cannot read is still a validation failure',
-        () {
-      final failure = DioErrorMapper.map(_http(422, body: 'not json at all'));
+    test(
+      'a validation body the app cannot read is still a validation failure',
+      () {
+        final failure = DioErrorMapper.map(_http(422, body: 'not json at all'));
 
-      expect(failure, isA<ValidationFailure>());
-      expect((failure as ValidationFailure).fieldErrors, isEmpty);
-    });
+        expect(failure, isA<ValidationFailure>());
+        expect((failure as ValidationFailure).fieldErrors, isEmpty);
+      },
+    );
 
     test('401 is an expired session', () {
       expect(DioErrorMapper.map(_http(401)), isA<UnauthorizedFailure>());
@@ -78,22 +81,27 @@ void main() {
       );
     });
 
-    test('403 with code email_not_verified is its own case for the login screen',
-        () {
-      final failure = DioErrorMapper.map(
-        _http(403, body: {
-          'success': false,
-          'code': 'email_not_verified',
-          'data': {'email': 'someone@example.com'},
-        }),
-      );
+    test(
+      '403 with code email_not_verified is its own case for the login screen',
+      () {
+        final failure = DioErrorMapper.map(
+          _http(
+            403,
+            body: {
+              'success': false,
+              'code': 'email_not_verified',
+              'data': {'email': 'someone@example.com'},
+            },
+          ),
+        );
 
-      expect(failure, isA<EmailNotVerifiedFailure>());
-      expect(
-        (failure as EmailNotVerifiedFailure).email,
-        'someone@example.com',
-      );
-    });
+        expect(failure, isA<EmailNotVerifiedFailure>());
+        expect(
+          (failure as EmailNotVerifiedFailure).email,
+          'someone@example.com',
+        );
+      },
+    );
 
     test('404, 409 and 429 each get their own type', () {
       expect(DioErrorMapper.map(_http(404)), isA<NotFoundFailure>());
@@ -189,12 +197,15 @@ void main() {
   group('server text never reaches the user', () {
     test("the server's message goes to the log, not the screen", () {
       final failure = DioErrorMapper.map(
-        _http(500, body: {
-          'success': false,
-          'message':
-              'duplicate key value violates unique constraint '
-              '"transactions_pkey"',
-        }),
+        _http(
+          500,
+          body: {
+            'success': false,
+            'message':
+                'duplicate key value violates unique constraint '
+                '"transactions_pkey"',
+          },
+        ),
       );
 
       expect(failure.userMessage, isNot(contains('constraint')));

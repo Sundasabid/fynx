@@ -37,7 +37,8 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
   Timer? _timer;
   int _secondsElapsed = 0;
   String _pendingMimeType = 'audio/aac';
-  static const int _maxSeconds = 120; // 2 min max, keeps well under upload limits
+  static const int _maxSeconds =
+      120; // 2 min max, keeps well under upload limits
 
   late final AnimationController _pulseController;
   // Drives the outward-expanding "radar ping" rings around the mic button.
@@ -102,14 +103,22 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
     var mimeType = 'audio/aac';
     try {
       await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100),
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          bitRate: 128000,
+          sampleRate: 44100,
+        ),
         path: path,
       );
     } catch (_) {
       // Fallback for platforms without AAC support (e.g. some web browsers).
       mimeType = 'audio/ogg';
       await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.opus, bitRate: 128000, sampleRate: 44100),
+        const RecordConfig(
+          encoder: AudioEncoder.opus,
+          bitRate: 128000,
+          sampleRate: 44100,
+        ),
         path: path,
       );
     }
@@ -252,12 +261,16 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
         children: [
           Text(
             'Record your transaction',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 10),
           Text(
             'Mention these details clearly:',
-            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 6),
           _instructionLine('Amount — e.g. "two thousand rupees"'),
@@ -331,7 +344,9 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
             AnimatedBuilder(
               animation: _pulseController,
               builder: (context, child) {
-                final scale = isRecording ? 1.0 + (_pulseController.value * 0.1) : 1.0;
+                final scale = isRecording
+                    ? 1.0 + (_pulseController.value * 0.1)
+                    : 1.0;
                 return Transform.scale(
                   scale: scale,
                   child: Container(
@@ -342,7 +357,9 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
                       color: color.withValues(alpha: 0.15),
                       boxShadow: [
                         BoxShadow(
-                          color: color.withValues(alpha: isRecording ? 0.3 : 0.2),
+                          color: color.withValues(
+                            alpha: isRecording ? 0.3 : 0.2,
+                          ),
                           blurRadius: isRecording ? 34 : 24,
                           spreadRadius: isRecording ? 4 : 2,
                         ),
@@ -352,7 +369,10 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
                       child: Container(
                         width: 76,
                         height: 76,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: color,
+                        ),
                         child: Icon(
                           isRecording ? Icons.stop_rounded : Icons.mic_rounded,
                           size: 34,
@@ -371,7 +391,9 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
   }
 
   Widget _buildStatusText(ThemeData theme, bool isDark) {
-    final mutedColor = isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted;
+    final mutedColor = isDark
+        ? AppColors.textOnDarkMuted
+        : AppColors.textOnLightMuted;
 
     switch (_stage) {
       case _VoiceStage.idle:
@@ -395,7 +417,10 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
                     width: 10,
                     height: 10,
                     margin: const EdgeInsets.only(right: 8),
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.danger),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.danger,
+                    ),
                   ),
                 ),
                 Text(
@@ -408,7 +433,10 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
               ],
             ),
             const SizedBox(height: 6),
-            Text('Tap to stop', style: theme.textTheme.bodyMedium?.copyWith(color: mutedColor)),
+            Text(
+              'Tap to stop',
+              style: theme.textTheme.bodyMedium?.copyWith(color: mutedColor),
+            ),
           ],
         );
       case _VoiceStage.processing:
@@ -419,7 +447,11 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
       case _VoiceStage.error:
         return Column(
           children: [
-            const Icon(Icons.error_outline_rounded, size: 40, color: AppColors.danger),
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 40,
+              color: AppColors.danger,
+            ),
             const SizedBox(height: 12),
             Text(
               _errorMessage ?? 'Something went wrong.',
@@ -441,7 +473,10 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
             onPressed: () => setState(() => _stage = _VoiceStage.idle),
             child: const Text(
               'Try Again',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),

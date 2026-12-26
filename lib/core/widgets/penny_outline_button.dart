@@ -38,10 +38,15 @@ class PennyOutlineButton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: AppSpacing.md)],
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: AppSpacing.md),
+          ],
           Text(
             text,
-            style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),
@@ -78,7 +83,10 @@ class PennyGhostButton extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: AppSpacing.sm)],
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: AppSpacing.sm),
+          ],
           Text(
             text,
             style: theme.textTheme.labelLarge?.copyWith(

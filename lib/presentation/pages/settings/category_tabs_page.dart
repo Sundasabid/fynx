@@ -30,7 +30,10 @@ class CategoryTabsPage extends StatelessWidget {
             indicatorColor: AppColors.neon,
             labelColor: AppColors.neon,
             unselectedLabelColor: Colors.grey,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+            ),
             tabs: const [
               Tab(text: 'Expenses'),
               Tab(text: 'Income'),
@@ -39,8 +42,14 @@ class CategoryTabsPage extends StatelessWidget {
         ),
         body: const TabBarView(
           children: [
-            CategoryManagementPage(type: CategoryType.expense, showAppBar: false),
-            CategoryManagementPage(type: CategoryType.income, showAppBar: false),
+            CategoryManagementPage(
+              type: CategoryType.expense,
+              showAppBar: false,
+            ),
+            CategoryManagementPage(
+              type: CategoryType.income,
+              showAppBar: false,
+            ),
           ],
         ),
       ),

@@ -6,6 +6,7 @@ class DebtEntity extends Equatable {
   final String id;
   final String personName;
   final String? phoneNumber;
+
   /// What is owed, in minor units (paise). See [Money].
   final int amountMinor;
   final DateTime dateTime;
@@ -44,12 +45,12 @@ class DebtEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        personName,
-        phoneNumber,
-        amountMinor,
-        dateTime,
-        type,
-        isSettled,
-      ];
+    id,
+    personName,
+    phoneNumber,
+    amountMinor,
+    dateTime,
+    type,
+    isSettled,
+  ];
 }

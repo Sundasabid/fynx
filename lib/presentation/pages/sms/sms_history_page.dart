@@ -113,13 +113,13 @@ class _SmsHistoryTile extends StatelessWidget {
           isFailed
               ? Icons.error_outline_rounded
               : isNotTx
-                  ? Icons.info_outline_rounded
-                  : Icons.check_circle_outline_rounded,
+              ? Icons.info_outline_rounded
+              : Icons.check_circle_outline_rounded,
           color: isFailed
               ? AppColors.danger
               : isNotTx
-                  ? AppColors.warning
-                  : AppColors.neon,
+              ? AppColors.warning
+              : AppColors.neon,
         ),
         title: Text(record.merchantName ?? 'Not a transaction'),
         subtitle: Text(
@@ -137,7 +137,9 @@ class _SmsHistoryTile extends StatelessWidget {
                 '${Money.format(record.amountMinor!)}',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: record.isIncome == true ? AppColors.neon : AppColors.danger,
+                  color: record.isIncome == true
+                      ? AppColors.neon
+                      : AppColors.danger,
                 ),
               ),
             Text(

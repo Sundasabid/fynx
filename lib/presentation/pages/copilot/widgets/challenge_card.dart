@@ -203,7 +203,11 @@ class ChallengeCard extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.neon, width: 2),
                   ),
-                  icon: const Icon(Icons.check_rounded, color: AppColors.neon, size: 20),
+                  icon: const Icon(
+                    Icons.check_rounded,
+                    color: AppColors.neon,
+                    size: 20,
+                  ),
                   label: const Text(
                     'Mark as Complete',
                     style: TextStyle(

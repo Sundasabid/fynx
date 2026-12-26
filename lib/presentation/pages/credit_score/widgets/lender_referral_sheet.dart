@@ -16,7 +16,11 @@ class LenderReferralSheet extends StatefulWidget {
   final int score;
   final String band;
 
-  const LenderReferralSheet({super.key, required this.score, required this.band});
+  const LenderReferralSheet({
+    super.key,
+    required this.score,
+    required this.band,
+  });
 
   @override
   State<LenderReferralSheet> createState() => _LenderReferralSheetState();
@@ -33,11 +37,15 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
       listener: (context, state) {
         if (state is CreditScoreLoaded && state.referralSubmitted) {
           Navigator.pop(context);
-          AppToast.success(context, 'Request sent — a lending partner will reach out.');
+          AppToast.success(
+            context,
+            'Request sent — a lending partner will reach out.',
+          );
         }
       },
       builder: (context, state) {
-        final isSubmitting = state is CreditScoreLoaded && state.isSubmittingReferral;
+        final isSubmitting =
+            state is CreditScoreLoaded && state.isSubmittingReferral;
 
         return Container(
           padding: EdgeInsets.only(
@@ -79,26 +87,40 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.4,
-                    color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                    color: isDark
+                        ? AppColors.textOnDarkMuted
+                        : AppColors.textOnLightMuted,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                _bullet(isDark, 'Your Credit Score and its band (${widget.band})'),
-                _bullet(isDark, 'A summary of your income, spending, and savings behaviour'),
-                _bullet(isDark, 'Nothing else — no messages, no contacts, no raw transactions'),
+                _bullet(
+                  isDark,
+                  'Your Credit Score and its band (${widget.band})',
+                ),
+                _bullet(
+                  isDark,
+                  'A summary of your income, spending, and savings behaviour',
+                ),
+                _bullet(
+                  isDark,
+                  'Nothing else — no messages, no contacts, no raw transactions',
+                ),
                 const SizedBox(height: AppSpacing.xl),
                 InkWell(
                   onTap: () => setState(() => _agreed = !_agreed),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xs,
+                    ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Checkbox(
                           value: _agreed,
                           activeColor: AppColors.neon,
-                          onChanged: (v) => setState(() => _agreed = v ?? false),
+                          onChanged: (v) =>
+                              setState(() => _agreed = v ?? false),
                         ),
                         Expanded(
                           child: Padding(
@@ -107,7 +129,9 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
                               'I agree to share the above with a Penny lending partner for a loan offer.',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: isDark ? Colors.white : AppColors.textOnLight,
+                                color: isDark
+                                    ? Colors.white
+                                    : AppColors.textOnLight,
                               ),
                             ),
                           ),
@@ -120,7 +144,9 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
                 PennyPrimaryButton(
                   text: 'Confirm & Connect Me',
                   onPressed: _agreed
-                      ? () => context.read<CreditScoreBloc>().add(const SubmitLenderReferral())
+                      ? () => context.read<CreditScoreBloc>().add(
+                          const SubmitLenderReferral(),
+                        )
                       : null,
                   isLoading: isSubmitting,
                 ),
@@ -145,14 +171,20 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle_rounded, color: AppColors.neon, size: AppIconSize.dense),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: AppColors.neon,
+            size: AppIconSize.dense,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               text,
               style: TextStyle(
                 fontSize: 13,
-                color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                color: isDark
+                    ? AppColors.textOnDarkMuted
+                    : AppColors.textOnLightMuted,
               ),
             ),
           ),

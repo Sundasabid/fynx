@@ -49,9 +49,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
   }
 
   Future<void> _openScanner() async {
-    final result = await context.push<ScannedReceipt>(
-      Routes.scanReceipt,
-    );
+    final result = await context.push<ScannedReceipt>(Routes.scanReceipt);
     if (result != null && mounted) {
       ReceiptProcessHelper.processScanResult(context, result);
     }
@@ -306,6 +304,7 @@ class _CategoryChip extends StatelessWidget {
 
 class _HeaderStats extends StatelessWidget {
   final int count;
+
   /// In minor units (paise). See [Money].
   final int totalMinor;
 
@@ -525,5 +524,3 @@ class _PennyFab extends StatelessWidget {
     );
   }
 }
-
-

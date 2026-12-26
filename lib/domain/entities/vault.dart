@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 class VaultEntity extends Equatable {
   final String id;
   final String name;
+
   /// Both in minor units (paise). See [Money].
   final int targetAmountMinor;
   final int savedAmountMinor;
@@ -42,12 +43,12 @@ class VaultEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        name,
-        targetAmountMinor,
-        savedAmountMinor,
-        colorHex,
-        iconName,
-        createdAt,
-      ];
+    id,
+    name,
+    targetAmountMinor,
+    savedAmountMinor,
+    colorHex,
+    iconName,
+    createdAt,
+  ];
 }

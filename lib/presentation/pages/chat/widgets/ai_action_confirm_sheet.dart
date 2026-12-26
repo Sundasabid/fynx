@@ -40,8 +40,9 @@ class _AiActionConfirmSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent =
-        action.isDestructive ? theme.colorScheme.error : AppColors.neon;
+    final accent = action.isDestructive
+        ? theme.colorScheme.error
+        : AppColors.neon;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),

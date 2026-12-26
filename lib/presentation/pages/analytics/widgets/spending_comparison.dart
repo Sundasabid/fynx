@@ -28,14 +28,20 @@ class SpendingComparison extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.compare_arrows_rounded, color: AppColors.neon, size: AppIconSize.dense),
+              const Icon(
+                Icons.compare_arrows_rounded,
+                color: AppColors.neon,
+                size: AppIconSize.dense,
+              ),
               const SizedBox(width: AppSpacing.sm),
               const Text(
                 'SPENDING COMPARISON',
@@ -51,7 +57,9 @@ class SpendingComparison extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             '${Money.format(comparison.currentMinor)} PKR',
-            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
           ),
           Text('spent $periodLabel', style: theme.textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
@@ -59,7 +67,9 @@ class SpendingComparison extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  isUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                  isUp
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded,
                   size: AppIconSize.dense,
                   color: isUp ? AppColors.danger : AppColors.neon,
                 ),

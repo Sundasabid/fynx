@@ -21,5 +21,11 @@ class AnalyticsSnapshot extends Equatable {
   }
 
   @override
-  List<Object?> get props => [month, totalIncome, totalExpense, categoryExpenses, transactionCount];
+  List<Object?> get props => [
+    month,
+    totalIncome,
+    totalExpense,
+    categoryExpenses,
+    transactionCount,
+  ];
 }

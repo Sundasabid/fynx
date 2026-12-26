@@ -6,8 +6,7 @@ import 'package:penny/core/money/money.dart';
 
 class AddPurchaseSheet extends StatefulWidget {
   /// [amountMinor] is in minor units (paise). See [Money].
-  final void Function(String name, int amountMinor, DateTime targetDate)
-  onAdd;
+  final void Function(String name, int amountMinor, DateTime targetDate) onAdd;
   const AddPurchaseSheet({super.key, required this.onAdd});
 
   @override
@@ -161,7 +160,10 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                 final name = _nameController.text.trim();
                 final amountMinor = Money.tryParse(_amountController.text);
                 if (name.isEmpty || amountMinor == null || amountMinor <= 0) {
-                  AppToast.warning(context, 'Please fill in all fields correctly.');
+                  AppToast.warning(
+                    context,
+                    'Please fill in all fields correctly.',
+                  );
                   return;
                 }
                 widget.onAdd(name, amountMinor, _targetDate);

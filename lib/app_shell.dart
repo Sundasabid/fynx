@@ -63,9 +63,7 @@ class _AddTransactionFab extends StatelessWidget {
     return AddTransactionFab(
       onManualEntry: () => context.push(Routes.addExpense),
       onScanReceipt: () async {
-        final result = await context.push<ScannedReceipt>(
-          Routes.scanReceipt,
-        );
+        final result = await context.push<ScannedReceipt>(Routes.scanReceipt);
         if (result != null && context.mounted) {
           ReceiptProcessHelper.processScanResult(context, result);
         }

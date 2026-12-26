@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/widgets/bottom_navigation/app_bottom_nav.dart';
 
 void main() {
-  testWidgets('bottom nav shows Messages (forwarded SMS) instead of Insights', (tester) async {
+  testWidgets('bottom nav shows Messages (forwarded SMS) instead of Insights', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

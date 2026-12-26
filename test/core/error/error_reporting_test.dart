@@ -5,64 +5,88 @@ import 'package:penny/core/error/error_reporting.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 void main() {
-  group('ErrorScrubber.scrub redacts data that must never leave the device', () {
-    test('email addresses', () {
-      expect(
-        ErrorScrubber.scrub('Failed for user hadeeq.ahmed+fynx@example.co.uk'),
-        'Failed for user ${ErrorScrubber.emailPlaceholder}',
-      );
-    });
-
-    test('currency amounts in the formats Pakistani bank SMS use', () {
-      for (final raw in ['PKR 7,000.00', 'Rs.1020', 'Rs 1,020', 'rs 500', r'$12.34']) {
-        final scrubbed = ErrorScrubber.scrub('Implausible amount parsed: $raw');
+  group(
+    'ErrorScrubber.scrub redacts data that must never leave the device',
+    () {
+      test('email addresses', () {
         expect(
-          scrubbed,
-          contains(ErrorScrubber.amountPlaceholder),
-          reason: 'should have redacted "$raw"',
+          ErrorScrubber.scrub(
+            'Failed for user hadeeq.ahmed+fynx@example.co.uk',
+          ),
+          'Failed for user ${ErrorScrubber.emailPlaceholder}',
         );
-        expect(scrubbed, isNot(contains('1020')));
-        expect(scrubbed, isNot(contains('7,000')));
-      }
-    });
+      });
 
-    test('bare long numbers, which are usually amounts or ids', () {
-      expect(
-        ErrorScrubber.scrub('tx 1734012345678 failed'),
-        'tx ${ErrorScrubber.numberPlaceholder} failed',
+      test('currency amounts in the formats Pakistani bank SMS use', () {
+        for (final raw in [
+          'PKR 7,000.00',
+          'Rs.1020',
+          'Rs 1,020',
+          'rs 500',
+          r'$12.34',
+        ]) {
+          final scrubbed = ErrorScrubber.scrub(
+            'Implausible amount parsed: $raw',
+          );
+          expect(
+            scrubbed,
+            contains(ErrorScrubber.amountPlaceholder),
+            reason: 'should have redacted "$raw"',
+          );
+          expect(scrubbed, isNot(contains('1020')));
+          expect(scrubbed, isNot(contains('7,000')));
+        }
+      });
+
+      test('bare long numbers, which are usually amounts or ids', () {
+        expect(
+          ErrorScrubber.scrub('tx 1734012345678 failed'),
+          'tx ${ErrorScrubber.numberPlaceholder} failed',
+        );
+      });
+
+      test(
+        'a realistic bank SMS body keeps no amount and no account number',
+        () {
+          const sms =
+              'Your account 0123456789 has been debited with PKR 7,500.00 at '
+              'ALFALAH ATM. Contact help@bankalfalah.com';
+
+          final scrubbed = ErrorScrubber.scrub('SmsParsingException: $sms');
+
+          expect(scrubbed, isNot(contains('7,500')));
+          expect(scrubbed, isNot(contains('0123456789')));
+          expect(scrubbed, isNot(contains('help@bankalfalah.com')));
+        },
       );
-    });
 
-    test('a realistic bank SMS body keeps no amount and no account number', () {
-      const sms =
-          'Your account 0123456789 has been debited with PKR 7,500.00 at '
-          'ALFALAH ATM. Contact help@bankalfalah.com';
+      test(
+        'short numbers survive, so status and error codes stay readable',
+        () {
+          expect(
+            ErrorScrubber.scrub('Gemini request failed (503)'),
+            'Gemini request failed (503)',
+          );
+          expect(
+            ErrorScrubber.scrub('HTTP 429 from model'),
+            'HTTP 429 from model',
+          );
+        },
+      );
 
-      final scrubbed = ErrorScrubber.scrub('SmsParsingException: $sms');
+      test('over-long input is truncated', () {
+        final long = 'a' * (ErrorScrubber.maxLength + 200);
+        final scrubbed = ErrorScrubber.scrub(long);
 
-      expect(scrubbed, isNot(contains('7,500')));
-      expect(scrubbed, isNot(contains('0123456789')));
-      expect(scrubbed, isNot(contains('help@bankalfalah.com')));
-    });
+        expect(scrubbed.length, lessThan(long.length));
+        expect(scrubbed, endsWith('[truncated]'));
+      });
 
-    test('short numbers survive, so status and error codes stay readable', () {
-      expect(ErrorScrubber.scrub('Gemini request failed (503)'),
-          'Gemini request failed (503)');
-      expect(ErrorScrubber.scrub('HTTP 429 from model'), 'HTTP 429 from model');
-    });
-
-    test('over-long input is truncated', () {
-      final long = 'a' * (ErrorScrubber.maxLength + 200);
-      final scrubbed = ErrorScrubber.scrub(long);
-
-      expect(scrubbed.length, lessThan(long.length));
-      expect(scrubbed, endsWith('[truncated]'));
-    });
-
-    test('empty input is returned unchanged', () {
-      expect(ErrorScrubber.scrub(''), '');
-    });
-  });
+      test('empty input is returned unchanged', () {
+        expect(ErrorScrubber.scrub(''), '');
+      });
+    },
+  );
 
   group('ErrorScrubber.scrubEvent strips identity and history', () {
     test('clears user, request, breadcrumbs and server name', () {
@@ -101,8 +125,11 @@ void main() {
 
       expect(scrubbed.message!.formatted, isNot(contains('owner@example.com')));
       expect(scrubbed.message!.formatted, isNot(contains('9,999')));
-      expect(scrubbed.message!.params, isNull,
-          reason: 'params can hold the raw values the template interpolates');
+      expect(
+        scrubbed.message!.params,
+        isNull,
+        reason: 'params can hold the raw values the template interpolates',
+      );
       expect(scrubbed.exceptions![0].value, isNot(contains('48000')));
       expect(scrubbed.exceptions![1].value, 'no amount here');
     });
@@ -153,7 +180,9 @@ void main() {
       expect(handled, isTrue);
     });
 
-    testWidgets('ErrorWidget.builder renders a friendly fallback', (tester) async {
+    testWidgets('ErrorWidget.builder renders a friendly fallback', (
+      tester,
+    ) async {
       // flutter_test asserts ErrorWidget.builder is back to its original
       // value by the time the test body returns — earlier than addTearDown
       // runs — so it is restored inline here rather than in a tear-down.
@@ -164,10 +193,9 @@ void main() {
       );
       ErrorWidget.builder = previousBuilder;
 
-      await tester.pumpWidget(Directionality(
-        textDirection: TextDirection.ltr,
-        child: widget,
-      ));
+      await tester.pumpWidget(
+        Directionality(textDirection: TextDirection.ltr, child: widget),
+      );
 
       if (kDebugMode) {
         // Tests run in debug: Flutter's own error screen is kept on purpose

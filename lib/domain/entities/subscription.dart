@@ -1,15 +1,12 @@
 import 'package:equatable/equatable.dart';
 import 'package:penny/core/money/money.dart';
 
-enum BillingCycle {
-  weekly,
-  monthly,
-  yearly
-}
+enum BillingCycle { weekly, monthly, yearly }
 
 class SubscriptionEntity extends Equatable {
   final String id;
   final String name;
+
   /// What it bills each cycle, in minor units (paise). See [Money].
   final int amountMinor;
   final DateTime nextDueDate;
@@ -82,5 +79,12 @@ class SubscriptionEntity extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, name, amountMinor, nextDueDate, cycle, category];
+  List<Object?> get props => [
+    id,
+    name,
+    amountMinor,
+    nextDueDate,
+    cycle,
+    category,
+  ];
 }

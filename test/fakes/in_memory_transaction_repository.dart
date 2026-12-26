@@ -35,9 +35,7 @@ class InMemoryTransactionRepository implements TransactionRepository {
     if (index == -1) return const Ok(null);
 
     final removed = _store.removeAt(index);
-    budgetRefunds.add(
-      MapEntry(removed.category, removed.budgetImpactMinor),
-    );
+    budgetRefunds.add(MapEntry(removed.category, removed.budgetImpactMinor));
     return const Ok(null);
   }
 

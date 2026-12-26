@@ -139,7 +139,9 @@ void main() {
     'a failed add leaves a typed failure in state and a friendly message, '
     'never exception text (audit H2)',
     build: () {
-      txRepo.failWith = const NetworkFailure(debugDetail: 'SocketException: ...');
+      txRepo.failWith = const NetworkFailure(
+        debugDetail: 'SocketException: ...',
+      );
       return buildBloc();
     },
     act: (bloc) => bloc.add(AddTransactionRequested(receiptTx)),

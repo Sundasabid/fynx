@@ -45,7 +45,11 @@ class PennyPrimaryButton extends StatelessWidget {
         boxShadow: glow && enabled
             ? (isDark
                   ? AppColors.neonGlow(blur: 22, opacity: 0.35)
-                  : AppColors.neonGlow(blur: 18, opacity: 0.22, offset: const Offset(0, 10)))
+                  : AppColors.neonGlow(
+                      blur: 18,
+                      opacity: 0.22,
+                      offset: const Offset(0, 10),
+                    ))
             : const [],
       ),
       child: Center(
@@ -62,7 +66,11 @@ class PennyPrimaryButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (leadingIcon != null) ...[
-                    Icon(leadingIcon, size: AppIconSize.sm, color: Colors.white),
+                    Icon(
+                      leadingIcon,
+                      size: AppIconSize.sm,
+                      color: Colors.white,
+                    ),
                     const SizedBox(width: AppSpacing.sm),
                   ],
                   Text(
@@ -74,7 +82,11 @@ class PennyPrimaryButton extends StatelessWidget {
                   ),
                   if (trailingIcon != null) ...[
                     const SizedBox(width: AppSpacing.sm),
-                    Icon(trailingIcon, size: AppIconSize.sm, color: Colors.white),
+                    Icon(
+                      trailingIcon,
+                      size: AppIconSize.sm,
+                      color: Colors.white,
+                    ),
                   ],
                 ],
               ),

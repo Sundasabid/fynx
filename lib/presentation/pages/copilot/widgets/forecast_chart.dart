@@ -150,10 +150,7 @@ class ForecastChart extends StatelessWidget {
             children: [
               _legendDot(AppColors.neon, 'Actual Spend'),
               const SizedBox(width: 16),
-              _legendDot(
-                Colors.grey.withValues(alpha: 0.6),
-                'Fynx Projection',
-              ),
+              _legendDot(Colors.grey.withValues(alpha: 0.6), 'Fynx Projection'),
             ],
           ),
           const SizedBox(height: 32),
@@ -293,7 +290,11 @@ class ForecastChart extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.info_rounded, size: AppIconSize.dense, color: AppColors.neon),
+                const Icon(
+                  Icons.info_rounded,
+                  size: AppIconSize.dense,
+                  color: AppColors.neon,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

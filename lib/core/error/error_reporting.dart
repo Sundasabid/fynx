@@ -201,11 +201,7 @@ class ErrorReporting {
 
   /// Single funnel for every captured error. Safe to call before Sentry is
   /// initialised and safe to call when it is disabled.
-  static void recordError(
-    Object error,
-    StackTrace stack, {
-    String? context,
-  }) {
+  static void recordError(Object error, StackTrace stack, {String? context}) {
     AppLogger.error('crash', context ?? 'uncaught', error);
     if (kDebugMode) debugPrintStack(stackTrace: stack);
 
@@ -213,9 +209,10 @@ class ErrorReporting {
 
     // Never let the reporter itself crash the app.
     unawaited(
-      Sentry.captureException(error, stackTrace: stack).catchError(
-        (Object _) => SentryId.empty(),
-      ),
+      Sentry.captureException(
+        error,
+        stackTrace: stack,
+      ).catchError((Object _) => SentryId.empty()),
     );
   }
 
@@ -257,7 +254,11 @@ class _FriendlyErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline_rounded, size: 40, color: Colors.white70),
+              Icon(
+                Icons.error_outline_rounded,
+                size: 40,
+                color: Colors.white70,
+              ),
               SizedBox(height: 12),
               Text(
                 "Something went wrong here.",

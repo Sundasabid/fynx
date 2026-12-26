@@ -35,8 +35,9 @@ void main() {
     merchant: 'Cafe Zouk',
   );
 
-  testWidgets('shows exactly what will change before anything runs',
-      (tester) async {
+  testWidgets('shows exactly what will change before anything runs', (
+    tester,
+  ) async {
     await _pumpHost(tester, addExpense, (_) {});
 
     expect(find.text('Log this expense?'), findsOneWidget);
@@ -67,8 +68,9 @@ void main() {
     expect(result, isFalse);
   });
 
-  testWidgets('dismissing without answering resolves false, not true',
-      (tester) async {
+  testWidgets('dismissing without answering resolves false, not true', (
+    tester,
+  ) async {
     // The important one: an unanswered prompt must never count as approval.
     bool? result;
     await _pumpHost(tester, addExpense, (value) => result = value);
@@ -80,8 +82,9 @@ void main() {
     expect(result, isFalse);
   });
 
-  testWidgets('a delete is labelled as the destructive change it is',
-      (tester) async {
+  testWidgets('a delete is labelled as the destructive change it is', (
+    tester,
+  ) async {
     const delete = DeleteTransactionAction(
       transactionId: 'tx-1',
       merchant: 'Shell',

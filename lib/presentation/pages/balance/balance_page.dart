@@ -399,11 +399,7 @@ class _BalancePageState extends State<BalancePage> {
     );
   }
 
-  Widget _buildQuickStats(
-    int incomeMinor,
-    int expenseMinor,
-    String symbol,
-  ) {
+  Widget _buildQuickStats(int incomeMinor, int expenseMinor, String symbol) {
     return Row(
       children: [
         Expanded(
@@ -560,11 +556,7 @@ class _BalancePageState extends State<BalancePage> {
                   color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  icon,
-                  color: color,
-                  size: 20,
-                ),
+                child: Icon(icon, color: color, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -644,7 +636,6 @@ class _BalancePageState extends State<BalancePage> {
       ),
     );
   }
-
 }
 
 class _StatCard extends StatelessWidget {

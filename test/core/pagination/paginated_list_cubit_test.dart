@@ -149,7 +149,10 @@ void main() {
 
     expect(cubit.state.status, PaginatedStatus.error);
     expect(cubit.state.failure, isA<NetworkFailure>());
-    expect(cubit.state.errorMessage, 'No internet connection. Please try again.');
+    expect(
+      cubit.state.errorMessage,
+      'No internet connection. Please try again.',
+    );
     expect(cubit.state.items, isEmpty);
     await cubit.close();
   });
@@ -188,29 +191,32 @@ void main() {
     await cubit.close();
   });
 
-  test('scrolling does not retry a failed next page; the button does', () async {
-    source.total = 10;
-    final cubit = buildCubit();
+  test(
+    'scrolling does not retry a failed next page; the button does',
+    () async {
+      source.total = 10;
+      final cubit = buildCubit();
 
-    await cubit.loadFirstPage();
-    source.failWith = const ServerFailure();
-    await cubit.loadNextPage();
+      await cubit.loadFirstPage();
+      source.failWith = const ServerFailure();
+      await cubit.loadNextPage();
 
-    final callsAfterFailure = source.callCount;
+      final callsAfterFailure = source.callCount;
 
-    // What the scroll listener does, over and over, while the user sits at
-    // the bottom of the list: it must not hammer a backend that just failed.
-    await cubit.loadNextPage();
-    await cubit.loadNextPage();
-    expect(source.callCount, callsAfterFailure);
+      // What the scroll listener does, over and over, while the user sits at
+      // the bottom of the list: it must not hammer a backend that just failed.
+      await cubit.loadNextPage();
+      await cubit.loadNextPage();
+      expect(source.callCount, callsAfterFailure);
 
-    source.failWith = null;
-    await cubit.retryNextPage();
+      source.failWith = null;
+      await cubit.retryNextPage();
 
-    expect(cubit.state.items, hasLength(6));
-    expect(cubit.state.nextPageFailure, isNull);
-    await cubit.close();
-  });
+      expect(cubit.state.items, hasLength(6));
+      expect(cubit.state.nextPageFailure, isNull);
+      await cubit.close();
+    },
+  );
 
   test('pull-to-refresh goes back to page one', () async {
     source.total = 10;

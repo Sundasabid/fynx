@@ -19,15 +19,16 @@ class NotificationService {
 
     const DarwinInitializationSettings initializationSettingsIOS =
         DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
+          requestAlertPermission: true,
+          requestBadgePermission: true,
+          requestSoundPermission: true,
+        );
 
-    const InitializationSettings initializationSettings = InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsIOS,
-    );
+    const InitializationSettings initializationSettings =
+        InitializationSettings(
+          android: initializationSettingsAndroid,
+          iOS: initializationSettingsIOS,
+        );
 
     await flutterLocalNotificationsPlugin.initialize(
       settings: initializationSettings,
@@ -37,19 +38,22 @@ class NotificationService {
   Future<void> requestPermissions() async {
     await flutterLocalNotificationsPlugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.requestNotificationsPermission();
     await flutterLocalNotificationsPlugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.requestExactAlarmsPermission();
   }
 
-  Future<void> scheduleBillReminder(
-      {required int id,
-      required String title,
-      required String body,
-      required DateTime scheduledDate}) async {
+  Future<void> scheduleBillReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime scheduledDate,
+  }) async {
     final notificationDate = scheduledDate.subtract(const Duration(days: 2));
 
     if (notificationDate.isBefore(DateTime.now())) {
@@ -93,7 +97,8 @@ class NotificationService {
         android: AndroidNotificationDetails(
           'sms_capture_channel',
           'Automatic Transaction Capture',
-          channelDescription: 'Notices when a transaction is auto-captured from an SMS',
+          channelDescription:
+              'Notices when a transaction is auto-captured from an SMS',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
         ),

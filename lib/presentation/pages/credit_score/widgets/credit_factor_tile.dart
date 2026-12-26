@@ -18,7 +18,10 @@ class CreditFactorTile extends StatelessWidget {
   Color _colorFor(int score) {
     if (score >= 75) return AppColors.neon;
     if (score >= 50) return AppColors.warning;
-    if (score >= 25) return const Color(0xFFFF6B35); // distinct low-tier orange, intentionally between warning and danger
+    if (score >= 25)
+      return const Color(
+        0xFFFF6B35,
+      ); // distinct low-tier orange, intentionally between warning and danger
     return AppColors.danger;
   }
 
@@ -35,14 +38,20 @@ class CreditFactorTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(_icons[factor.type] ?? Icons.circle, color: color, size: AppIconSize.dense),
+              Icon(
+                _icons[factor.type] ?? Icons.circle,
+                color: color,
+                size: AppIconSize.dense,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
@@ -56,7 +65,11 @@ class CreditFactorTile extends StatelessWidget {
               ),
               Text(
                 '$weightPct% weight',
-                style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -64,7 +77,11 @@ class CreditFactorTile extends StatelessWidget {
           if (factor.insufficientData || score == null)
             Text(
               factor.insight,
-              style: const TextStyle(fontSize: 12, color: Colors.grey, fontStyle: FontStyle.italic),
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.grey,
+                fontStyle: FontStyle.italic,
+              ),
             )
           else ...[
             ClipRRect(
@@ -84,7 +101,9 @@ class CreditFactorTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.3,
-                color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                color: isDark
+                    ? AppColors.textOnDarkMuted
+                    : AppColors.textOnLightMuted,
               ),
             ),
           ],

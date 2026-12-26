@@ -256,8 +256,10 @@ class _FakeChatRepository implements ChatRepository {
   }) async => Ok(turn);
 
   @override
-  Future<Result<void>> saveMessage(String sessionId, ChatMessage message) async =>
-      const Ok(null);
+  Future<Result<void>> saveMessage(
+    String sessionId,
+    ChatMessage message,
+  ) async => const Ok(null);
 
   @override
   Future<Result<PageResult<ChatMessage>>> getMessagePage(
@@ -287,8 +289,10 @@ class _FakeBudgetRepository implements BudgetRepository {
   Future<Result<List<BudgetEntity>>> getBudgets() async => const Ok([]);
 
   @override
-  Future<Result<void>> updateSpentAmount(String category, int amountMinor) async =>
-      const Ok(null);
+  Future<Result<void>> updateSpentAmount(
+    String category,
+    int amountMinor,
+  ) async => const Ok(null);
 
   @override
   Future<Result<void>> deleteBudget(String budgetId) async => const Ok(null);

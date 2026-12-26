@@ -111,8 +111,7 @@ class AnalyticsAggregator {
       buckets[key] = MonthlyTotal(
         month: key,
         incomeMinor: existing.incomeMinor + (t.isIncome ? t.amountMinor : 0),
-        expenseMinor:
-            existing.expenseMinor + (!t.isIncome ? t.amountMinor : 0),
+        expenseMinor: existing.expenseMinor + (!t.isIncome ? t.amountMinor : 0),
       );
     }
 

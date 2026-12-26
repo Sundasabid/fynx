@@ -35,7 +35,10 @@ void main() {
   group('the record', () {
     test('a page reads the total in paise and the date as UTC', () async {
       final r = repo([
-        FakeApiServer.ok({'items': [row()], 'nextCursor': 'more'}),
+        FakeApiServer.ok({
+          'items': [row()],
+          'nextCursor': 'more',
+        }),
       ]);
 
       final page = _value(await r.getReceiptPage(PageRequest()));
@@ -155,64 +158,71 @@ void main() {
   });
 
   group('AI extraction', () {
-    test('an image the phone no longer has fails as a Failure, not a throw',
-        () async {
-      final r = repo([FakeApiServer.ok({'url': 'https://cdn.test/u/1.jpg'})]);
+    test(
+      'an image the phone no longer has fails as a Failure, not a throw',
+      () async {
+        final r = repo([
+          FakeApiServer.ok({'url': 'https://cdn.test/u/1.jpg'}),
+        ]);
 
-      final failure = _failure(await r.scanReceipt('/tmp/does-not-exist.jpg'));
+        final failure = _failure(
+          await r.scanReceipt('/tmp/does-not-exist.jpg'),
+        );
 
-      // A path that has gone — cache cleared between picking and scanning —
-      // must come back as a Failure with something sayable on it, not as a
-      // filesystem exception escaping the data layer.
-      expect(failure.userMessage, isNotEmpty);
-      expect(failure.userMessage, isNot(contains('/tmp/')));
-    });
+        // A path that has gone — cache cleared between picking and scanning —
+        // must come back as a Failure with something sayable on it, not as a
+        // filesystem exception escaping the data layer.
+        expect(failure.userMessage, isNotEmpty);
+        expect(failure.userMessage, isNot(contains('/tmp/')));
+      },
+    );
 
-    test('a photo of something that is not a receipt asks for another',
-        () async {
-      final source = ReceiptRemoteDataSource(
-        (server = FakeApiServer.replying([
-          FakeApiServer.ok({'status': 'notATransaction'}),
-        ])).client,
-      );
+    test(
+      'a photo of something that is not a receipt asks for another',
+      () async {
+        final source = ReceiptRemoteDataSource(
+          (server = FakeApiServer.replying([
+            FakeApiServer.ok({'status': 'notATransaction'}),
+          ])).client,
+        );
 
-      Object? thrown;
-      try {
-        await source.extractDetails('receipts/images/u1.jpg');
-      } catch (error) {
-        thrown = error;
-      }
+        Object? thrown;
+        try {
+          await source.extractDetails('receipts/images/u1.jpg');
+        } catch (error) {
+          thrown = error;
+        }
 
-      // Not a server error: the request worked, the photo was a menu.
-      expect(thrown, isA<ValidationFailure>());
-      expect(
-        (thrown! as ValidationFailure).userMessage,
-        contains('receipt'),
-      );
-    });
+        // Not a server error: the request worked, the photo was a menu.
+        expect(thrown, isA<ValidationFailure>());
+        expect((thrown! as ValidationFailure).userMessage, contains('receipt'));
+      },
+    );
 
-    test('a rejected extraction keeps the reasons out of what is shown',
-        () async {
-      final source = ReceiptRemoteDataSource(
-        (server = FakeApiServer.replying([
-          FakeApiServer.ok({
-            'status': 'rejected',
-            'problems': ['category "Yacht" is not one of this user\'s'],
-          }),
-        ])).client,
-      );
+    test(
+      'a rejected extraction keeps the reasons out of what is shown',
+      () async {
+        final source = ReceiptRemoteDataSource(
+          (server = FakeApiServer.replying([
+            FakeApiServer.ok({
+              'status': 'rejected',
+              'problems': ['category "Yacht" is not one of this user\'s'],
+            }),
+          ])).client,
+        );
 
-      Object? thrown;
-      try {
-        await source.extractDetails('receipts/images/u1.jpg');
-      } catch (error) {
-        thrown = error;
-      }
+        Object? thrown;
+        try {
+          await source.extractDetails('receipts/images/u1.jpg');
+        } catch (error) {
+          thrown = error;
+        }
 
-      final failure = thrown! as ValidationFailure;
-      expect(failure.debugDetail, contains('Yacht'));
-      expect(failure.userMessage, isNot(contains('Yacht')));
-    });
+        final failure = thrown! as ValidationFailure;
+        expect(failure.debugDetail, contains('Yacht'));
+        expect(failure.userMessage, isNot(contains('Yacht')));
+      },
+    );
 
     test('an extracted record comes back validated by the server', () async {
       final source = ReceiptRemoteDataSource(

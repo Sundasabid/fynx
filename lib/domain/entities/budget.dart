@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 class BudgetEntity extends Equatable {
   final String id;
   final String category;
+
   /// The ceiling for the period, in minor units (paise). See [Money].
   final int limitMinor;
 
@@ -19,6 +20,7 @@ class BudgetEntity extends Equatable {
   });
 
   int get remainingMinor => limitMinor - spentMinor;
+
   /// 0.0 to 1.0 for the progress bar. The one place a ratio is wanted,
   /// so the one place the division happens — `int / int` is a double in
   /// Dart, and a budget with no limit would otherwise divide by zero.

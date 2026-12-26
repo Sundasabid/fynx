@@ -82,12 +82,14 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
       _saveHistoryRecord(rawText, ForwardedSmsStatus.notTransaction);
       setState(() {
         _stage = _SmsStage.error;
-        _error = "This message doesn't look like a transaction (it may be an OTP or marketing message).";
+        _error =
+            "This message doesn't look like a transaction (it may be an OTP or marketing message).";
       });
       return;
     }
 
-    _merchantController.text = (data['merchantName'] as String?) ?? 'Unknown Merchant';
+    _merchantController.text =
+        (data['merchantName'] as String?) ?? 'Unknown Merchant';
     // The parser answers in major units, which is what the field shows.
     _amountController.text = Money.toInput(
       data['amount'] is num ? Money.fromMajor(data['amount'] as num) : 0,
@@ -151,10 +153,7 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Add via SMS')),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: _buildBody(),
-        ),
+        child: Padding(padding: const EdgeInsets.all(16), child: _buildBody()),
       ),
     );
   }
@@ -190,7 +189,10 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+            child: Text(
+              _error!,
+              style: const TextStyle(color: AppColors.danger),
+            ),
           ),
         SizedBox(
           width: double.infinity,
@@ -212,28 +214,43 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
   Widget _buildReviewView() {
     return ListView(
       children: [
-        const Text('Confirm details:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        const Text(
+          'Confirm details:',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         const SizedBox(height: 16),
         TextField(
           controller: _merchantController,
-          decoration: const InputDecoration(labelText: 'Merchant / Payee', border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            labelText: 'Merchant / Payee',
+            border: OutlineInputBorder(),
+          ),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _amountController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Amount', border: OutlineInputBorder()),
+          decoration: const InputDecoration(
+            labelText: 'Amount',
+            border: OutlineInputBorder(),
+          ),
         ),
         const SizedBox(height: 12),
         BlocBuilder<CategoryBloc, CategoryState>(
           builder: (context, state) {
             final names = state.categories.map((c) => c.name).toSet().toList();
-            if (!names.contains(_selectedCategory)) names.add(_selectedCategory);
+            if (!names.contains(_selectedCategory))
+              names.add(_selectedCategory);
             return DropdownButtonFormField<String>(
               initialValue: _selectedCategory,
-              decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                labelText: 'Category',
+                border: OutlineInputBorder(),
+              ),
               items: names
-                  .map((name) => DropdownMenuItem(value: name, child: Text(name)))
+                  .map(
+                    (name) => DropdownMenuItem(value: name, child: Text(name)),
+                  )
                   .toList(),
               onChanged: (value) {
                 if (value != null) setState(() => _selectedCategory = value);

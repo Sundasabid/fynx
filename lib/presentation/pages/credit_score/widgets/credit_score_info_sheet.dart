@@ -8,11 +8,31 @@ class CreditScoreInfoSheet extends StatelessWidget {
   const CreditScoreInfoSheet({super.key});
 
   static const _rows = [
-    ('Income Regularity', '25%', 'How consistently income lands, and how stable the amounts are, over the last 6 months.'),
-    ('Spending Discipline', '20%', 'Whether spending stays within your Budgets, and how expenses compare to income.'),
-    ('Savings Rate', '20%', 'How much of your all-time income you\'ve moved into Saving Vaults.'),
-    ('Bill Payments', '20%', 'How regularly your recurring bills repeat, based on your transaction history.'),
-    ('Debt Exposure', '15%', 'Outstanding borrowed debt compared to your income.'),
+    (
+      'Income Regularity',
+      '25%',
+      'How consistently income lands, and how stable the amounts are, over the last 6 months.',
+    ),
+    (
+      'Spending Discipline',
+      '20%',
+      'Whether spending stays within your Budgets, and how expenses compare to income.',
+    ),
+    (
+      'Savings Rate',
+      '20%',
+      'How much of your all-time income you\'ve moved into Saving Vaults.',
+    ),
+    (
+      'Bill Payments',
+      '20%',
+      'How regularly your recurring bills repeat, based on your transaction history.',
+    ),
+    (
+      'Debt Exposure',
+      '15%',
+      'Outstanding borrowed debt compared to your income.',
+    ),
   ];
 
   @override
@@ -48,7 +68,10 @@ class CreditScoreInfoSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
-            const Text('How this is calculated', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            const Text(
+              'How this is calculated',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Your score updates automatically from the data Penny already has — no forms, no uploads. '
@@ -56,7 +79,9 @@ class CreditScoreInfoSheet extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                color: isDark
+                    ? AppColors.textOnDarkMuted
+                    : AppColors.textOnLightMuted,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -78,7 +103,11 @@ class CreditScoreInfoSheet extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               weight,
-              style: const TextStyle(color: AppColors.neon, fontWeight: FontWeight.w900, fontSize: 13),
+              style: const TextStyle(
+                color: AppColors.neon,
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+              ),
             ),
           ),
           Expanded(
@@ -99,7 +128,9 @@ class CreditScoreInfoSheet extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.3,
-                    color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                    color: isDark
+                        ? AppColors.textOnDarkMuted
+                        : AppColors.textOnLightMuted,
                   ),
                 ),
               ],

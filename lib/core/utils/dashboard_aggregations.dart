@@ -131,8 +131,7 @@ Map<String, int> getTopSpendingCategoriesMinor({
   final categories = <String, int>{};
   for (final tx in transactions) {
     if (tx.isIncome) continue;
-    categories[tx.category] =
-        (categories[tx.category] ?? 0) + tx.amountMinor;
+    categories[tx.category] = (categories[tx.category] ?? 0) + tx.amountMinor;
   }
 
   final sortedEntries = categories.entries.toList()

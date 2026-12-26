@@ -6,6 +6,7 @@ import 'package:penny/core/money/money.dart';
 
 class SubscriptionCard extends StatelessWidget {
   final List<DetectedSubscription> subscriptions;
+
   /// In minor units (paise). See [Money].
   final int totalFixedCostsMinor;
 

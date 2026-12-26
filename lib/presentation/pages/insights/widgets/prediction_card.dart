@@ -23,7 +23,11 @@ class PredictionCard extends StatelessWidget {
 
     // Last 4 months: the first 3 are complete (the comparison baseline),
     // the last is the current, in-progress month.
-    final months = AnalyticsAggregator.monthlyTrends(transactions, months: 4, now: now);
+    final months = AnalyticsAggregator.monthlyTrends(
+      transactions,
+      months: 4,
+      now: now,
+    );
     final currentMonth = months.last;
     final priorMonths = months
         .take(3)
@@ -61,7 +65,9 @@ class PredictionCard extends StatelessWidget {
         children: [
           Text(
             '${Money.format(projectedMinor)} PKR',
-            style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
           ),
           Text('projected by month-end', style: theme.textTheme.bodySmall),
           const SizedBox(height: AppSpacing.md),
@@ -69,7 +75,9 @@ class PredictionCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  isOverBaseline ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                  isOverBaseline
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded,
                   size: AppIconSize.dense,
                   color: isOverBaseline ? AppColors.danger : AppColors.neon,
                 ),
@@ -88,7 +96,10 @@ class PredictionCard extends StatelessWidget {
               ],
             )
           else
-            Text('Not enough history yet to compare against.', style: theme.textTheme.bodySmall),
+            Text(
+              'Not enough history yet to compare against.',
+              style: theme.textTheme.bodySmall,
+            ),
         ],
       ),
     );
@@ -101,18 +112,29 @@ class PredictionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.insights_rounded, color: AppColors.neon, size: AppIconSize.dense),
+              Icon(
+                Icons.insights_rounded,
+                color: AppColors.neon,
+                size: AppIconSize.dense,
+              ),
               SizedBox(width: AppSpacing.sm),
               Text(
                 'SPENDING PREDICTION',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: AppColors.neon),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                  color: AppColors.neon,
+                ),
               ),
             ],
           ),

@@ -12,6 +12,7 @@ class UserEntity extends Equatable {
   final String? phoneNumber;
   final String? photoUrl;
   final String? bio;
+
   /// What they say they earn a month, in minor units (paise).
   final int? monthlyIncomeMinor;
   final String? currency;

@@ -40,7 +40,10 @@ void main() {
 
   group('notEmpty', () {
     test('faults a blank value and names the field', () {
-      expect(Validators.notEmpty('', label: 'A merchant'), 'A merchant is required.');
+      expect(
+        Validators.notEmpty('', label: 'A merchant'),
+        'A merchant is required.',
+      );
       expect(Validators.notEmpty(null), 'This field is required.');
     });
 
@@ -73,7 +76,10 @@ void main() {
     });
 
     test('faults a weak one with the strength rule message', () {
-      expect(Validators.newPassword('short'), Validators.passwordStrengthError('short'));
+      expect(
+        Validators.newPassword('short'),
+        Validators.passwordStrengthError('short'),
+      );
     });
 
     test('accepts a strong one', () {
@@ -93,7 +99,10 @@ void main() {
 
   group('matchesPassword', () {
     test('faults a blank confirmation', () {
-      expect(Validators.matchesPassword('', 'Sup3rSecret'), 'Confirm your password.');
+      expect(
+        Validators.matchesPassword('', 'Sup3rSecret'),
+        'Confirm your password.',
+      );
     });
 
     test('faults a mismatch', () {

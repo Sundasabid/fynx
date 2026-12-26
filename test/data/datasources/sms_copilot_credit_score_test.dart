@@ -94,28 +94,28 @@ void main() {
       expect(_value(result), isNull);
     });
 
-    test('an extracted record comes back with server-validated fields',
-        () async {
-      final r = repo([
-        FakeApiServer.ok({
-          'status': 'extracted',
-          'record': {
-            'merchant': 'Imtiaz',
-            'category': 'Grocery',
-            'amountMinor': 125050,
-            'dateTime': '2026-12-24T09:30:00.000Z',
-            'isIncome': false,
-          },
-        }),
-      ]);
+    test(
+      'an extracted record comes back with server-validated fields',
+      () async {
+        final r = repo([
+          FakeApiServer.ok({
+            'status': 'extracted',
+            'record': {
+              'merchant': 'Imtiaz',
+              'category': 'Grocery',
+              'amountMinor': 125050,
+              'dateTime': '2026-12-24T09:30:00.000Z',
+              'isIncome': false,
+            },
+          }),
+        ]);
 
-      final record = _value(
-        await r.parseWithAI('Debit of PKR 1,250.50'),
-      );
+        final record = _value(await r.parseWithAI('Debit of PKR 1,250.50'));
 
-      expect(record!['amountMinor'], 125050);
-      expect(record['category'], 'Grocery');
-    });
+        expect(record!['amountMinor'], 125050);
+        expect(record['category'], 'Grocery');
+      },
+    );
 
     test('the categories are not sent — the server owns that list', () async {
       final r = repo([
@@ -130,29 +130,30 @@ void main() {
       expect(body.keys, ['rawText']);
     });
 
-    test('a refused parse tells the user nothing of the model\'s reasons',
-        () async {
-      final r = repo([
-        FakeApiServer.ok({
-          'status': 'rejected',
-          'problems': ['amount 0 is not greater than zero'],
-        }),
-      ]);
+    test(
+      'a refused parse tells the user nothing of the model\'s reasons',
+      () async {
+        final r = repo([
+          FakeApiServer.ok({
+            'status': 'rejected',
+            'problems': ['amount 0 is not greater than zero'],
+          }),
+        ]);
 
-      final failure = _failure(await r.parseWithAI('text'));
+        final failure = _failure(await r.parseWithAI('text'));
 
-      expect(failure, isA<ValidationFailure>());
-      expect(failure.debugDetail, contains('not greater than zero'));
-      expect(failure.userMessage, isNot(contains('zero')));
-    });
+        expect(failure, isA<ValidationFailure>());
+        expect(failure.debugDetail, contains('not greater than zero'));
+        expect(failure.userMessage, isNot(contains('zero')));
+      },
+    );
 
     test('a parse status the app does not know is a ServerFailure', () async {
       final r = repo([
         FakeApiServer.ok({'status': 'pondering'}),
       ]);
 
-      expect(_failure(await r.parseWithAI('text')),
-          isA<ServerFailure>());
+      expect(_failure(await r.parseWithAI('text')), isA<ServerFailure>());
     });
   });
 
@@ -160,32 +161,34 @@ void main() {
     ApiCopilotRepository repo(List<ApiReply> replies) =>
         ApiCopilotRepository(CopilotRemoteDataSource(serving(replies).client));
 
-    test('a challenge write sends no isAccepted or isCompleted (audit H9)',
-        () async {
-      final r = repo([FakeApiServer.ok(null)]);
+    test(
+      'a challenge write sends no isAccepted or isCompleted (audit H9)',
+      () async {
+        final r = repo([FakeApiServer.ok(null)]);
 
-      await r.saveChallenge(
-        PennyChallenge(
-          id: 'ch1',
-          title: 'No eating out',
-          description: 'Skip restaurants this week',
-          weekStart: DateTime.utc(2026, 12, 21),
-          // Even when the entity in hand says both are true.
-          isAccepted: true,
-          isCompleted: true,
-          savingsAmountMinor: 300000,
-        ),
-      );
+        await r.saveChallenge(
+          PennyChallenge(
+            id: 'ch1',
+            title: 'No eating out',
+            description: 'Skip restaurants this week',
+            weekStart: DateTime.utc(2026, 12, 21),
+            // Even when the entity in hand says both are true.
+            isAccepted: true,
+            isCompleted: true,
+            savingsAmountMinor: 300000,
+          ),
+        );
 
-      final body = server.calls.single.json;
-      // They change only through POST /me/onyx-points, which makes the state
-      // change and awards the points in one transaction. A client that could
-      // set them could take the reward without doing the thing.
-      expect(body.containsKey('isAccepted'), isFalse);
-      expect(body.containsKey('isCompleted'), isFalse);
-      expect(body.containsKey('completedAt'), isFalse);
-      expect(body['savingsAmountMinor'], 300000);
-    });
+        final body = server.calls.single.json;
+        // They change only through POST /me/onyx-points, which makes the state
+        // change and awards the points in one transaction. A client that could
+        // set them could take the reward without doing the thing.
+        expect(body.containsKey('isAccepted'), isFalse);
+        expect(body.containsKey('isCompleted'), isFalse);
+        expect(body.containsKey('completedAt'), isFalse);
+        expect(body['savingsAmountMinor'], 300000);
+      },
+    );
 
     test('a challenge read does trust the server\'s flags', () async {
       final r = repo([

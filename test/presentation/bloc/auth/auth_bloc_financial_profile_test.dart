@@ -60,7 +60,8 @@ void main() {
 
   blocTest<AuthBloc, AuthState>(
     'currency change is reflected in AuthBloc state immediately, without a re-login',
-    build: () => AuthBloc(authRepository: fakeRepo, settingsService: mockSettings),
+    build: () =>
+        AuthBloc(authRepository: fakeRepo, settingsService: mockSettings),
     seed: () => AuthState.authenticated(fakeRepo.currentUser),
     act: (bloc) => bloc.add(const AuthFinancialProfileUpdated(currency: 'USD')),
     expect: () => [
@@ -74,7 +75,9 @@ void main() {
     'a failed currency change surfaces a typed failure and a friendly '
     'message, never exception text (audit H2)',
     build: () {
-      fakeRepo.failWith = const NetworkFailure(debugDetail: 'SocketException: ...');
+      fakeRepo.failWith = const NetworkFailure(
+        debugDetail: 'SocketException: ...',
+      );
       return AuthBloc(authRepository: fakeRepo, settingsService: mockSettings);
     },
     seed: () => AuthState.authenticated(fakeRepo.currentUser),

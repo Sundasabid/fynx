@@ -141,7 +141,9 @@ class _ReviewExtractedTransactionScreenState
               const SizedBox(height: 8),
               TextField(
                 controller: _amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(hintText: 'Required'),
               ),
               const SizedBox(height: 16),
@@ -154,10 +156,15 @@ class _ReviewExtractedTransactionScreenState
               _label('Category'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                initialValue: categories.any((c) => c.name == _category) ? _category : null,
+                initialValue: categories.any((c) => c.name == _category)
+                    ? _category
+                    : null,
                 hint: const Text('Select a category'),
                 items: categories
-                    .map((CategoryEntity c) => DropdownMenuItem(value: c.name, child: Text(c.name)))
+                    .map(
+                      (CategoryEntity c) =>
+                          DropdownMenuItem(value: c.name, child: Text(c.name)),
+                    )
                     .toList(),
                 onChanged: (v) => setState(() => _category = v),
               ),
@@ -194,7 +201,9 @@ class _ReviewExtractedTransactionScreenState
                 },
                 child: InputDecorator(
                   decoration: const InputDecoration(),
-                  child: Text('${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}'),
+                  child: Text(
+                    '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -214,7 +223,10 @@ class _ReviewExtractedTransactionScreenState
                           ? const CircularProgressIndicator(color: Colors.white)
                           : const Text(
                               'Save Transaction',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                     ),
                   );
@@ -244,15 +256,18 @@ class _ReviewExtractedTransactionScreenState
     final Color color = confidence >= 0.8
         ? AppColors.neon
         : confidence >= 0.5
-            ? AppColors.warning
-            : AppColors.danger;
+        ? AppColors.warning
+        : AppColors.danger;
     final String label = confidence >= 0.8
         ? 'High confidence'
         : confidence >= 0.5
-            ? 'Medium confidence — please check'
-            : 'Low confidence — please verify';
+        ? 'Medium confidence — please check'
+        : 'Low confidence — please verify';
     return Chip(
-      label: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+      label: Text(
+        label,
+        style: TextStyle(color: color, fontWeight: FontWeight.w700),
+      ),
       backgroundColor: color.withValues(alpha: 0.12),
       side: BorderSide(color: color.withValues(alpha: 0.3)),
     );

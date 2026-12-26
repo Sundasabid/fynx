@@ -144,8 +144,7 @@ abstract final class Money {
 
   /// Builds a value from major units — for a figure written in code, such as
   /// a default or a test fixture.
-  static int fromMajor(num major) =>
-      (major * minorUnitsPerMajor).round();
+  static int fromMajor(num major) => (major * minorUnitsPerMajor).round();
 
   static String _group(int whole) {
     final digits = whole.toString();

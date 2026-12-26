@@ -55,19 +55,22 @@ void main() {
     expect(call.json['mimeType'], 'audio/aac');
   });
 
-  test('reads what was heard, amount in paise and date in local time', () async {
-    final result = await extractFrom(
-      serving(heard(dateTime: '2026-12-20T10:00:00.000Z')),
-    );
+  test(
+    'reads what was heard, amount in paise and date in local time',
+    () async {
+      final result = await extractFrom(
+        serving(heard(dateTime: '2026-12-20T10:00:00.000Z')),
+      );
 
-    expect(result.amountMinor, 50000);
-    expect(result.merchant, 'Student Biryani');
-    expect(result.categoryGuess, 'Dining');
-    expect(result.paymentMethodGuess, 'easypaisa');
-    expect(result.confidence, 0.9);
-    expect(result.isIncome, isFalse);
-    expect(result.dateTime, DateTime.utc(2026, 12, 20, 10).toLocal());
-  });
+      expect(result.amountMinor, 50000);
+      expect(result.merchant, 'Student Biryani');
+      expect(result.categoryGuess, 'Dining');
+      expect(result.paymentMethodGuess, 'easypaisa');
+      expect(result.confidence, 0.9);
+      expect(result.isIncome, isFalse);
+      expect(result.dateTime, DateTime.utc(2026, 12, 20, 10).toLocal());
+    },
+  );
 
   test('a date nobody mentioned comes back null, not as today', () async {
     // The screen defaults to today itself. A null here is the honest answer
@@ -77,18 +80,24 @@ void main() {
     expect(result.dateTime, isNull);
   });
 
-  test('a category the user does not have comes back null, not invented', () async {
-    final result = await extractFrom(serving(heard(category: null)));
+  test(
+    'a category the user does not have comes back null, not invented',
+    () async {
+      final result = await extractFrom(serving(heard(category: null)));
 
-    expect(result.categoryGuess, isNull);
-  });
+      expect(result.categoryGuess, isNull);
+    },
+  );
 
-  test('an amount that is not a whole number of paise fails the read', () async {
-    // Rather than showing 0, or a blank the person confirms without noticing.
-    final server = serving(heard(amountMinor: 12.5));
+  test(
+    'an amount that is not a whole number of paise fails the read',
+    () async {
+      // Rather than showing 0, or a blank the person confirms without noticing.
+      final server = serving(heard(amountMinor: 12.5));
 
-    expect(() => extractFrom(server), throwsA(isA<ServerFailure>()));
-  });
+      expect(() => extractFrom(server), throwsA(isA<ServerFailure>()));
+    },
+  );
 
   test('"not a transaction" is a message, not an error state', () async {
     await expectLater(
@@ -140,20 +149,23 @@ void main() {
       expect(server.calls, isEmpty);
     });
 
-    test('one past the size cap, so nothing goes up someone\'s mobile data', () {
-      final server = serving(heard());
-      final tooBig = List<int>.filled(
-        VoiceRemoteDataSource.maxAudioBytes + 1,
-        0,
-      );
+    test(
+      'one past the size cap, so nothing goes up someone\'s mobile data',
+      () {
+        final server = serving(heard());
+        final tooBig = List<int>.filled(
+          VoiceRemoteDataSource.maxAudioBytes + 1,
+          0,
+        );
 
-      expect(
-        () => VoiceRemoteDataSource(
-          server.client,
-        ).extract(audioBytes: tooBig, mimeType: 'audio/aac'),
-        throwsA(isA<ValidationFailure>()),
-      );
-      expect(server.calls, isEmpty);
-    });
+        expect(
+          () => VoiceRemoteDataSource(
+            server.client,
+          ).extract(audioBytes: tooBig, mimeType: 'audio/aac'),
+          throwsA(isA<ValidationFailure>()),
+        );
+        expect(server.calls, isEmpty);
+      },
+    );
   });
 }

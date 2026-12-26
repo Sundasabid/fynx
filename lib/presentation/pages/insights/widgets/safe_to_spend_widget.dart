@@ -25,18 +25,29 @@ class SafeToSpendWidget extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.wallet_rounded, color: AppColors.neon, size: AppIconSize.dense),
+              Icon(
+                Icons.wallet_rounded,
+                color: AppColors.neon,
+                size: AppIconSize.dense,
+              ),
               SizedBox(width: AppSpacing.sm),
               Text(
                 'SAFE TO SPEND TODAY',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5, color: AppColors.neon),
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5,
+                  color: AppColors.neon,
+                ),
               ),
             ],
           ),
@@ -70,12 +81,19 @@ class SafeToSpendWidget extends StatelessWidget {
     if (anyExceeded && totalRemainingMinor <= 0) {
       return Row(
         children: [
-          const Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: AppIconSize.md),
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: AppColors.danger,
+            size: AppIconSize.md,
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               'Your budgets are already used up for this month.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.danger, fontWeight: FontWeight.w700),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -87,7 +105,9 @@ class SafeToSpendWidget extends StatelessWidget {
       children: [
         Text(
           '${Money.format(safePerDayMinor)} PKR / day',
-          style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900),
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+          ),
         ),
         Text(
           '${Money.format(totalRemainingMinor)} PKR left across '

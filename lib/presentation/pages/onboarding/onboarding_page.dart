@@ -23,7 +23,8 @@ class OnboardingPage extends StatefulWidget {
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProviderStateMixin {
+class _OnboardingPageState extends State<OnboardingPage>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _entrance;
   late final Animation<double> _heroScale;
   late final Animation<double> _fade;
@@ -32,28 +33,38 @@ class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProvid
     (
       icon: Icons.receipt_long_rounded,
       title: 'Automatic expense tracking',
-      description: 'Scan receipts or paste a bank SMS — Fynx categorizes it for you.',
+      description:
+          'Scan receipts or paste a bank SMS — Fynx categorizes it for you.',
     ),
     (
       icon: Icons.auto_awesome_rounded,
       title: 'AI financial co-pilot',
-      description: 'Ask Fynx anything about your spending, budgets, or savings goals.',
+      description:
+          'Ask Fynx anything about your spending, budgets, or savings goals.',
     ),
     (
       icon: Icons.lock_rounded,
       title: 'Private by design',
-      description: 'Your financial data stays yours — nothing is shared without your say.',
+      description:
+          'Your financial data stays yours — nothing is shared without your say.',
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-    _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-    _heroScale = Tween(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: _entrance, curve: Curves.easeOutBack),
+    _entrance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
     );
-    _fade = CurvedAnimation(parent: _entrance, curve: const Interval(0, 0.6, curve: Curves.easeOut));
+    _heroScale = Tween(
+      begin: 0.85,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _entrance, curve: Curves.easeOutBack));
+    _fade = CurvedAnimation(
+      parent: _entrance,
+      curve: const Interval(0, 0.6, curve: Curves.easeOut),
+    );
     _entrance.forward();
   }
 
@@ -92,7 +103,11 @@ class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProvid
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(AppRadius.lg + 4),
-                      boxShadow: AppColors.neonGlow(blur: 48, spread: 4, opacity: isDark ? 0.35 : 0.22),
+                      boxShadow: AppColors.neonGlow(
+                        blur: 48,
+                        spread: 4,
+                        opacity: isDark ? 0.35 : 0.22,
+                      ),
                     ),
                     child: Image.asset(
                       'assets/images/logo.png',
@@ -111,14 +126,18 @@ class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProvid
                     Text(
                       'Welcome to Fynx',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w900),
+                      style: theme.textTheme.headlineLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
                       'Your personal finance co-pilot, built for how you actually spend.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                        color: isDark
+                            ? AppColors.textOnDarkMuted
+                            : AppColors.textOnLightMuted,
                       ),
                     ),
                   ],
@@ -126,7 +145,11 @@ class _OnboardingPageState extends State<OnboardingPage> with SingleTickerProvid
               ),
               const SizedBox(height: AppSpacing.xxxl),
               for (final item in _highlights) ...[
-                _HighlightCard(icon: item.icon, title: item.title, description: item.description),
+                _HighlightCard(
+                  icon: item.icon,
+                  title: item.title,
+                  description: item.description,
+                ),
                 const SizedBox(height: AppSpacing.md),
               ],
               const Spacer(flex: 2),
@@ -149,7 +172,11 @@ class _HighlightCard extends StatelessWidget {
   final String title;
   final String description;
 
-  const _HighlightCard({required this.icon, required this.title, required this.description});
+  const _HighlightCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +188,9 @@ class _HighlightCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,11 +209,18 @@ class _HighlightCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  title,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 Text(
                   description,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+                    color: isDark
+                        ? AppColors.textOnDarkMuted
+                        : AppColors.textOnLightMuted,
                   ),
                 ),
               ],

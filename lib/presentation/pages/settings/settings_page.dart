@@ -39,7 +39,9 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void initState() {
     super.initState();
-    smsAutoCaptureEnabled = context.read<SettingsService>().isSmsAutoCaptureEnabled();
+    smsAutoCaptureEnabled = context
+        .read<SettingsService>()
+        .isSmsAutoCaptureEnabled();
   }
 
   Future<void> _onSmsAutoCaptureToggled(bool enable) async {
@@ -53,14 +55,19 @@ class _SettingsPageState extends State<SettingsPage> {
     final status = await Permission.sms.request();
     if (!status.isGranted) {
       if (mounted) {
-        AppToast.warning(context, 'SMS permission is needed for automatic capture.');
+        AppToast.warning(
+          context,
+          'SMS permission is needed for automatic capture.',
+        );
       }
       return;
     }
 
     Telephony.instance.listenIncomingSms(
-      onNewMessage: (message) =>
-          SmsAutoCaptureService.handleIncomingSms(message.address, message.body),
+      onNewMessage: (message) => SmsAutoCaptureService.handleIncomingSms(
+        message.address,
+        message.body,
+      ),
       onBackgroundMessage: smsBackgroundMessageHandler,
     );
 
@@ -94,12 +101,30 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!Platform.isAndroid) return;
 
     const candidates = [
-      ('com.miui.securitycenter', 'com.miui.permcenter.autostart.AutoStartManagementActivity'),
-      ('com.coloros.safecenter', 'com.coloros.safecenter.permission.startup.StartupAppListActivity'),
-      ('com.coloros.safecenter', 'com.coloros.safecenter.startupapp.StartupAppListActivity'),
-      ('com.vivo.permissionmanager', 'com.vivo.permissionmanager.activity.BgStartUpManagerActivity'),
-      ('com.iqoo.secure', 'com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity'),
-      ('com.huawei.systemmanager', 'com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity'),
+      (
+        'com.miui.securitycenter',
+        'com.miui.permcenter.autostart.AutoStartManagementActivity',
+      ),
+      (
+        'com.coloros.safecenter',
+        'com.coloros.safecenter.permission.startup.StartupAppListActivity',
+      ),
+      (
+        'com.coloros.safecenter',
+        'com.coloros.safecenter.startupapp.StartupAppListActivity',
+      ),
+      (
+        'com.vivo.permissionmanager',
+        'com.vivo.permissionmanager.activity.BgStartUpManagerActivity',
+      ),
+      (
+        'com.iqoo.secure',
+        'com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity',
+      ),
+      (
+        'com.huawei.systemmanager',
+        'com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity',
+      ),
     ];
 
     for (final (package, componentName) in candidates) {

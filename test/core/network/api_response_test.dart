@@ -20,13 +20,13 @@ void main() {
 
     test('does not call fromData when data is null', () {
       var called = false;
-      final response = ApiResponse.parse<String>({
-        'success': true,
-        'data': null,
-      }, (_) {
-        called = true;
-        return 'never';
-      });
+      final response = ApiResponse.parse<String>(
+        {'success': true, 'data': null},
+        (_) {
+          called = true;
+          return 'never';
+        },
+      );
 
       expect(called, isFalse);
       expect(response.data, isNull);

@@ -27,9 +27,7 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
     final user = context.read<AuthBloc>().state.user;
     if (user.isNotEmpty) {
       final incomeMinor = user.monthlyIncomeMinor;
-      _incomeCtrl.text = incomeMinor == null
-          ? ''
-          : Money.toInput(incomeMinor);
+      _incomeCtrl.text = incomeMinor == null ? '' : Money.toInput(incomeMinor);
       _selectedCurrency = user.currency ?? 'PKR';
     }
   }

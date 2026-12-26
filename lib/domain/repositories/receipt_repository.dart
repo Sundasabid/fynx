@@ -7,8 +7,10 @@ import '../entities/scanned_receipt.dart';
 
 abstract class ReceiptRepository {
   Future<Result<void>> saveReceipt(ReceiptEntity receipt);
+
   /// One page of receipts, newest first (audit C1).
   Future<Result<PageResult<ReceiptEntity>>> getReceiptPage(PageRequest request);
+
   /// One receipt, for the detail route, which is reached by id.
   ///
   /// Routes carry the id, never the object (CLAUDE.md §8, §11), so a deep

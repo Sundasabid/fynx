@@ -27,8 +27,9 @@ class AnalyticsPage extends StatelessWidget {
     // Scoped to this screen: analytics asks for a wide, user-picked range
     // that no other screen wants to keep in memory (audit C1, M15).
     return BlocProvider<TransactionRangeCubit>(
-      create: (_) =>
-          TransactionRangeCubit(repository: context.read<TransactionRepository>()),
+      create: (_) => TransactionRangeCubit(
+        repository: context.read<TransactionRepository>(),
+      ),
       child: const _AnalyticsView(),
     );
   }
@@ -78,7 +79,9 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
       lastDate: DateTime.now(),
       initialDateRange: DateTimeRange(start: _rangeStart, end: _rangeEnd),
       builder: (context, child) => Theme(
-        data: theme.copyWith(colorScheme: theme.colorScheme.copyWith(primary: AppColors.neon)),
+        data: theme.copyWith(
+          colorScheme: theme.colorScheme.copyWith(primary: AppColors.neon),
+        ),
         child: child!,
       ),
     );
@@ -97,7 +100,11 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
     final categoryState = context.watch<CategoryBloc>().state;
 
     final loaded = rangeState.transactions;
-    final inRange = AnalyticsAggregator.filterByRange(loaded, _rangeStart, _rangeEnd);
+    final inRange = AnalyticsAggregator.filterByRange(
+      loaded,
+      _rangeStart,
+      _rangeEnd,
+    );
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -116,7 +123,9 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
       ),
       body: SafeArea(
         child: rangeState.isLoading && loaded.isEmpty
-            ? const Center(child: CircularProgressIndicator(color: AppColors.neon))
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.neon),
+              )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                 children: [
@@ -194,7 +203,11 @@ class _RangeSelector extends StatelessWidget {
   final DateTime end;
   final VoidCallback onTap;
 
-  const _RangeSelector({required this.start, required this.end, required this.onTap});
+  const _RangeSelector({
+    required this.start,
+    required this.end,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -206,20 +219,31 @@ class _RangeSelector extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface2 : AppColors.lightSurface2,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          ),
         ),
         child: Row(
           children: [
-            const Icon(Icons.calendar_today_rounded, size: AppIconSize.sm, color: AppColors.neon),
+            const Icon(
+              Icons.calendar_today_rounded,
+              size: AppIconSize.sm,
+              color: AppColors.neon,
+            ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 '${formatter.format(start)} — ${formatter.format(end)}',
-                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const Icon(Icons.keyboard_arrow_down_rounded, size: AppIconSize.sm),

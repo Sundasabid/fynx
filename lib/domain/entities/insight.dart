@@ -1,8 +1,11 @@
 import 'package:equatable/equatable.dart';
 
 enum InsightType { velocity, anomaly, trend, tip, projection }
+
 enum InsightImpact { positive, warning, neutral }
+
 enum InsightPriority { low, medium, high }
+
 enum InsightActionType { setBudget, viewHistory, dailyTip, none }
 
 class InsightEntity extends Equatable {
@@ -14,10 +17,10 @@ class InsightEntity extends Equatable {
   final DateTime createdAt;
   final InsightPriority priority;
   final InsightActionType actionType;
-  
+
   /// Category related to this insight (optional)
   final String? category;
-  
+
   /// Key-value pairs for specific data points (e.g., {"percentage": "25", "amount": "5000"})
   final Map<String, dynamic> metadata;
 
@@ -36,7 +39,16 @@ class InsightEntity extends Equatable {
 
   @override
   List<Object?> get props => [
-    id, title, description, type, impact, createdAt, priority, actionType, category, metadata
+    id,
+    title,
+    description,
+    type,
+    impact,
+    createdAt,
+    priority,
+    actionType,
+    category,
+    metadata,
   ];
 
   InsightEntity copyWith({

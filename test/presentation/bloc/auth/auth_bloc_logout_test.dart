@@ -54,7 +54,8 @@ void main() {
 
   blocTest<AuthBloc, AuthState>(
     'transitions authenticated -> unauthenticated when AuthLogoutRequested fires',
-    build: () => AuthBloc(authRepository: fakeRepo, settingsService: mockSettings),
+    build: () =>
+        AuthBloc(authRepository: fakeRepo, settingsService: mockSettings),
     act: (bloc) async {
       bloc.add(const AuthLoginRequested('user@example.com', 'Password1!'));
       await Future.delayed(const Duration(milliseconds: 20));
@@ -62,8 +63,16 @@ void main() {
     },
     expect: () => [
       const AuthState.loading(),
-      isA<AuthState>().having((s) => s.status, 'status', AuthStatus.authenticated),
-      isA<AuthState>().having((s) => s.status, 'status', AuthStatus.unauthenticated),
+      isA<AuthState>().having(
+        (s) => s.status,
+        'status',
+        AuthStatus.authenticated,
+      ),
+      isA<AuthState>().having(
+        (s) => s.status,
+        'status',
+        AuthStatus.unauthenticated,
+      ),
     ],
   );
 }

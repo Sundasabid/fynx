@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/widgets/cards/total_spend_card.dart';
 
 void main() {
-  testWidgets('swiping the card left/right changes the displayed month', (tester) async {
+  testWidgets('swiping the card left/right changes the displayed month', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -32,8 +34,18 @@ void main() {
 
 String _monthLabel(DateTime d) {
   const months = [
-    'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
-    'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+    'JAN',
+    'FEB',
+    'MAR',
+    'APR',
+    'MAY',
+    'JUN',
+    'JUL',
+    'AUG',
+    'SEP',
+    'OCT',
+    'NOV',
+    'DEC',
   ];
   return months[d.month - 1];
 }

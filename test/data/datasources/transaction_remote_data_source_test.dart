@@ -90,11 +90,21 @@ void main() {
     });
 
     test('a null nextCursor is the last page, a value is not', () async {
-      serve((_) => ok({'items': [row()], 'nextCursor': null}));
+      serve(
+        (_) => ok({
+          'items': [row()],
+          'nextCursor': null,
+        }),
+      );
       var result = await repository.getTransactionPage(PageRequest());
       expect(_value(result).hasNextPage, isFalse);
 
-      serve((_) => ok({'items': [row()], 'nextCursor': 'more'}));
+      serve(
+        (_) => ok({
+          'items': [row()],
+          'nextCursor': 'more',
+        }),
+      );
       result = await repository.getTransactionPage(PageRequest());
       expect(_value(result).hasNextPage, isTrue);
       expect(_value(result).nextCursor, 'more');
@@ -112,7 +122,12 @@ void main() {
     });
 
     test('an amount arrives as whole paise and is not rounded', () async {
-      serve((_) => ok({'items': [row(amountMinor: 125050)], 'nextCursor': null}));
+      serve(
+        (_) => ok({
+          'items': [row(amountMinor: 125050)],
+          'nextCursor': null,
+        }),
+      );
 
       final result = await repository.getTransactionPage(PageRequest());
 
@@ -314,10 +329,9 @@ void main() {
         ),
       );
 
-      expect(
-        (failure as ValidationFailure).errorsFor('amountMinor'),
-        ['Amount must be a whole number of paise.'],
-      );
+      expect((failure as ValidationFailure).errorsFor('amountMinor'), [
+        'Amount must be a whole number of paise.',
+      ]);
     });
 
     test('a dropped connection is a NetworkFailure, not a crash', () async {

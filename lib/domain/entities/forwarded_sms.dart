@@ -11,6 +11,7 @@ class ForwardedSmsEntity extends Equatable {
   final String rawText;
   final ForwardedSmsStatus status;
   final String? merchantName;
+
   /// What the parser read off the SMS, in minor units (paise).
   final int? amountMinor;
   final String? category;

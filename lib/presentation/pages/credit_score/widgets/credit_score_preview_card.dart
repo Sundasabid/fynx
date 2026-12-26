@@ -65,7 +65,9 @@ class _PreviewCardBody extends StatelessWidget {
             decoration: BoxDecoration(
               color: isDark ? AppColors.darkCard : Colors.white,
               borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+              ),
             ),
             child: Row(
               children: [
@@ -80,7 +82,11 @@ class _PreviewCardBody extends StatelessWidget {
                   child: hasData
                       ? Text(
                           '${score!.overallScore}',
-                          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: color,
+                          ),
                         )
                       : Icon(Icons.badge_rounded, color: color, size: 22),
                 ),
@@ -94,7 +100,9 @@ class _PreviewCardBody extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
-                          color: isDark ? Colors.white : const Color(0xFF101828),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF101828),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -102,7 +110,11 @@ class _PreviewCardBody extends StatelessWidget {
                         hasData
                             ? '${score!.band} — see what\'s driving it'
                             : 'Keep using Penny to unlock this',
-                        style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),

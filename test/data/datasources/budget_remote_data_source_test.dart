@@ -32,7 +32,9 @@ void main() {
   };
 
   test('the list is bounded, never an open read', () async {
-    serve([FakeApiServer.ok([row()])]);
+    serve([
+      FakeApiServer.ok([row()]),
+    ]);
 
     await repository.getBudgets();
 
@@ -77,8 +79,7 @@ void main() {
     expect(call.json.containsKey('progress'), isFalse);
   });
 
-  test('spent is set to an absolute figure, never nudged by a delta',
-      () async {
+  test('spent is set to an absolute figure, never nudged by a delta', () async {
     serve([FakeApiServer.ok(null)]);
 
     await repository.updateSpentAmount('Grocery', 1250050);
@@ -91,15 +92,20 @@ void main() {
     expect(call.json, {'spentMinor': 1250050});
   });
 
-  test('a category with a slash or a space still addresses one budget',
-      () async {
-    serve([FakeApiServer.ok(null)]);
+  test(
+    'a category with a slash or a space still addresses one budget',
+    () async {
+      serve([FakeApiServer.ok(null)]);
 
-    await repository.updateSpentAmount('Food / Dining', 100);
+      await repository.updateSpentAmount('Food / Dining', 100);
 
-    // Unescaped, this would read as a nested route and 404.
-    expect(server.lastCall.path, '/budgets/by-category/Food%20%2F%20Dining/spent');
-  });
+      // Unescaped, this would read as a nested route and 404.
+      expect(
+        server.lastCall.path,
+        '/budgets/by-category/Food%20%2F%20Dining/spent',
+      );
+    },
+  );
 
   test('deleting addresses the budget by id', () async {
     serve([FakeApiServer.ok(null)]);

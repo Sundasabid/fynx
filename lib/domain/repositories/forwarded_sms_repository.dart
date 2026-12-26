@@ -4,6 +4,7 @@ import '../entities/forwarded_sms.dart';
 
 abstract class ForwardedSmsRepository {
   Future<Result<void>> saveForwardedSms(ForwardedSmsEntity record);
+
   /// One page of forwarded messages, newest first (audit C1).
   Future<Result<PageResult<ForwardedSmsEntity>>> getForwardedSmsPage(
     PageRequest request,

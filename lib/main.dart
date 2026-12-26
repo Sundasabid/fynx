@@ -276,8 +276,7 @@ class FynxApp extends StatelessWidget {
                 AuthBloc(authRepository: di(), settingsService: di()),
           ),
           BlocProvider<ChatBloc>(
-            create: (_) =>
-                ChatBloc(chatRepository: di(), applyAiAction: di()),
+            create: (_) => ChatBloc(chatRepository: di(), applyAiAction: di()),
           ),
           BlocProvider<InsightBloc>(
             create: (context) => InsightBloc(

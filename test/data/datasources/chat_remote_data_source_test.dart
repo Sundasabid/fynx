@@ -134,7 +134,9 @@ void main() {
 
   group('a chat turn', () {
     test('the financial context is not sent (audit H12)', () async {
-      final r = repo([FakeApiServer.ok({'text': 'Here is what I see.'})]);
+      final r = repo([
+        FakeApiServer.ok({'text': 'Here is what I see.'}),
+      ]);
 
       await r.getChatResponse(history: const [], message: 'How am I doing?');
 
@@ -145,7 +147,9 @@ void main() {
     });
 
     test('a long conversation is trimmed before it is sent', () async {
-      final r = repo([FakeApiServer.ok({'text': 'ok'})]);
+      final r = repo([
+        FakeApiServer.ok({'text': 'ok'}),
+      ]);
 
       await r.getChatResponse(
         history: [
@@ -166,7 +170,9 @@ void main() {
     });
 
     test('the reply comes back as a model turn with no proposal', () async {
-      final r = repo([FakeApiServer.ok({'text': 'You spent less this week.'})]);
+      final r = repo([
+        FakeApiServer.ok({'text': 'You spent less this week.'}),
+      ]);
 
       final turn = _value(
         await r.getChatResponse(history: const [], message: 'How am I doing?'),
@@ -178,15 +184,19 @@ void main() {
       expect(turn.message.timestamp.isUtc, isTrue);
     });
 
-    test('an answer with no text is a ServerFailure, not an empty bubble',
-        () async {
-      final r = repo([FakeApiServer.ok({'text': ''})]);
+    test(
+      'an answer with no text is a ServerFailure, not an empty bubble',
+      () async {
+        final r = repo([
+          FakeApiServer.ok({'text': ''}),
+        ]);
 
-      expect(
-        _failure(await r.getChatResponse(history: const [], message: 'hi')),
-        isA<ServerFailure>(),
-      );
-    });
+        expect(
+          _failure(await r.getChatResponse(history: const [], message: 'hi')),
+          isA<ServerFailure>(),
+        );
+      },
+    );
   });
 
   /// Audit C2. A proposal is a request, and the repository's job is to read
@@ -275,7 +285,10 @@ void main() {
 
     test('a proposal naming no tool fails the read', () async {
       final r = repo([
-        FakeApiServer.ok({'text': '', 'proposal': {'amountMinor': 1}}),
+        FakeApiServer.ok({
+          'text': '',
+          'proposal': {'amountMinor': 1},
+        }),
       ]);
 
       expect(
@@ -306,22 +319,26 @@ void main() {
   });
 
   group('the one-line AI endpoints', () {
-    test('a tip that cannot be fetched reads as a generic tip, not an error',
-        () async {
-      final r = repo([FakeApiServer.fail(500)]);
+    test(
+      'a tip that cannot be fetched reads as a generic tip, not an error',
+      () async {
+        final r = repo([FakeApiServer.fail(500)]);
 
-      final tip = _value(await r.getDailyFinancialTip());
+        final tip = _value(await r.getDailyFinancialTip());
 
-      // Decoration on a dashboard. An error banner over someone's spending
-      // because a tip failed would be the wrong trade.
-      expect(tip, isNotEmpty);
-    });
+        // Decoration on a dashboard. An error banner over someone's spending
+        // because a tip failed would be the wrong trade.
+        expect(tip, isNotEmpty);
+      },
+    );
 
     test('a coach note falls back the same way', () async {
       final r = repo([FakeApiServer.fail(503)]);
 
-      expect(_value(await r.getInsightCoachNote(insightSummary: 'x')),
-          isNotEmpty);
+      expect(
+        _value(await r.getInsightCoachNote(insightSummary: 'x')),
+        isNotEmpty,
+      );
     });
 
     test('a purchase plan does not fall back', () async {
@@ -342,7 +359,9 @@ void main() {
     });
 
     test('a purchase plan sends the amount in paise', () async {
-      final r = repo([FakeApiServer.ok({'text': 'Cut dining by 20%.'})]);
+      final r = repo([
+        FakeApiServer.ok({'text': 'Cut dining by 20%.'}),
+      ]);
 
       await r.getPurchasePlan(
         purchaseName: 'Laptop',

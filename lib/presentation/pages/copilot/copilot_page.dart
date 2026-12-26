@@ -285,8 +285,7 @@ class _CopilotViewState extends State<_CopilotView> {
                           ),
                           const SizedBox(height: 12),
                           ForecastChart(
-                            actualDailySpendMinor:
-                                state.actualDailySpendMinor,
+                            actualDailySpendMinor: state.actualDailySpendMinor,
                             projectedMonthEndMinor:
                                 state.projectedMonthEndMinor,
                           ),

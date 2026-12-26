@@ -43,10 +43,14 @@ void main() {
       // Simulate the user navigating deep into the authenticated app before
       // logging out (e.g. Settings -> Terms & Privacy).
       navigatorKey.currentState!.push(
-        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Settings'))),
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('Settings')),
+        ),
       );
       navigatorKey.currentState!.push(
-        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Terms & Privacy'))),
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('Terms & Privacy')),
+        ),
       );
       await tester.pumpAndSettle();
       expect(navigatorKey.currentState!.canPop(), isTrue);
@@ -62,7 +66,8 @@ void main() {
       expect(
         navigatorKey.currentState!.canPop(),
         isFalse,
-        reason: 'No authenticated route should remain reachable via back navigation.',
+        reason:
+            'No authenticated route should remain reachable via back navigation.',
       );
     },
   );
@@ -76,7 +81,9 @@ void main() {
 
       // Same setup: user drilled into a sub-screen before logging out.
       navigatorKey.currentState!.push(
-        MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Edit Profile'))),
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('Edit Profile')),
+        ),
       );
       await tester.pumpAndSettle();
       expect(navigatorKey.currentState!.canPop(), isTrue);
@@ -100,7 +107,9 @@ void main() {
               onPressed: () {
                 Navigator.pop(dialogContext);
                 navigatorKey.currentState?.pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const Scaffold(body: Text('Login'))),
+                  MaterialPageRoute(
+                    builder: (_) => const Scaffold(body: Text('Login')),
+                  ),
                   (route) => false,
                 );
               },
@@ -110,7 +119,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('confirmLogout')), findsOneWidget); // dialog is up
+      expect(
+        find.byKey(const Key('confirmLogout')),
+        findsOneWidget,
+      ); // dialog is up
 
       await tester.tap(find.byKey(const Key('confirmLogout')));
       await tester.pumpAndSettle();

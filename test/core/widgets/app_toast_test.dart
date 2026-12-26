@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/widgets/feedback/app_toast.dart';
 
 void main() {
-  testWidgets('AppToast.error shows the message and auto-dismisses', (tester) async {
+  testWidgets('AppToast.error shows the message and auto-dismisses', (
+    tester,
+  ) async {
     late BuildContext capturedContext;
     await tester.pumpWidget(
       MaterialApp(

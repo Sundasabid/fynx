@@ -33,7 +33,9 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
         .toList();
     if (match.isEmpty) return AppColors.textOnLightMuted;
     try {
-      return Color(int.parse(match.first.colorHex.replaceFirst('0x', ''), radix: 16));
+      return Color(
+        int.parse(match.first.colorHex.replaceFirst('0x', ''), radix: 16),
+      );
     } catch (_) {
       return AppColors.textOnLightMuted;
     }
@@ -54,14 +56,20 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.donut_large_rounded, color: AppColors.neon, size: AppIconSize.dense),
+              const Icon(
+                Icons.donut_large_rounded,
+                color: AppColors.neon,
+                size: AppIconSize.dense,
+              ),
               const SizedBox(width: AppSpacing.sm),
               const Text(
                 'SPENDING BY CATEGORY',
@@ -91,15 +99,15 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
                       pieTouchData: PieTouchData(
                         touchCallback: (event, response) {
                           setState(() {
-                            _touchedIndex = response?.touchedSection?.touchedSectionIndex;
+                            _touchedIndex =
+                                response?.touchedSection?.touchedSectionIndex;
                           });
                         },
                       ),
                       sections: [
                         for (int i = 0; i < widget.breakdown.length; i++)
                           PieChartSectionData(
-                            value: widget.breakdown[i].totalMinor
-                                .asMajorDouble,
+                            value: widget.breakdown[i].totalMinor.asMajorDouble,
                             color: _colorFor(widget.breakdown[i].category),
                             radius: _touchedIndex == i ? 34 : 28,
                             showTitle: false,

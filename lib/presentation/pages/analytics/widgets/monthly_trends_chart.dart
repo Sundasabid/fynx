@@ -39,7 +39,9 @@ class MonthlyTrendsChart extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,7 +51,11 @@ class MonthlyTrendsChart extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.bar_chart_rounded, color: AppColors.neon, size: AppIconSize.dense),
+                  const Icon(
+                    Icons.bar_chart_rounded,
+                    color: AppColors.neon,
+                    size: AppIconSize.dense,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   const Text(
                     'MONTHLY TRENDS',
@@ -76,7 +82,10 @@ class MonthlyTrendsChart extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
               child: Center(
-                child: Text('No transactions in this range yet.', style: theme.textTheme.bodySmall),
+                child: Text(
+                  'No transactions in this range yet.',
+                  style: theme.textTheme.bodySmall,
+                ),
               ),
             )
           else
@@ -88,25 +97,37 @@ class MonthlyTrendsChart extends StatelessWidget {
                   gridData: FlGridData(
                     show: true,
                     drawVerticalLine: false,
-                    getDrawingHorizontalLine: (v) =>
-                        FlLine(color: Colors.grey.withValues(alpha: 0.1), strokeWidth: 1),
+                    getDrawingHorizontalLine: (v) => FlLine(
+                      color: Colors.grey.withValues(alpha: 0.1),
+                      strokeWidth: 1,
+                    ),
                   ),
                   borderData: FlBorderData(show: false),
                   titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
                           final index = value.toInt();
-                          if (index < 0 || index >= months.length) return const SizedBox.shrink();
+                          if (index < 0 || index >= months.length)
+                            return const SizedBox.shrink();
                           return Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               DateFormat.MMM().format(months[index].month),
-                              style: const TextStyle(fontSize: 10, color: Colors.grey),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Colors.grey,
+                              ),
                             ),
                           );
                         },
@@ -119,7 +140,11 @@ class MonthlyTrendsChart extends StatelessWidget {
                         final label = rodIndex == 0 ? 'Income' : 'Expense';
                         return BarTooltipItem(
                           '$label\n${rod.toY.round()} PKR',
-                          const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                          const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         );
                       },
                     ),
@@ -156,9 +181,20 @@ class MonthlyTrendsChart extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 11,
+            color: Colors.grey,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ],
     );
   }

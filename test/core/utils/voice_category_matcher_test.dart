@@ -50,12 +50,33 @@ void main() {
   });
 
   group('matchVoicePaymentMethod', () {
-    test('"cash" -> Cash', () => expect(matchVoicePaymentMethod('cash'), 'Cash'));
-    test('"card" -> Card', () => expect(matchVoicePaymentMethod('credit card'), 'Card'));
-    test('"easypaisa" -> Online', () => expect(matchVoicePaymentMethod('easypaisa'), 'Online'));
-    test('"jazzcash" -> Online', () => expect(matchVoicePaymentMethod('jazzcash'), 'Online'));
-    test('"bank transfer" -> Online', () => expect(matchVoicePaymentMethod('bank transfer'), 'Online'));
-    test('unrecognized guess returns null', () => expect(matchVoicePaymentMethod('cheque'), isNull));
-    test('null guess returns null', () => expect(matchVoicePaymentMethod(null), isNull));
+    test(
+      '"cash" -> Cash',
+      () => expect(matchVoicePaymentMethod('cash'), 'Cash'),
+    );
+    test(
+      '"card" -> Card',
+      () => expect(matchVoicePaymentMethod('credit card'), 'Card'),
+    );
+    test(
+      '"easypaisa" -> Online',
+      () => expect(matchVoicePaymentMethod('easypaisa'), 'Online'),
+    );
+    test(
+      '"jazzcash" -> Online',
+      () => expect(matchVoicePaymentMethod('jazzcash'), 'Online'),
+    );
+    test(
+      '"bank transfer" -> Online',
+      () => expect(matchVoicePaymentMethod('bank transfer'), 'Online'),
+    );
+    test(
+      'unrecognized guess returns null',
+      () => expect(matchVoicePaymentMethod('cheque'), isNull),
+    );
+    test(
+      'null guess returns null',
+      () => expect(matchVoicePaymentMethod(null), isNull),
+    );
   });
 }

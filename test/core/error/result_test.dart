@@ -32,7 +32,10 @@ void main() {
 
     test('map transforms a value and carries a failure through untouched', () {
       expect(const Ok<int>(2).map((v) => v * 3), const Ok<int>(6));
-      expect(const Err<int>(failure).map((v) => v * 3), const Err<int>(failure));
+      expect(
+        const Err<int>(failure).map((v) => v * 3),
+        const Err<int>(failure),
+      );
     });
 
     test('fold collapses both branches', () {

@@ -76,16 +76,23 @@ void main() {
     });
 
     test('a failure is a Failure, for every one of them', () async {
-      final vaults = ApiVaultRepository(serving([FakeApiServer.fail(500)]).client);
+      final vaults = ApiVaultRepository(
+        serving([FakeApiServer.fail(500)]).client,
+      );
       expect(_failure(await vaults.getVaults()), isA<ServerFailure>());
 
-      final debts = ApiDebtRepository(serving([FakeApiServer.fail(404)]).client);
+      final debts = ApiDebtRepository(
+        serving([FakeApiServer.fail(404)]).client,
+      );
       expect(_failure(await debts.deleteDebt('x')), isA<NotFoundFailure>());
 
       final subs = ApiSubscriptionRepository(
         serving([FakeApiServer.fail(401)]).client,
       );
-      expect(_failure(await subs.getSubscriptions()), isA<UnauthorizedFailure>());
+      expect(
+        _failure(await subs.getSubscriptions()),
+        isA<UnauthorizedFailure>(),
+      );
     });
   });
 
@@ -159,51 +166,57 @@ void main() {
       expect(_failure(await repo.getDebts()), isA<ServerFailure>());
     });
 
-    test('settling sends the whole record, so the flag cannot be lost',
-        () async {
-      final repo = ApiDebtRepository(serving([FakeApiServer.ok(null)]).client);
+    test(
+      'settling sends the whole record, so the flag cannot be lost',
+      () async {
+        final repo = ApiDebtRepository(
+          serving([FakeApiServer.ok(null)]).client,
+        );
 
-      await repo.updateDebt(
-        DebtEntity(
-          id: 'd1',
-          personName: 'Ali',
-          amountMinor: 500000,
-          dateTime: DateTime.utc(2026, 12, 24),
-          type: DebtType.lended,
-          isSettled: true,
-        ),
-      );
+        await repo.updateDebt(
+          DebtEntity(
+            id: 'd1',
+            personName: 'Ali',
+            amountMinor: 500000,
+            dateTime: DateTime.utc(2026, 12, 24),
+            type: DebtType.lended,
+            isSettled: true,
+          ),
+        );
 
-      expect(server.lastCall.json['isSettled'], isTrue);
-      expect(server.lastCall.json['type'], 'lended');
-    });
+        expect(server.lastCall.json['isSettled'], isTrue);
+        expect(server.lastCall.json['type'], 'lended');
+      },
+    );
   });
 
   group('subscriptions', () {
-    test('the billing cycle is the one on the bill, not normalised here',
-        () async {
-      final repo = ApiSubscriptionRepository(
-        serving([
-          FakeApiServer.ok([
-            {
-              'id': 's1',
-              'name': 'Domain',
-              'amountMinor': 1200000,
-              'nextDueDate': '2027-03-01T00:00:00.000Z',
-              'cycle': 'yearly',
-              'category': 'Tools',
-            },
-          ]),
-        ]).client,
-      );
+    test(
+      'the billing cycle is the one on the bill, not normalised here',
+      () async {
+        final repo = ApiSubscriptionRepository(
+          serving([
+            FakeApiServer.ok([
+              {
+                'id': 's1',
+                'name': 'Domain',
+                'amountMinor': 1200000,
+                'nextDueDate': '2027-03-01T00:00:00.000Z',
+                'cycle': 'yearly',
+                'category': 'Tools',
+              },
+            ]),
+          ]).client,
+        );
 
-      final sub = _value(await repo.getSubscriptions()).single;
+        final sub = _value(await repo.getSubscriptions()).single;
 
-      // Storing a monthly twelfth would bake a rounding error into the
-      // record; the radar screen divides where it needs to.
-      expect(sub.cycle, BillingCycle.yearly);
-      expect(sub.amountMinor, 1200000);
-    });
+        // Storing a monthly twelfth would bake a rounding error into the
+        // record; the radar screen divides where it needs to.
+        expect(sub.cycle, BillingCycle.yearly);
+        expect(sub.amountMinor, 1200000);
+      },
+    );
 
     test('a cycle the app does not know fails the read', () async {
       final repo = ApiSubscriptionRepository(

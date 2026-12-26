@@ -32,7 +32,14 @@ class CreditFactor extends Equatable {
   });
 
   @override
-  List<Object?> get props => [type, label, weight, score, insufficientData, insight];
+  List<Object?> get props => [
+    type,
+    label,
+    weight,
+    score,
+    insufficientData,
+    insight,
+  ];
 }
 
 class CreditScoreEntity extends Equatable {
@@ -81,8 +88,13 @@ class CreditScoreEntity extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [overallScore, hasEnoughData, factors, calculatedAt, previousMonthScore];
+  List<Object?> get props => [
+    overallScore,
+    hasEnoughData,
+    factors,
+    calculatedAt,
+    previousMonthScore,
+  ];
 }
 
 /// A lightweight monthly record used only to compute month-over-month trend.

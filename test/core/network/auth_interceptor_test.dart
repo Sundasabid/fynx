@@ -100,29 +100,27 @@ void main() {
     return (dio: dio, adapter: adapter, expiries: expiries);
   }
 
-  _Reply ok([Object? data]) => (
-    status: 200,
-    body: {'success': true, 'data': data, 'errors': null},
-  );
+  _Reply ok([Object? data]) =>
+      (status: 200, body: {'success': true, 'data': data, 'errors': null});
 
   const unauthorized = (
     status: 401,
     body: {'success': false, 'message': 'Token expired', 'errors': null},
   );
 
-  _Reply refreshed(String access, String refresh) => ok({
-    'accessToken': access,
-    'refreshToken': refresh,
-  });
+  _Reply refreshed(String access, String refresh) =>
+      ok({'accessToken': access, 'refreshToken': refresh});
 
-  test('attaches the stored access token to an authenticated request',
-      () async {
-    final client = build((_) async => ok());
+  test(
+    'attaches the stored access token to an authenticated request',
+    () async {
+      final client = build((_) async => ok());
 
-    await client.dio.get<Object?>('/transactions');
+      await client.dio.get<Object?>('/transactions');
 
-    expect(_authHeaders(client.adapter), ['Bearer access-1']);
-  });
+      expect(_authHeaders(client.adapter), ['Bearer access-1']);
+    },
+  );
 
   test('sends no token on the public auth routes', () async {
     final client = build((_) async => ok());
@@ -142,28 +140,30 @@ void main() {
     expect(_authHeaders(client.adapter), [null]);
   });
 
-  test('a 401 refreshes once and replays the request with the new token',
-      () async {
-    var served = 0;
-    final client = build((options) async {
-      if (options.path.endsWith('/auth/refresh')) {
-        return refreshed('access-2', 'refresh-2');
-      }
-      served++;
-      return served == 1 ? unauthorized : ok({'id': 'tx-1'});
-    });
+  test(
+    'a 401 refreshes once and replays the request with the new token',
+    () async {
+      var served = 0;
+      final client = build((options) async {
+        if (options.path.endsWith('/auth/refresh')) {
+          return refreshed('access-2', 'refresh-2');
+        }
+        served++;
+        return served == 1 ? unauthorized : ok({'id': 'tx-1'});
+      });
 
-    final response = await client.dio.get<Object?>('/transactions');
+      final response = await client.dio.get<Object?>('/transactions');
 
-    expect((response.data! as Map)['data'], {'id': 'tx-1'});
-    // original (stale) → refresh → replay (fresh)
-    expect(_authHeaders(client.adapter), [
-      'Bearer access-1',
-      null,
-      'Bearer access-2',
-    ]);
-    expect(client.expiries, isEmpty);
-  });
+      expect((response.data! as Map)['data'], {'id': 'tx-1'});
+      // original (stale) → refresh → replay (fresh)
+      expect(_authHeaders(client.adapter), [
+        'Bearer access-1',
+        null,
+        'Bearer access-2',
+      ]);
+      expect(client.expiries, isEmpty);
+    },
+  );
 
   test('the rotated pair is what gets stored', () async {
     final seen = <String>{};
@@ -181,8 +181,7 @@ void main() {
     expect(await tokens.readRefreshToken(), 'refresh-2');
   });
 
-  test('a second 401 after the refresh gives up instead of looping',
-      () async {
+  test('a second 401 after the refresh gives up instead of looping', () async {
     var refreshes = 0;
     final client = build((options) async {
       if (options.path.endsWith('/auth/refresh')) {
@@ -273,44 +272,48 @@ void main() {
     expect(client.expiries, isEmpty);
   });
 
-  test('a refresh response with no token pair is treated as a refusal',
-      () async {
-    final client = build((options) async {
-      if (options.path.endsWith('/auth/refresh')) {
-        return ok({'accessToken': 'access-2'}); // no refreshToken
-      }
-      return unauthorized;
-    });
+  test(
+    'a refresh response with no token pair is treated as a refusal',
+    () async {
+      final client = build((options) async {
+        if (options.path.endsWith('/auth/refresh')) {
+          return ok({'accessToken': 'access-2'}); // no refreshToken
+        }
+        return unauthorized;
+      });
 
-    await expectLater(
-      client.dio.get<Object?>('/transactions'),
-      throwsA(isA<DioException>()),
-    );
+      await expectLater(
+        client.dio.get<Object?>('/transactions'),
+        throwsA(isA<DioException>()),
+      );
 
-    expect(tokens.accessToken, isNull);
-    expect(client.expiries, ['signed out']);
-  });
+      expect(tokens.accessToken, isNull);
+      expect(client.expiries, ['signed out']);
+    },
+  );
 
-  test('a 401 from the login route is a wrong password, not an expiry',
-      () async {
-    var refreshes = 0;
-    final client = build((options) async {
-      if (options.path.endsWith('/auth/refresh')) {
-        refreshes++;
-        return refreshed('access-2', 'refresh-2');
-      }
-      return unauthorized;
-    });
+  test(
+    'a 401 from the login route is a wrong password, not an expiry',
+    () async {
+      var refreshes = 0;
+      final client = build((options) async {
+        if (options.path.endsWith('/auth/refresh')) {
+          refreshes++;
+          return refreshed('access-2', 'refresh-2');
+        }
+        return unauthorized;
+      });
 
-    await expectLater(
-      client.dio.post<Object?>('/auth/login', data: {}),
-      throwsA(isA<DioException>()),
-    );
+      await expectLater(
+        client.dio.post<Object?>('/auth/login', data: {}),
+        throwsA(isA<DioException>()),
+      );
 
-    expect(refreshes, 0);
-    expect(tokens.accessToken, 'access-1', reason: 'session untouched');
-    expect(client.expiries, isEmpty);
-  });
+      expect(refreshes, 0);
+      expect(tokens.accessToken, 'access-1', reason: 'session untouched');
+      expect(client.expiries, isEmpty);
+    },
+  );
 
   test('a non-401 error is passed along without refreshing', () async {
     var refreshes = 0;

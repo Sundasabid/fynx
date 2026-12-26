@@ -10,7 +10,11 @@ class ExportFormatSelector extends StatelessWidget {
   final ExportFileFormat value;
   final ValueChanged<ExportFileFormat> onChanged;
 
-  const ExportFormatSelector({super.key, required this.value, required this.onChanged});
+  const ExportFormatSelector({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   static const _csvLabel = 'CSV';
   static const _pdfLabel = 'PDF';
@@ -20,7 +24,9 @@ class ExportFormatSelector extends StatelessWidget {
     return PennySegmentedControl(
       items: const [_csvLabel, _pdfLabel],
       value: value == ExportFileFormat.csv ? _csvLabel : _pdfLabel,
-      onChanged: (label) => onChanged(label == _csvLabel ? ExportFileFormat.csv : ExportFileFormat.pdf),
+      onChanged: (label) => onChanged(
+        label == _csvLabel ? ExportFileFormat.csv : ExportFileFormat.pdf,
+      ),
     );
   }
 }

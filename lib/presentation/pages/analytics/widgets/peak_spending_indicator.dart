@@ -24,7 +24,9 @@ class PeakSpendingIndicator extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+        ),
       ),
       child: Row(
         children: [
@@ -35,7 +37,11 @@ class PeakSpendingIndicator extends StatelessWidget {
               color: AppColors.neon.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
-            child: const Icon(Icons.event_rounded, color: AppColors.neon, size: AppIconSize.md),
+            child: const Icon(
+              Icons.event_rounded,
+              color: AppColors.neon,
+              size: AppIconSize.md,
+            ),
           ),
           const SizedBox(width: AppSpacing.lg),
           Expanded(
@@ -53,12 +59,17 @@ class PeakSpendingIndicator extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 if (peakDay == null)
-                  Text('Not enough data yet.', style: theme.textTheme.bodyMedium)
+                  Text(
+                    'Not enough data yet.',
+                    style: theme.textTheme.bodyMedium,
+                  )
                 else
                   Text(
                     '${_weekdayName(peakDay.weekday)} — avg '
                     '${Money.format(peakDay.averageMinor)} PKR',
-                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
               ],
             ),

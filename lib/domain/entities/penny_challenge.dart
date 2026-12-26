@@ -8,6 +8,7 @@ class PennyChallenge extends Equatable {
   final bool isAccepted;
   final bool isCompleted;
   final DateTime? completedAt;
+
   /// What accepting it is meant to save, in minor units (paise).
   final int? savingsAmountMinor;
 
@@ -41,6 +42,14 @@ class PennyChallenge extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, title, description, weekStart, isAccepted, isCompleted, completedAt, savingsAmountMinor];
+  List<Object?> get props => [
+    id,
+    title,
+    description,
+    weekStart,
+    isAccepted,
+    isCompleted,
+    completedAt,
+    savingsAmountMinor,
+  ];
 }
-

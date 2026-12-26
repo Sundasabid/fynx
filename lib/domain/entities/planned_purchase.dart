@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 class PlannedPurchase extends Equatable {
   final String id;
   final String name;
+
   /// What it is expected to cost, in minor units (paise). See [Money].
   final int amountMinor;
   final DateTime targetDate;
@@ -20,10 +21,7 @@ class PlannedPurchase extends Equatable {
     this.isAiLoading = false,
   });
 
-  PlannedPurchase copyWith({
-    String? aiAdvice,
-    bool? isAiLoading,
-  }) {
+  PlannedPurchase copyWith({String? aiAdvice, bool? isAiLoading}) {
     return PlannedPurchase(
       id: id,
       name: name,

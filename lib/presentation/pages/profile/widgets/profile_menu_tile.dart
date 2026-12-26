@@ -75,7 +75,9 @@ class ProfileMenuTile extends StatelessWidget {
         ),
         trailing: Icon(
           Icons.chevron_right_rounded,
-          color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+          color: isDark
+              ? AppColors.textOnDarkMuted
+              : AppColors.textOnLightMuted,
         ),
       ),
     );

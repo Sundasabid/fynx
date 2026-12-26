@@ -118,31 +118,36 @@ void main() {
       expect(server.calls.first.json['email'], 'someone@example.com');
     });
 
-    test('an unverified account is its own failure, not a wrong password',
-        () async {
-      serve(
-        (_) => (
-          status: 403,
-          body: {
-            'success': false,
-            'message': 'Verify your email first',
-            'code': 'email_not_verified',
-            'data': {'email': 'someone@example.com'},
-          },
-        ),
-      );
+    test(
+      'an unverified account is its own failure, not a wrong password',
+      () async {
+        serve(
+          (_) => (
+            status: 403,
+            body: {
+              'success': false,
+              'message': 'Verify your email first',
+              'code': 'email_not_verified',
+              'data': {'email': 'someone@example.com'},
+            },
+          ),
+        );
 
-      final result = await repository.signIn(
-        email: 'someone@example.com',
-        password: 'pw',
-      );
+        final result = await repository.signIn(
+          email: 'someone@example.com',
+          password: 'pw',
+        );
 
-      // The login screen keys its "resend verification" state off this.
-      final failure = _failure(result);
-      expect(failure, isA<EmailNotVerifiedFailure>());
-      expect((failure as EmailNotVerifiedFailure).email, 'someone@example.com');
-      expect(tokens.hasSession, isFalse);
-    });
+        // The login screen keys its "resend verification" state off this.
+        final failure = _failure(result);
+        expect(failure, isA<EmailNotVerifiedFailure>());
+        expect(
+          (failure as EmailNotVerifiedFailure).email,
+          'someone@example.com',
+        );
+        expect(tokens.hasSession, isFalse);
+      },
+    );
 
     test('a wrong password stores nothing', () async {
       serve((_) => FakeApiServer.fail(401, message: 'bad credentials'));
@@ -204,8 +209,7 @@ void main() {
       expect(tokens.accessToken, isNull);
     });
 
-    test('a failed logout still signs the person out of this phone',
-        () async {
+    test('a failed logout still signs the person out of this phone', () async {
       var loggedIn = false;
       serve((options) {
         if (options.path == '/auth/login') {
@@ -316,8 +320,7 @@ void main() {
       expect(server.calls.single.json['fullName'], 'Renamed');
     });
 
-    test('an update pushes the new profile without a second request',
-        () async {
+    test('an update pushes the new profile without a second request', () async {
       serve((_) => FakeApiServer.ok(profile(fullName: 'Renamed')));
 
       final seen = <String?>[];
@@ -334,15 +337,17 @@ void main() {
       expect(server.calls.length, 1);
     });
 
-    test('a Save on an untouched form costs nothing and reports no error',
-        () async {
-      serve((_) => FakeApiServer.ok(profile()));
+    test(
+      'a Save on an untouched form costs nothing and reports no error',
+      () async {
+        serve((_) => FakeApiServer.ok(profile()));
 
-      final result = await repository.updateProfile();
+        final result = await repository.updateProfile();
 
-      expect(result, isA<Ok<void>>());
-      expect(server.calls, isEmpty);
-    });
+        expect(result, isA<Ok<void>>());
+        expect(server.calls, isEmpty);
+      },
+    );
 
     test('the financial profile sends paise', () async {
       serve((_) => FakeApiServer.ok(profile(monthlyIncomeMinor: 15000000)));
@@ -359,8 +364,7 @@ void main() {
       });
     });
 
-    test('preferences reach the settings screen through auth state',
-        () async {
+    test('preferences reach the settings screen through auth state', () async {
       serve(
         (_) => FakeApiServer.ok(
           profile(
@@ -438,17 +442,19 @@ void main() {
   });
 
   group('account recovery', () {
-    test('a password reset succeeds for any address, so none can be probed',
-        () async {
-      serve((_) => FakeApiServer.ok(null));
+    test(
+      'a password reset succeeds for any address, so none can be probed',
+      () async {
+        serve((_) => FakeApiServer.ok(null));
 
-      final result = await repository.sendPasswordResetEmail(
-        ' nobody@example.com ',
-      );
+        final result = await repository.sendPasswordResetEmail(
+          ' nobody@example.com ',
+        );
 
-      expect(result, isA<Ok<void>>());
-      expect(server.calls.single.json, {'email': 'nobody@example.com'});
-    });
+        expect(result, isA<Ok<void>>());
+        expect(server.calls.single.json, {'email': 'nobody@example.com'});
+      },
+    );
 
     test('changing the address needs the current password', () async {
       serve((_) => FakeApiServer.ok(null));

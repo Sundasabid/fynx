@@ -11,7 +11,8 @@ import '../../../domain/repositories/transaction_repository.dart';
 import '../../bloc/transaction/transaction_range_cubit.dart';
 import 'widgets/export_format_selector.dart';
 
-export '../../../core/utils/export_service.dart' show ExportDataset, ExportFileFormat;
+export '../../../core/utils/export_service.dart'
+    show ExportDataset, ExportFileFormat;
 
 class ExportPage extends StatelessWidget {
   final ExportDataset initialDataset;
@@ -65,7 +66,9 @@ class _ExportViewState extends State<_ExportView> {
       lastDate: DateTime.now(),
       initialDateRange: DateTimeRange(start: _rangeStart, end: _rangeEnd),
       builder: (context, child) => Theme(
-        data: theme.copyWith(colorScheme: theme.colorScheme.copyWith(primary: AppColors.neon)),
+        data: theme.copyWith(
+          colorScheme: theme.colorScheme.copyWith(primary: AppColors.neon),
+        ),
         child: child!,
       ),
     );
@@ -106,7 +109,11 @@ class _ExportViewState extends State<_ExportView> {
       );
     } catch (error) {
       if (mounted) {
-        AppToast.show(context, 'Export failed. Please try again.', type: AppToastType.error);
+        AppToast.show(
+          context,
+          'Export failed. Please try again.',
+          type: AppToastType.error,
+        );
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -149,25 +156,41 @@ class _ExportViewState extends State<_ExportView> {
               borderRadius: BorderRadius.circular(AppRadius.md),
               onTap: _pickRange,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.lg),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.lg,
+                ),
                 decoration: BoxDecoration(
-                  color: theme.brightness == Brightness.dark ? AppColors.darkSurface2 : AppColors.lightSurface2,
+                  color: theme.brightness == Brightness.dark
+                      ? AppColors.darkSurface2
+                      : AppColors.lightSurface2,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                    color: theme.brightness == Brightness.dark ? AppColors.darkBorder : AppColors.lightBorder,
+                    color: theme.brightness == Brightness.dark
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorder,
                   ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_today_rounded, size: AppIconSize.sm, color: AppColors.neon),
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      size: AppIconSize.sm,
+                      color: AppColors.neon,
+                    ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Text(
                         '${formatter.format(_rangeStart)} — ${formatter.format(_rangeEnd)}',
-                        style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const Icon(Icons.keyboard_arrow_down_rounded, size: AppIconSize.sm),
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: AppIconSize.sm,
+                    ),
                   ],
                 ),
               ),
@@ -175,7 +198,10 @@ class _ExportViewState extends State<_ExportView> {
             const SizedBox(height: AppSpacing.xxl),
             _sectionLabel('FORMAT'),
             const SizedBox(height: AppSpacing.md),
-            ExportFormatSelector(value: _format, onChanged: (f) => setState(() => _format = f)),
+            ExportFormatSelector(
+              value: _format,
+              onChanged: (f) => setState(() => _format = f),
+            ),
             const SizedBox(height: AppSpacing.xxxl),
             PennyPrimaryButton(
               text: 'Export',
@@ -190,9 +216,14 @@ class _ExportViewState extends State<_ExportView> {
   }
 
   Widget _sectionLabel(String text) => Text(
-        text,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: AppColors.neon),
-      );
+    text,
+    style: const TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w900,
+      letterSpacing: 1.2,
+      color: AppColors.neon,
+    ),
+  );
 }
 
 class _DatasetOption extends StatelessWidget {
@@ -224,26 +255,43 @@ class _DatasetOption extends StatelessWidget {
           color: isDark ? AppColors.darkCard : Colors.white,
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
-            color: selected ? AppColors.neon : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+            color: selected
+                ? AppColors.neon
+                : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
             width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: selected ? AppColors.neon : theme.textTheme.bodyMedium?.color, size: AppIconSize.md),
+            Icon(
+              icon,
+              color: selected
+                  ? AppColors.neon
+                  : theme.textTheme.bodyMedium?.color,
+              size: AppIconSize.md,
+            ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   Text(subtitle, style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
             Icon(
-              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-              color: selected ? AppColors.neon : theme.textTheme.bodySmall?.color,
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              color: selected
+                  ? AppColors.neon
+                  : theme.textTheme.bodySmall?.color,
               size: AppIconSize.sm,
             ),
           ],

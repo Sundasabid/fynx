@@ -410,7 +410,6 @@ class _TotalSpendCardState extends State<TotalSpendCard>
       ),
     );
   }
-
 }
 
 class _CardPatternPainter extends CustomPainter {
