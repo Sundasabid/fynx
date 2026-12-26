@@ -5,7 +5,13 @@ publish_to: 'none'
 version: 1.0.1+2
 
 environment:
-  sdk: ^3.10.3
+  # Pinned to what pubspec.lock actually resolved against, and to the Flutter
+  # version CI runs (.github/workflows/ci.yml). `^3.10.3` was not true: the
+  # lock needs Dart >=3.12.0, so a machine on 3.10 fails at `pub get` with a
+  # version-solve error rather than anywhere a reader would look. Raise both
+  # together with the CI pin, never one alone.
+  sdk: ">=3.12.0 <4.0.0"
+  flutter: ">=3.44.0"
 
 dependencies:
   flutter:

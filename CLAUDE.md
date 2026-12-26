@@ -22,17 +22,17 @@ These choices decide many rules below. Fill them once; keep them the same for th
 
 | Setting | Fynx value | Notes |
 | --- | --- | --- |
-| Flutter / Dart version | TBD | Pin it in `pubspec.yaml` (`environment:`) |
-| Platforms | TBD | Android, iOS, web, desktop? |
-| Backend | TBD | Own REST API, Firebase, or Supabase |
-| State management | TBD | Pick ONE: Riverpod or Bloc/Cubit. Never mix |
-| Navigation | TBD | Suggested: `go_router` |
-| HTTP client | TBD | Suggested: `dio` (interceptors, timeouts, cancel) |
-| Local database | TBD | Suggested: `drift` (SQL, typed, migrations) or none |
-| Secure storage | TBD | Suggested: `flutter_secure_storage` for tokens |
-| JSON models | TBD | Suggested: `freezed` + `json_serializable` |
-| Dependency injection | TBD | Riverpod providers, or `get_it` with Bloc |
-| Environments | TBD | dev / staging / prod flavors |
+| Flutter / Dart version | Flutter 3.44.0 · Dart >=3.12.0 <4.0.0 | Pinned in `pubspec.yaml` (`environment:`) and in `.github/workflows/ci.yml`. Raise both together |
+| Platforms | Android, iOS | No web or desktop target is built or tested |
+| Backend | Own REST API — NestJS 11 + Prisma 6 + Postgres, in `backend/` | Firebase and Supabase were removed. Base URL comes from `FYNX_API_BASE_URL` |
+| State management | Bloc/Cubit (`flutter_bloc`) | Riverpod is not used anywhere. Never mix |
+| Navigation | `go_router` | One route table in `lib/app/router`, with an auth redirect |
+| HTTP client | `dio` | One auth interceptor, per-request timeouts, `CancelToken` |
+| Local database | Hive, for cache and offline reads only | Not a relational store. Drift was not needed |
+| Secure storage | `flutter_secure_storage` | Tokens live here and nowhere else |
+| JSON models | `freezed` + `json_serializable` | Every response is read through `ApiResponse<T>` |
+| Dependency injection | `get_it` | Wired in one place: `lib/core/di` |
+| Environments | Not built yet — audit M11 | Today one `--dart-define` base URL serves every build |
 
 If the backend is our own API, the backend part must follow the web standards document (routes → middleware → controller → service → repository). This document covers the Flutter app.
 
