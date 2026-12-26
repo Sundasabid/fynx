@@ -2,6 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/config/themes/app_theme.dart';
 
+/// Framework errors raised while the current screen was built.
+///
+/// [WidgetTester.takeException] hands back the exception alone, which for an
+/// overflow is the useless half: "A RenderFlex overflowed by 200 pixels" and
+/// not a word about which one. The details carry the creator chain, so they
+/// are kept here and read by [expectNoOverflow].
+final List<FlutterErrorDetails> _recordedErrors = <FlutterErrorDetails>[];
+
 /// The one place a widget test builds a screen (audit H8).
 ///
 /// Screens read their blocs from the tree with `context.read` / `watch`, so a
@@ -28,6 +36,17 @@ Future<void> pumpScreen(
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
+
+  final previousOnError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    _recordedErrors.add(details);
+    // The binding's own handler still runs, so takeException keeps working.
+    previousOnError?.call(details);
+  };
+  addTearDown(() {
+    FlutterError.onError = previousOnError;
+    _recordedErrors.clear();
+  });
 
   await tester.pumpWidget(
     MaterialApp(
@@ -62,19 +81,38 @@ const Size tablet = Size(834, 1194);
 /// test still pass. This asserts on it, and re-raises anything else it finds
 /// instead of swallowing it.
 void expectNoOverflow(WidgetTester tester) {
-  final problems = <String>[];
-  for (var error = tester.takeException(); error != null;) {
-    problems.add(error.toString());
-    error = tester.takeException();
-  }
+  // Drained whatever the verdict, so one screen's errors are not reported
+  // against the next test in the file.
+  while (tester.takeException() != null) {}
+
+  final problems = _recordedErrors.map(_describe).toList();
+  _recordedErrors.clear();
 
   final overflows = problems.where((p) => p.contains('overflowed')).toList();
-  expect(
-    overflows,
-    isEmpty,
-    reason: 'the screen overflowed:\n${overflows.join('\n')}',
-  );
+  if (overflows.isNotEmpty) {
+    fail('the screen overflowed:\n\n${overflows.join('\n\n')}');
+  }
 
-  final others = problems.where((p) => !p.contains('overflowed'));
-  if (others.isNotEmpty) fail(others.join('\n'));
+  if (problems.isNotEmpty) fail(problems.join('\n\n'));
+}
+
+/// One error as a line that names the widget, not just the symptom.
+String _describe(FlutterErrorDetails details) {
+  final buffer = StringBuffer(details.exceptionAsString());
+
+  // The creator chain lives in the information collector — the same text
+  // Flutter prints as "The relevant error-causing widget was". Only the lines
+  // that name a widget or a file are kept; the rest is advice this harness
+  // does not need to repeat.
+  for (final node in details.informationCollector?.call() ?? const []) {
+    final text = node.toString();
+    // `debugCreator` is the useful one: the widget chain down to the render
+    // object that overflowed.
+    if (text.startsWith('debugCreator:')) {
+      buffer.writeln();
+      buffer.write('  \$text');
+    }
+  }
+
+  return buffer.toString();
 }

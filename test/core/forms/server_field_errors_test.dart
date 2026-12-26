@@ -50,36 +50,6 @@ void main() {
     });
   });
 
-  group('guard', () {
-    test('shows the server message instead of the local one', () {
-      const errors = ServerFieldErrors({
-        'email': ['Email is already taken.'],
-      });
-
-      final validator = errors.guard(
-        'email',
-        (_) => 'Enter a valid email address.',
-      );
-
-      expect(validator('ali@example.com'), 'Email is already taken.');
-    });
-
-    test('falls back to the local rule for a field the server did not fault', () {
-      const errors = ServerFieldErrors({
-        'email': ['Email is already taken.'],
-      });
-
-      final validator = errors.guard('password', (v) => v!.isEmpty ? 'Required.' : null);
-
-      expect(validator(''), 'Required.');
-      expect(validator('hunter2'), isNull);
-    });
-
-    test('passes when there is no server message and no local rule', () {
-      expect(const ServerFieldErrors().guard('email')('anything'), isNull);
-    });
-  });
-
   group('without', () {
     test('drops the message for the field the user edited', () {
       const errors = ServerFieldErrors({
@@ -119,7 +89,9 @@ void main() {
         'referralCode': ['That code has expired.'],
       });
 
-      expect(errors.unmatched({'email', 'password'}), ['That code has expired.']);
+      expect(errors.unmatched({'email', 'password'}), [
+        'That code has expired.',
+      ]);
     });
 
     test('returns nothing when the form handles every faulted field', () {

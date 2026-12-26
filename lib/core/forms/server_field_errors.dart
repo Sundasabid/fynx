@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 
 import '../error/failures.dart';
 
@@ -9,6 +8,14 @@ import '../error/failures.dart';
 /// The envelope already carries them — `errors: {"email": ["Email is taken."]}`
 /// becomes [ValidationFailure.fieldErrors] on the way up. This is the last
 /// step: turning that map into something a [TextFormField] can show.
+///
+/// A form shows these through `InputDecoration.errorText`, not through a
+/// validator. Two reasons. An `errorText` appears on the next build, with no
+/// validation pass to arrange, and it takes precedence over whatever the local
+/// rule would have said — which is the right order, since the server knows
+/// things the device cannot. And it leaves `Form.validate` alone, so a user
+/// who believes the server is wrong can submit again instead of being locked
+/// out of their own form.
 ///
 /// A server message must not outlive the value that caused it. Once the user
 /// edits a field, its message is wrong by definition — they have not asked the
@@ -54,18 +61,6 @@ class ServerFieldErrors {
   ServerFieldErrors without(String field) {
     if (!_errors.containsKey(field)) return this;
     return ServerFieldErrors({..._errors}..remove(field));
-  }
-
-  /// A validator that shows the server's message for [field] until the user
-  /// edits it, and otherwise defers to the local rule.
-  ///
-  /// The server's message wins while it stands: it knows things the device
-  /// cannot, such as whether an email is already taken.
-  FormFieldValidator<String> guard(
-    String field, [
-    FormFieldValidator<String>? local,
-  ]) {
-    return (value) => this[field] ?? local?.call(value);
   }
 
   // Compared by value, so a bloc rebuilding with the same failure does not

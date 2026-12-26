@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/forms/server_field_errors.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
+import 'widgets/auth_prompt.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 
@@ -18,9 +20,20 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  /// The field names this form owns, in the spelling the API uses. Anything
+  /// the server faults outside this set has no input to sit under, so it is
+  /// shown as a general message instead of being swallowed.
+  static const _handledFields = {'email', 'password'};
+
   bool _obscurePassword = true;
+  final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _passwordFocus = FocusNode();
+
+  /// What the server said about particular fields, cleared per field as the
+  /// user edits it.
+  ServerFieldErrors _serverErrors = const ServerFieldErrors();
 
   @override
   void initState() {
@@ -39,7 +52,52 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _passwordFocus.dispose();
     super.dispose();
+  }
+
+  /// Drops the server's message for [field] once its value changes, because a
+  /// message about the old value is no longer an answer about this one.
+  void _clearServerError(String field) {
+    if (_serverErrors[field] == null) return;
+    setState(() => _serverErrors = _serverErrors.without(field));
+  }
+
+  /// Puts a failure where the user can act on it.
+  ///
+  /// Field messages go under their fields; anything left over — a network
+  /// problem, wrong credentials, or a field this form does not show — goes to
+  /// a toast, because there is nowhere better for it.
+  void _showFailure(AuthState state) {
+    final errors = ServerFieldErrors.from(state.failure);
+
+    if (errors.isNotEmpty) {
+      setState(() => _serverErrors = errors);
+    }
+
+    final leftover = errors.unmatched(_handledFields);
+    if (errors.isEmpty || leftover.isNotEmpty) {
+      AppToast.error(
+        context,
+        leftover.isNotEmpty
+            ? leftover.first
+            : state.errorMessage ?? 'Something went wrong. Try again.',
+      );
+    }
+  }
+
+  void _submit() {
+    // The form validates first, so a blank or malformed value never costs a
+    // round trip, and the message lands under the field rather than in a
+    // toast the user has to read and then look away from.
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    context.read<AuthBloc>().add(
+      AuthLoginRequested(
+        _emailController.text.trim(),
+        _passwordController.text,
+      ),
+    );
   }
 
   @override
@@ -85,7 +143,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) {
                         return const Center(
-                          child: Icon(Icons.error_outline, color: Colors.red, size: 40),
+                          child: Icon(
+                            Icons.error_outline,
+                            color: Colors.red,
+                            size: 40,
+                          ),
                         );
                       },
                     ),
@@ -125,181 +187,193 @@ class _LoginScreenState extends State<LoginScreen> {
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(color: const Color(0xFF1E272E)),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _label("Email", context),
-                        _inputField(
-                          hint: "name@example.com",
-                          icon: Icons.email_rounded,
-                          controller: _emailController,
-                        ),
-                        const SizedBox(height: 24),
-                        _label("Password", context),
-                        _inputField(
-                          hint: "••••••••••••",
-                          icon: Icons.lock_rounded,
-                          isPassword: true,
-                          controller: _passwordController,
-                        ),
+                    child: Form(
+                      key: _formKey,
+                      // Messages appear as the user moves through the form,
+                      // not only after a failed submit.
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _label("Email", context),
+                          _inputField(
+                            hint: "name@example.com",
+                            icon: Icons.email_rounded,
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.username],
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: () => _passwordFocus.requestFocus(),
+                            validator: Validators.email,
+                            serverError: _serverErrors['email'],
+                            onChanged: () => _clearServerError('email'),
+                          ),
+                          const SizedBox(height: 24),
+                          _label("Password", context),
+                          _inputField(
+                            hint: "••••••••••••",
+                            icon: Icons.lock_rounded,
+                            isPassword: true,
+                            controller: _passwordController,
+                            focusNode: _passwordFocus,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: _submit,
+                            // Only that one was typed. An account made before
+                            // today's strength rules must still be able to sign
+                            // in, and telling someone their real password is too
+                            // weak at this screen helps nobody.
+                            validator: Validators.passwordGiven,
+                            serverError: _serverErrors['password'],
+                            onChanged: () => _clearServerError('password'),
+                          ),
 
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () {
-                              context.push(Routes.forgotPassword);
-                            },
-                            child: const Text(
-                              "Forgot Password?",
-                              style: TextStyle(
-                                color: AppColors.neon,
-                                fontWeight: FontWeight.w600,
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () {
+                                context.push(Routes.forgotPassword);
+                              },
+                              child: const Text(
+                                "Forgot Password?",
+                                style: TextStyle(
+                                  color: AppColors.neon,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
-                        ),
 
-                        const SizedBox(height: 12),
+                          const SizedBox(height: 12),
 
-                        // Login Button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 60,
-                          child: BlocConsumer<AuthBloc, AuthState>(
-                            listener: (context, state) {
-                              if (state.status == AuthStatus.unverified) {
-                                // Credentials travel in memory, never in a
-                                // path or query string.
-                                context.push(
-                                  Routes.verifyEmail,
-                                  extra: VerifyEmailArgs(
-                                    email: state.email ??
-                                        _emailController.text.trim(),
-                                    password: _passwordController.text,
-                                  ),
-                                );
-                              } else if (state.status == AuthStatus.error) {
-                                AppToast.error(context, state.errorMessage ?? 'Error');
-                              }
-                            },
-                            builder: (context, state) {
-                              if (state.status == AuthStatus.loading) {
-                                return const Center(
-                                  child: CircularProgressIndicator(
-                                    color: AppColors.neon,
-                                  ),
-                                );
-                              }
-                              return ElevatedButton(
-                                onPressed: () {
-                                  final email = _emailController.text.trim();
-                                  final password = _passwordController.text;
-                                  if (email.isEmpty || password.isEmpty) {
-                                    AppToast.warning(context, 'Please enter both email and password.');
-                                    return;
-                                  }
-                                  if (!Validators.isValidEmail(email)) {
-                                    AppToast.warning(context, 'Please enter a valid email address.');
-                                    return;
-                                  }
-                                  context.read<AuthBloc>().add(
-                                    AuthLoginRequested(email, password),
+                          // Login Button
+                          SizedBox(
+                            width: double.infinity,
+                            height: 60,
+                            child: BlocConsumer<AuthBloc, AuthState>(
+                              listener: (context, state) {
+                                if (state.status == AuthStatus.unverified) {
+                                  // Credentials travel in memory, never in a
+                                  // path or query string.
+                                  context.push(
+                                    Routes.verifyEmail,
+                                    extra: VerifyEmailArgs(
+                                      email:
+                                          state.email ??
+                                          _emailController.text.trim(),
+                                      password: _passwordController.text,
+                                    ),
                                   );
-                                },
-                                child: const Text("Continue"),
-                              );
-                            },
+                                } else if (state.status == AuthStatus.error) {
+                                  _showFailure(state);
+                                }
+                              },
+                              builder: (context, state) {
+                                if (state.status == AuthStatus.loading) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(
+                                      color: AppColors.neon,
+                                    ),
+                                  );
+                                }
+                                return ElevatedButton(
+                                  onPressed: _submit,
+                                  child: const Text("Continue"),
+                                );
+                              },
+                            ),
                           ),
-                        ),
 
-                        const SizedBox(height: 32),
+                          const SizedBox(height: 32),
 
-                        // Divider
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Divider(
-                                color: Colors.white.withValues(alpha: 0.1),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: Text(
-                                "Or continue with",
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.textOnDarkMuted,
+                          // Divider
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Divider(
+                                  color: Colors.white.withValues(alpha: 0.1),
                                 ),
                               ),
-                            ),
-                            Expanded(
-                              child: Divider(
-                                color: Colors.white.withValues(alpha: 0.1),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Google Login
-                        SizedBox(
-                          width: double.infinity,
-                          height: 60,
-                          child: OutlinedButton(
-                            onPressed: () {
-                              AppToast.info(context, 'Google Sign-In coming soon!');
-                            },
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.g_mobiledata_rounded,
-                                  size: 32,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Google Account",
-                                  style: textTheme.titleMedium?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
+                              // Flexible, because at a large system font this
+                              // label alone is wider than a small phone's card,
+                              // and the Expanded rules on either side cannot
+                              // shrink past zero to make room for it.
+                              Flexible(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: Text(
+                                    "Or continue with",
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: AppColors.textOnDarkMuted,
+                                    ),
                                   ),
                                 ),
-                              ],
+                              ),
+                              Expanded(
+                                child: Divider(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 24),
+
+                          // Google Login
+                          SizedBox(
+                            width: double.infinity,
+                            height: 60,
+                            child: OutlinedButton(
+                              onPressed: () {
+                                AppToast.info(
+                                  context,
+                                  'Google Sign-In coming soon!',
+                                );
+                              },
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.g_mobiledata_rounded,
+                                    size: 32,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  // Flexible, because at a large system font
+                                  // this label is wider than a small phone's
+                                  // button (CLAUDE.md §11).
+                                  Flexible(
+                                    child: Text(
+                                      "Google Account",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleMedium?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 
                   const SizedBox(height: 40),
 
-                  // Footer
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Don't have an account? ",
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textOnDarkMuted,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          context.push(Routes.signup);
-                        },
-                        child: const Text(
-                          "Sign Up",
-                          style: TextStyle(
-                            color: AppColors.neon,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
+                  AuthPrompt(
+                    question: "Don't have an account?",
+                    actionLabel: "Sign Up",
+                    onAction: () => context.push(Routes.signup),
                   ),
 
                   const SizedBox(height: 40),
@@ -329,19 +403,41 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _inputField({
     required String hint,
     required IconData icon,
+    required FormFieldValidator<String> validator,
+    required VoidCallback onChanged,
+
+    /// What the server said about this field, shown in place of whatever the
+    /// local rule would have said.
+    String? serverError,
     bool isPassword = false,
     TextEditingController? controller,
+    FocusNode? focusNode,
+    TextInputType? keyboardType,
+    Iterable<String>? autofillHints,
+    TextInputAction? textInputAction,
+    VoidCallback? onSubmitted,
   }) {
-    return TextField(
+    return TextFormField(
       controller: controller,
+      focusNode: focusNode,
+      validator: validator,
+      onChanged: (_) => onChanged(),
+      onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
+      keyboardType: keyboardType,
+      autofillHints: autofillHints,
+      textInputAction: textInputAction,
       obscureText: isPassword ? _obscurePassword : false,
       style: const TextStyle(color: Colors.white, fontSize: 16),
       decoration: InputDecoration(
         hintText: hint,
+        errorText: serverError,
         prefixIcon: Icon(icon, size: 22),
 
         suffixIcon: isPassword
             ? IconButton(
+                // An icon-only control needs a spoken name, and the name has
+                // to say what tapping it does next (CLAUDE.md §11).
+                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                 icon: Icon(
                   _obscurePassword
                       ? Icons.visibility_rounded
