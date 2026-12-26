@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 
 import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/dashboard_aggregations.dart';
 import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
@@ -11,12 +9,12 @@ import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../core/widgets/transaction_item.dart';
+import 'widgets/income_total_card.dart';
 
 import '../../bloc/auth/auth_bloc.dart';
 import '../../../core/utils/currency_helper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
-import 'package:penny/core/money/money.dart';
 
 class IncomeOverviewPage extends StatefulWidget {
   const IncomeOverviewPage({super.key});
@@ -48,6 +46,8 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
       );
     });
   }
+
+  void _toggleRange() => setState(() => _isAllTime = !_isAllTime);
 
   @override
   Widget build(BuildContext context) {
@@ -116,234 +116,36 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                         Row(
                           children: [
                             const PennyBackButton(),
-                            const Spacer(),
-                            Text(
-                              'Income Overview',
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w900,
+                            // Expanded, not two Spacers around a bare Text:
+                            // the Text took its full single-line width and ran
+                            // off the right at a large system font (audit
+                            // M12).
+                            Expanded(
+                              child: Text(
+                                'Income Overview',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            // Balances the back button, so the title sits in
+                            // the middle of the row rather than of what is
+                            // left of it.
                             const SizedBox(width: 44),
                           ],
                         ),
                         const SizedBox(height: 24),
 
-                        // Total Income Card
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(32),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFF2E7D32), // Deep Green
-                                Color(0xFF4CAF50), // Green
-                              ],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFF4CAF50,
-                                ).withValues(alpha: 0.3),
-                                blurRadius: 20,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'TOTAL INCOME',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1.5,
-                                        ),
-                                      ),
-                                      if (!_isAllTime)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 8,
-                                          ),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 2,
-                                              horizontal: 8,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.15,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                InkWell(
-                                                  onTap: _previousMonth,
-                                                  child: const Icon(
-                                                    Icons.chevron_left_rounded,
-                                                    color: Colors.white,
-                                                    size: 16,
-                                                  ),
-                                                ),
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                      ),
-                                                  child: Text(
-                                                    DateFormat('MMM yyyy')
-                                                        .format(_selectedMonth)
-                                                        .toUpperCase(),
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 10,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                      letterSpacing: 0.5,
-                                                    ),
-                                                  ),
-                                                ),
-                                                InkWell(
-                                                  onTap: _nextMonth,
-                                                  child: const Icon(
-                                                    Icons.chevron_right_rounded,
-                                                    color: Colors.white,
-                                                    size: 16,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      GestureDetector(
-                                        onTap: () {
-                                          setState(() {
-                                            _isAllTime = !_isAllTime;
-                                          });
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: _isAllTime ? 0.3 : 0.1,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.sm,
-                                            ),
-                                            border: Border.all(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.2,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            _isAllTime ? 'ALL TIME' : 'MONTHLY',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w900,
-                                              letterSpacing: 1.0,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      if (!_isAllTime && pct != 0)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.2,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            border: Border.all(
-                                              color: Colors.white.withValues(
-                                                alpha: 0.1,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                pct >= 0
-                                                    ? Icons.trending_up
-                                                    : Icons.trending_down,
-                                                color: Colors.white,
-                                                size: 14,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                '${pct.abs().toStringAsFixed(1)}%',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Text(
-                                    symbol,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    Money.format(
-                                      totalIncomeMinor,
-                                      showDecimals: false,
-                                    ),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                        IncomeTotalCard(
+                          totalIncomeMinor: totalIncomeMinor,
+                          symbol: symbol,
+                          isAllTime: _isAllTime,
+                          selectedMonth: _selectedMonth,
+                          percentChange: pct,
+                          onPreviousMonth: _previousMonth,
+                          onNextMonth: _nextMonth,
+                          onToggleRange: _toggleRange,
                         ),
 
                         const SizedBox(height: 32),
@@ -351,10 +153,12 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Income History',
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w900,
+                            Expanded(
+                              child: Text(
+                                'Income History',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                             TextButton(
