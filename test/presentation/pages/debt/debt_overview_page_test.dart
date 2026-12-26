@@ -211,6 +211,29 @@ void main() {
       expectNoOverflow(tester);
     });
 
+    testWidgets('a tablet reads as a column, not a stretched phone', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        DebtState(
+          debts: [_debt(person: 'Ahmed')],
+          isLoading: false,
+          addSuccess: false,
+        ),
+        size: tablet,
+      );
+
+      expect(find.text('Ahmed'), findsOneWidget);
+      expectNoOverflow(tester);
+
+      // The width bound is what makes this true: without it the row would be
+      // the full 834, with the person at one edge and the amount at the other
+      // (audit M13).
+      final row = tester.getSize(find.text('Ahmed'));
+      expect(row.width, lessThanOrEqualTo(600));
+    });
+
     testWidgets('Retry twice in a row only sends what was tapped', (
       tester,
     ) async {

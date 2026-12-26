@@ -188,4 +188,11 @@ void main() {
     expect(find.text('No subscriptions tracking!'), findsOneWidget);
     expectNoOverflow(tester);
   });
+
+  testWidgets('a tablet is bounded rather than stretched', (tester) async {
+    await _pump(tester, SubscriptionState.initial(), size: tablet);
+
+    expect(find.text('No subscriptions tracking!'), findsOneWidget);
+    expectNoOverflow(tester);
+  });
 }

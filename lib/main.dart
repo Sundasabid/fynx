@@ -58,6 +58,7 @@ import 'core/config/app_flavor.dart';
 import 'core/error/error_reporting.dart';
 import 'core/network/api_config.dart';
 import 'core/network/token_store.dart';
+import 'core/widgets/layout/bounded_content.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
@@ -387,12 +388,20 @@ class _AppViewState extends State<AppView> {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeState.themeMode,
-            // A release staging build looks exactly like the real app and
-            // signs in against a different database. The ribbon is the only
-            // thing standing between a tester and a bug report about having
-            // "lost" their data (audit M11).
-            builder: (context, child) =>
-                FlavorBanner(child: child ?? const SizedBox.shrink()),
+            // Two wrappers over every route, both no-ops where they do not
+            // apply:
+            //
+            // - The ribbon marks anything that is not a production build. A
+            //   release staging build looks exactly like the real app and
+            //   signs in against a different database, and the ribbon is the
+            //   only thing between a tester and a bug report about having
+            //   "lost" their data (audit M11).
+            // - The width bound keeps a phone layout a readable column on a
+            //   tablet instead of stretching it to 834 pixels (audit M13).
+            //   It does nothing at or below 600.
+            builder: (context, child) => FlavorBanner(
+              child: BoundedContent(child: child ?? const SizedBox.shrink()),
+            ),
           );
         },
       ),

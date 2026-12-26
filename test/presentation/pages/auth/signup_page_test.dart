@@ -255,5 +255,12 @@ void main() {
 
       expectNoOverflow(tester);
     });
+
+    testWidgets('is a bounded column on a tablet', (tester) async {
+      await pumpSignup(tester, size: tablet);
+
+      expectNoOverflow(tester);
+      expect(tester.getSize(find.byType(Form)).width, lessThanOrEqualTo(600));
+    });
   });
 }

@@ -158,4 +158,11 @@ void main() {
     expect(find.text('YOUR VAULT IS EMPTY'), findsOneWidget);
     expectNoOverflow(tester);
   });
+
+  testWidgets('a tablet is bounded rather than stretched', (tester) async {
+    await _pump(tester, VaultState.initial(), size: tablet);
+
+    expect(find.text('YOUR VAULT IS EMPTY'), findsOneWidget);
+    expectNoOverflow(tester);
+  });
 }

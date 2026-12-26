@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/config/themes/app_theme.dart';
+import 'package:penny/core/widgets/layout/bounded_content.dart';
 
 /// Framework errors raised while the current screen was built.
 ///
@@ -62,7 +63,11 @@ Future<void> pumpScreen(
         data: MediaQuery.of(
           context,
         ).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
+        // The same wrapper the app puts over every route, for the same reason
+        // the real AppTheme is used here: a test against a bare tree would
+        // pass while the app stretched the screen across a tablet. A no-op at
+        // phone widths.
+        child: BoundedContent(child: child!),
       ),
       home: screen,
     ),

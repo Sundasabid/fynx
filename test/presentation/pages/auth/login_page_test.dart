@@ -218,5 +218,14 @@ void main() {
 
       expectNoOverflow(tester);
     });
+
+    testWidgets('is a bounded column on a tablet', (tester) async {
+      await pumpLogin(tester, size: tablet);
+
+      expectNoOverflow(tester);
+      // Without the bound the form card would be 834 pixels across, with a
+      // password field wider than any password (audit M13).
+      expect(tester.getSize(find.byType(Form)).width, lessThanOrEqualTo(600));
+    });
   });
 }
