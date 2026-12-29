@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
+import '../controls/month_stepper.dart';
+import '../controls/range_toggle.dart';
+import '../controls/trend_chip.dart';
 import '../../utils/dashboard_aggregations.dart';
 import '../../../domain/entities/transaction.dart';
 import 'package:penny/core/money/money.dart';
@@ -112,7 +114,10 @@ class _TotalSpendCardState extends State<TotalSpendCard>
             offset: Offset(0, _offsetAnimation.value),
             child: Container(
               width: double.infinity,
-              height: 180,
+              // A minimum, not a fixed height: at a large system font the
+              // label, the month stepper and a 48pt figure are taller than
+              // 180 and the card could only overflow (audit M13).
+              constraints: const BoxConstraints(minHeight: 180),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(32),
                 boxShadow: [
@@ -132,56 +137,67 @@ class _TotalSpendCardState extends State<TotalSpendCard>
               ),
               child: Stack(
                 children: [
-                  // Background Gradient
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(32),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFF20D692), // Lighter, more neon top-left
-                          Color(0xFF18B27A),
-                          Color(0xFF0F7A54),
-                        ],
+                  // The three decorative layers fill whatever the content
+                  // below sizes the stack to. Unpositioned, they have no
+                  // size of their own and the stack would collapse.
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFF20D692), // Lighter, more neon top-left
+                            Color(0xFF18B27A),
+                            Color(0xFF0F7A54),
+                          ],
+                        ),
                       ),
                     ),
                   ),
 
-                  // Pattern Overlay
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(32),
-                    child: CustomPaint(
-                      size: Size.infinite,
-                      painter: _CardPatternPainter(),
-                    ),
-                  ),
-
-                  // Glass effect overlay (subtle)
-                  Container(
-                    decoration: BoxDecoration(
+                  Positioned.fill(
+                    child: ClipRRect(
                       borderRadius: BorderRadius.circular(32),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.1),
-                          Colors.transparent,
-                        ],
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: _CardPatternPainter(),
                       ),
                     ),
                   ),
 
-                  // Content
+                  Positioned.fill(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(32),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.1),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Content, which is what gives the stack its height.
                   Padding(
                     padding: const EdgeInsets.all(28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        // A Wrap, not a Row: at a large system font the
+                        // label block and the range toggle together are
+                        // wider than any phone (audit M12).
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.start,
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,49 +225,10 @@ class _TotalSpendCardState extends State<TotalSpendCard>
                                         ),
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          InkWell(
-                                            onTap: _previousMonth,
-                                            customBorder: const CircleBorder(),
-                                            child: const Padding(
-                                              padding: EdgeInsets.all(6),
-                                              child: Icon(
-                                                Icons.chevron_left_rounded,
-                                                color: Colors.white,
-                                                size: 18,
-                                              ),
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 2,
-                                            ),
-                                            child: Text(
-                                              DateFormat('MMM yyyy')
-                                                  .format(_selectedMonth)
-                                                  .toUpperCase(),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
-                                          ),
-                                          InkWell(
-                                            onTap: _nextMonth,
-                                            customBorder: const CircleBorder(),
-                                            child: const Padding(
-                                              padding: EdgeInsets.all(6),
-                                              child: Icon(
-                                                Icons.chevron_right_rounded,
-                                                color: Colors.white,
-                                                size: 18,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                      child: MonthStepper(
+                                        month: _selectedMonth,
+                                        onPrevious: _previousMonth,
+                                        onNext: _nextMonth,
                                       ),
                                     ),
                                   ),
@@ -260,83 +237,18 @@ class _TotalSpendCardState extends State<TotalSpendCard>
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _isAllTime = !_isAllTime;
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: _isAllTime ? 0.3 : 0.1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.2,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _isAllTime ? 'ALL TIME' : 'MONTHLY',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 1.0,
-                                      ),
-                                    ),
-                                  ),
+                                RangeToggle(
+                                  isAllTime: _isAllTime,
+                                  onTap: () =>
+                                      setState(() => _isAllTime = !_isAllTime),
                                 ),
                                 const SizedBox(height: 8),
-                                if (!_isAllTime)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.2,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.1,
-                                        ),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          pct >= 0
-                                              ? Icons.trending_up
-                                              : Icons.trending_down,
-                                          color: Colors.white,
-                                          size: 14,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${pct.abs().toStringAsFixed(1)}%',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                if (!_isAllTime) TrendChip(percentChange: pct),
                               ],
                             ),
                           ],
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 16),
                         ClipRect(
                           child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 350),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
+import '../controls/month_stepper.dart';
 import '../../utils/dashboard_aggregations.dart';
 import '../../../domain/entities/transaction.dart';
 import 'package:penny/core/money/money.dart';
@@ -147,7 +148,15 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            // A Wrap, not a Row: the title took its full single-line
+            // width and pushed the month stepper off the right of the card,
+            // and at a large font the two cannot share a line at all
+            // (audit M12).
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
               children: [
                 Text(
                   widget.title,
@@ -158,7 +167,6 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                     letterSpacing: -0.5,
                   ),
                 ),
-                const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -170,42 +178,16 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                         : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Row(
-                    children: [
-                      InkWell(
-                        onTap: _previousMonth,
-                        customBorder: const CircleBorder(),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6.0),
-                          child: Icon(
-                            Icons.chevron_left_rounded,
-                            size: 18,
-                            color: AppColors.neon,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        DateFormat('MMMM yyyy').format(_selectedMonth),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.neon,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                      InkWell(
-                        onTap: _nextMonth,
-                        customBorder: const CircleBorder(),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6.0),
-                          child: Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: AppColors.neon,
-                          ),
-                        ),
-                      ),
-                    ],
+                  // 30x30 unlabelled InkWells before this, on the control
+                  // that decides which month the chart is about (audit M12).
+                  child: MonthStepper(
+                    month: _selectedMonth,
+                    onPrevious: _previousMonth,
+                    onNext: _nextMonth,
+                    foreground: AppColors.neon,
+                    pattern: 'MMMM yyyy',
+                    uppercase: false,
+                    fontSize: 11,
                   ),
                 ),
               ],
