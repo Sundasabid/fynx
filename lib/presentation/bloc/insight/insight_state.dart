@@ -1,4 +1,6 @@
 import 'package:equatable/equatable.dart';
+
+import '../../../core/error/failures.dart';
 import '../../../domain/entities/insight.dart';
 
 abstract class InsightState extends Equatable {
@@ -74,10 +76,22 @@ class InsightLoaded extends InsightState {
   }
 }
 
+/// The engine itself failed, which is the one way this screen can have
+/// nothing to show and no explanation for it.
+///
+/// This state existed but was never emitted: a failure inside the isolate
+/// left the bloc in [InsightLoading] and the screen on a spinner that never
+/// stopped (audit H8, CLAUDE.md §3).
 class InsightError extends InsightState {
-  final String message;
-  const InsightError(this.message);
+  const InsightError(this.failure);
+
+  /// What went wrong, as a typed [Failure] rather than exception text.
+  final Failure failure;
+
+  /// The only error text the UI may show: short, friendly and free of any
+  /// backend detail (audit H2).
+  String get message => failure.userMessage;
 
   @override
-  List<Object?> get props => [message];
+  List<Object?> get props => [failure];
 }

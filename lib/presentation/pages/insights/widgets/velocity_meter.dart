@@ -34,14 +34,20 @@ class VelocityMeter extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Spending Velocity',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                  letterSpacing: -0.5,
+              // Expanded: an 18pt title and a badge beside it were wider
+              // than the card at a large system font, and the title could
+              // not wrap (audit M12).
+              const Expanded(
+                child: Text(
+                  'Spending Velocity',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
               _buildStatusBadge(isOverspending),
             ],
           ),

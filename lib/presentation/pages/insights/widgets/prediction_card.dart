@@ -127,13 +127,17 @@ class PredictionCard extends StatelessWidget {
                 size: AppIconSize.dense,
               ),
               SizedBox(width: AppSpacing.sm),
-              Text(
-                'SPENDING PREDICTION',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
-                  color: AppColors.neon,
+              // Expanded, or the label runs off the right of the card at a
+              // large system font (audit M12).
+              Expanded(
+                child: Text(
+                  'SPENDING PREDICTION',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                    color: AppColors.neon,
+                  ),
                 ),
               ),
             ],

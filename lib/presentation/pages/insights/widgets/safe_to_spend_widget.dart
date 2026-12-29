@@ -40,13 +40,17 @@ class SafeToSpendWidget extends StatelessWidget {
                 size: AppIconSize.dense,
               ),
               SizedBox(width: AppSpacing.sm),
-              Text(
-                'SAFE TO SPEND TODAY',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
-                  color: AppColors.neon,
+              // Expanded, or the label runs off the right of the card at a
+              // large system font (audit M12).
+              Expanded(
+                child: Text(
+                  'SAFE TO SPEND TODAY',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                    color: AppColors.neon,
+                  ),
                 ),
               ),
             ],

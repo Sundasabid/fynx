@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/error/failures.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/insight_engine.dart';
 import '../../../domain/entities/insight.dart';
 import '../../../domain/entities/transaction.dart';
@@ -92,10 +94,21 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
     // Off the UI isolate: thirty passes over a 200-transaction window is
     // several dropped frames, and this runs again after every entry the user
     // adds (audit M8).
-    final localInsights = await InsightEngine.generateOffThread(
-      transactions: transactions,
-      currentMonth: event.month,
-    );
+    //
+    // Guarded, because an isolate that dies takes the whole handler with it.
+    // Unhandled, that left the bloc in InsightLoading and the screen on a
+    // spinner with no way out (audit H8).
+    final List<InsightEntity> localInsights;
+    try {
+      localInsights = await InsightEngine.generateOffThread(
+        transactions: transactions,
+        currentMonth: event.month,
+      );
+    } catch (error) {
+      AppLogger.error('insights', 'the engine failed', error);
+      emit(InsightError(UnknownFailure(debugDetail: '$error')));
+      return;
+    }
 
     // SMART ALERT: Only show popup if transaction count increased (user just logged something)
     final justLogged = transactions.length > _lastTransactionCount;
