@@ -57,7 +57,7 @@ class ChallengeCard extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
-                  color: isDark ? Colors.white : const Color(0xFF101828),
+                  color: isDark ? Colors.white : AppColors.textOnLight,
                 ),
               ),
               const SizedBox(height: 8),
@@ -97,9 +97,7 @@ class ChallengeCard extends StatelessWidget {
                   c.isCompleted
                       ? Icons.check_circle_rounded
                       : Icons.emoji_events_rounded,
-                  color: c.isCompleted
-                      ? AppColors.neon
-                      : const Color(0xFFFDB022),
+                  color: c.isCompleted ? AppColors.neon : AppColors.warning,
                   size: 24,
                 ),
                 const SizedBox(width: 10),
@@ -109,7 +107,7 @@ class ChallengeCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : const Color(0xFF101828),
+                      color: isDark ? Colors.white : AppColors.textOnLight,
                     ),
                   ),
                 ),
@@ -144,8 +142,8 @@ class ChallengeCard extends StatelessWidget {
                       fontSize: 14,
                       height: 1.4,
                       color: isDark
-                          ? const Color(0xFF98A2B3)
-                          : const Color(0xFF475467),
+                          ? AppColors.textOnDarkMuted
+                          : AppColors.textOnLightMuted,
                     ),
                   ),
                 ),

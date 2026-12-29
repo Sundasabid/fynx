@@ -378,9 +378,7 @@ class _EditableAvatarState extends State<_EditableAvatar>
           ),
           child: CircleAvatar(
             radius: 60,
-            backgroundColor: isDark
-                ? const Color(0xFF1C252E)
-                : Colors.grey[200],
+            backgroundColor: isDark ? AppColors.darkCard : Colors.grey[200],
             backgroundImage: widget.photoUrl != null
                 ? NetworkImage(widget.photoUrl!)
                 : null,
@@ -411,7 +409,7 @@ class _EditableAvatarState extends State<_EditableAvatar>
                 color: AppColors.neon,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                  color: isDark ? AppColors.darkCard : Colors.white,
                   width: 3,
                 ),
               ),

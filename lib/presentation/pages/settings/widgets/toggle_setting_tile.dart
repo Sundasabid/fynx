@@ -34,7 +34,7 @@ class ToggleSettingTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: isDark
               ? AppColors.neon.withValues(alpha: 0.1)
-              : const Color(0xFFE6F7F0),
+              : AppColors.neonTint,
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         child: Icon(icon, color: AppColors.neon, size: AppIconSize.sm),

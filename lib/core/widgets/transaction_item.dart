@@ -27,16 +27,16 @@ class TransactionItem extends StatelessWidget {
     final isIncome = tx.isIncome;
     final amountPrefix = isIncome ? '+' : '-';
     final amountColor = isIncome
-        ? (isDark ? const Color(0xFF98D8B6) : const Color(0xFF0E9F6E))
-        : (isDark ? Colors.white : const Color(0xFF101828));
+        ? (isDark ? AppColors.neonSoft : AppColors.neonDark)
+        : (isDark ? Colors.white : AppColors.textOnLight);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
         boxShadow: [
           BoxShadow(
@@ -52,7 +52,7 @@ class TransactionItem extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1C252E) : const Color(0xFFF1F5F9),
+              color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
               shape: BoxShape.circle,
               border: Border.all(
                 color: isDark
@@ -115,7 +115,7 @@ class TransactionItem extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: isDark
                         ? AppColors.textOnDarkMuted
-                        : const Color(0xFF64748B),
+                        : AppColors.textOnLightMuted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

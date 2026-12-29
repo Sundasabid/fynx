@@ -13,6 +13,7 @@ import '../../../config/themes/app_dimens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
+import '../../../config/themes/app_colors.dart';
 
 class DebtOverviewPage extends StatefulWidget {
   const DebtOverviewPage({super.key});
@@ -99,7 +100,7 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
                         _buildSummaryCard(
                           "LENDED",
                           totalLendedMinor,
-                          const Color(0xFF00FF88),
+                          AppColors.neon,
                           isDark,
                         ),
                         const SizedBox(width: 12),
@@ -170,7 +171,7 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
         ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => context.push(Routes.addDebt),
-          backgroundColor: const Color(0xFF00FF88),
+          backgroundColor: AppColors.neon,
           foregroundColor: Colors.black,
           icon: const Icon(Icons.add, fontWeight: FontWeight.w900),
           label: const Text(
@@ -225,7 +226,7 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
 
   Widget _buildDebtItem(BuildContext context, DebtEntity debt, bool isDark) {
     final isLended = debt.type == DebtType.lended;
-    final color = isLended ? const Color(0xFF00FF88) : Colors.orangeAccent;
+    final color = isLended ? AppColors.neon : Colors.orangeAccent;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -307,7 +308,7 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
                   child: _actionButton(
                     "REMIND",
                     Icons.message_rounded,
-                    const Color(0xFF00FF88),
+                    AppColors.neon,
                     isDark,
                     () => CommunicationHelper.sendReminder(
                       phoneNumber: debt.phoneNumber!,

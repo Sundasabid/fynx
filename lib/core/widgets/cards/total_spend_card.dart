@@ -148,9 +148,9 @@ class _TotalSpendCardState extends State<TotalSpendCard>
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            Color(0xFF20D692), // Lighter, more neon top-left
-                            Color(0xFF18B27A),
-                            Color(0xFF0F7A54),
+                            AppColors.neonSoft, // Lighter, more neon top-left
+                            AppColors.neon,
+                            AppColors.neonDark,
                           ],
                         ),
                       ),
@@ -278,8 +278,8 @@ class _TotalSpendCardState extends State<TotalSpendCard>
                               children: [
                                 Text(
                                   widget.symbol,
-                                  style: const TextStyle(
-                                    color: Color(0xCCFFFFFF),
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.8),
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
                                   ),

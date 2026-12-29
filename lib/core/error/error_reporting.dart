@@ -48,6 +48,7 @@ import 'package:flutter/material.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import '../config/app_flavor.dart';
 import '../utils/app_logger.dart';
+import '../../config/themes/app_colors.dart';
 
 /// Redacts the categories of user data Fynx must never upload.
 ///
@@ -252,7 +253,7 @@ class _FriendlyErrorView extends StatelessWidget {
     // upstream has already failed, and an inherited-widget lookup is one
     // more thing that can throw.
     return const Material(
-      color: Color(0xFF0B0E11),
+      color: AppColors.darkBg,
       child: Center(
         child: Padding(
           padding: EdgeInsets.all(24),

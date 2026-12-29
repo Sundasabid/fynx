@@ -38,13 +38,6 @@ class CreditScorePreviewCard extends StatelessWidget {
 class _PreviewCardBody extends StatelessWidget {
   const _PreviewCardBody();
 
-  Color _colorFor(int score) {
-    if (score >= 75) return AppColors.neon;
-    if (score >= 50) return const Color(0xFFFDB022);
-    if (score >= 25) return const Color(0xFFFF6B35);
-    return const Color(0xFFF04438);
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -54,7 +47,9 @@ class _PreviewCardBody extends StatelessWidget {
         final loaded = state is CreditScoreLoaded ? state : null;
         final score = loaded?.score;
         final hasData = score?.hasEnoughData ?? false;
-        final color = hasData ? _colorFor(score!.overallScore) : Colors.grey;
+        final color = hasData
+            ? AppColors.forScore(score!.overallScore)
+            : Colors.grey;
 
         return InkWell(
           borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -100,9 +95,7 @@ class _PreviewCardBody extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
-                          color: isDark
-                              ? Colors.white
-                              : const Color(0xFF101828),
+                          color: isDark ? Colors.white : AppColors.textOnLight,
                         ),
                       ),
                       const SizedBox(height: 2),

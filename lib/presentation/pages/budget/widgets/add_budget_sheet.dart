@@ -9,6 +9,7 @@ import '../../../bloc/budget/budget_bloc.dart';
 import '../../../bloc/budget/budget_event.dart';
 import '../../../bloc/category/category_bloc.dart';
 import '../../../bloc/category/category_state.dart';
+import '../../../../config/themes/app_colors.dart';
 
 /// Set a monthly ceiling for one category.
 ///
@@ -143,9 +144,7 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
                         setState(() => _selectedCategory = value),
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: isDark
-                          ? const Color(0xFF131A21)
-                          : Colors.white,
+                      fillColor: isDark ? AppColors.darkSurface : Colors.white,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -171,7 +170,7 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: isDark ? const Color(0xFF131A21) : Colors.white,
+                    fillColor: isDark ? AppColors.darkSurface : Colors.white,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),

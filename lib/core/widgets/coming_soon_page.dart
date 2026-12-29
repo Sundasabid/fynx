@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/themes/app_colors.dart';
 
 class ComingSoonPage extends StatelessWidget {
   const ComingSoonPage({super.key, required this.title, this.subtitle});
@@ -9,19 +10,19 @@ class ComingSoonPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: AppColors.lightBg,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           tooltip: 'Go back',
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF101828)),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textOnLight),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           title,
           style: const TextStyle(
-            color: Color(0xFF101828),
+            color: AppColors.textOnLight,
             fontSize: 18,
             fontWeight: FontWeight.w600,
           ),
@@ -35,13 +36,13 @@ class ComingSoonPage extends StatelessWidget {
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: const Color(0xFFE6F7F0),
+                color: AppColors.neonTint,
                 borderRadius: BorderRadius.circular(60),
               ),
               child: const Icon(
                 Icons.construction,
                 size: 60,
-                color: Color(0xFF18B27A),
+                color: AppColors.neon,
               ),
             ),
             const SizedBox(height: 32),
@@ -50,7 +51,7 @@ class ComingSoonPage extends StatelessWidget {
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF101828),
+                color: AppColors.textOnLight,
               ),
             ),
             const SizedBox(height: 12),
@@ -62,7 +63,7 @@ class ComingSoonPage extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 16,
-                    color: Color(0xFF667085),
+                    color: AppColors.textOnLightMuted,
                   ),
                 ),
               ),

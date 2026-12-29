@@ -62,7 +62,7 @@ const List<_QuickAction> _actions = [
   (
     icon: Icons.radar_rounded,
     label: 'Radar',
-    color: Color(0xFFFF9800),
+    color: AppColors.warning,
     desc: 'Upcoming Bills',
     route: Routes.subscriptions,
   ),

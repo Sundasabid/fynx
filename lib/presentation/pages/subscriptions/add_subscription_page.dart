@@ -356,7 +356,7 @@ class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
                       height: 64,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [AppColors.neon, Color(0xFF00FF88)],
+                          colors: [AppColors.neon, AppColors.neon],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),

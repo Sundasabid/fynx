@@ -5,6 +5,7 @@ import '../../../../core/money/money.dart';
 import '../../../../core/widgets/controls/month_stepper.dart';
 import '../../../../core/widgets/controls/range_toggle.dart';
 import '../../../../core/widgets/controls/trend_chip.dart';
+import '../../../../config/themes/app_colors.dart';
 
 /// The green header card on the income screen: the total, which month or
 /// range it covers, and how it compares with the month before.
@@ -49,11 +50,11 @@ class IncomeTotalCard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2E7D32), Color(0xFF4CAF50)],
+          colors: [AppColors.neonDark, AppColors.neon],
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4CAF50).withValues(alpha: 0.3),
+            color: AppColors.neon.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),

@@ -43,7 +43,7 @@ class CategoryManagementPage extends StatelessWidget {
                 IconButton(
                   icon: Icon(
                     Icons.restart_alt_rounded,
-                    color: isDark ? Colors.white : const Color(0xFF101828),
+                    color: isDark ? Colors.white : AppColors.textOnLight,
                   ),
                   tooltip: 'Reset to Defaults',
                   onPressed: () {
@@ -120,12 +120,12 @@ class CategoryManagementPage extends StatelessWidget {
 
               return Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF131A21) : Colors.white,
+                  color: isDark ? AppColors.darkSurface : Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF1E272E)
-                        : const Color(0xFFE2E8F0),
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorder,
                   ),
                 ),
                 child: ListTile(

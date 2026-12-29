@@ -295,7 +295,7 @@ class _ActionCircle extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1C252E) : Colors.white,
+              color: isDark ? AppColors.darkCard : Colors.white,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.neon.withValues(alpha: 0.2)),
               boxShadow: [

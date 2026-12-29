@@ -35,10 +35,10 @@ class BudgetCategoryCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
         ),
       ),
       child: Column(
@@ -74,7 +74,7 @@ class BudgetCategoryCard extends StatelessWidget {
               value: budget.progress.clamp(0.0, 1.0),
               backgroundColor: isDark
                   ? Colors.white.withValues(alpha: 0.05)
-                  : const Color(0xFFF1F5F9),
+                  : AppColors.lightSurface2,
               valueColor: AlwaysStoppedAnimation<Color>(progressColor),
               minHeight: 8,
               // Colour alone says whether a budget is blown; a screen reader

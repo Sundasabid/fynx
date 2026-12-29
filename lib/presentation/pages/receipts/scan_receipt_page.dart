@@ -386,9 +386,7 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
               decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF131A21)
-                    : const Color(0xFFF1F5F9),
+                color: isDark ? AppColors.darkSurface : AppColors.lightSurface2,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -506,7 +504,7 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
       decoration: InputDecoration(
         hintText: hint,
         filled: true,
-        fillColor: isDark ? const Color(0xFF131A21) : const Color(0xFFF1F5F9),
+        fillColor: isDark ? AppColors.darkSurface : AppColors.lightSurface2,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -541,8 +539,8 @@ class _ScanReceiptPageState extends State<ScanReceiptPage>
                   color: isSelected
                       ? AppColors.neon
                       : (isDark
-                            ? const Color(0xFF131A21)
-                            : const Color(0xFFF1F5F9)),
+                            ? AppColors.darkSurface
+                            : AppColors.lightSurface2),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected

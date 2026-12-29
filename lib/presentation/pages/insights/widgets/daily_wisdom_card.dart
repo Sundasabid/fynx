@@ -32,7 +32,7 @@ class DailyWisdomCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: AppColors.neon.withValues(alpha: 0.4),
@@ -85,7 +85,7 @@ class DailyWisdomCard extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontStyle: FontStyle.italic,
                 height: 1.5,
-                color: isDark ? Colors.white : const Color(0xFF101828),
+                color: isDark ? Colors.white : AppColors.textOnLight,
               ),
             ),
           const SizedBox(height: AppSpacing.md),

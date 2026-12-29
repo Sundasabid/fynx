@@ -45,8 +45,8 @@ class ProfilePage extends StatelessWidget {
                         child: CircleAvatar(
                           radius: 60,
                           backgroundColor: isDark
-                              ? const Color(0xFF1C252E)
-                              : const Color(0xFFE6F7F0),
+                              ? AppColors.darkCard
+                              : AppColors.neonTint,
                           backgroundImage: user.photoUrl != null
                               ? NetworkImage(user.photoUrl!)
                               : null,
@@ -166,7 +166,7 @@ class ProfilePage extends StatelessWidget {
             },
             child: const Text(
               'Log Out',
-              style: TextStyle(color: Color(0xFFF04438)),
+              style: TextStyle(color: AppColors.danger),
             ),
           ),
         ],

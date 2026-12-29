@@ -126,7 +126,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                                 '$successRate%',
                                 Icons.auto_graph_rounded,
                                 isDark,
-                                color: const Color(0xFFFDB022),
+                                color: AppColors.warning,
                               ),
                             ],
                           ),
@@ -214,15 +214,15 @@ class _ChallengeAnalyticsView extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: isDark
-                ? [const Color(0xFF1C252E), Colors.black]
-                : [const Color(0xFF0B1220), const Color(0xFF1C252E)],
+                ? [AppColors.darkCard, Colors.black]
+                : [AppColors.darkBg, AppColors.darkCard],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF00FF88).withValues(alpha: 0.1),
+              color: AppColors.neon.withValues(alpha: 0.1),
               blurRadius: 20,
               offset: const Offset(0, 10),
             ),
@@ -239,12 +239,12 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF00FF88).withValues(alpha: 0.1),
+                        color: AppColors.neon.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
                         Icons.dark_mode_rounded,
-                        color: Color(0xFF00FF88),
+                        color: AppColors.neon,
                         size: 18,
                       ),
                     ),
@@ -285,7 +285,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                 const Text(
                   'ONYX',
                   style: TextStyle(
-                    color: Color(0xFF00FF88),
+                    color: AppColors.neon,
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
                   ),
@@ -298,7 +298,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: (points % 500) / 500,
                 backgroundColor: Colors.white10,
-                color: const Color(0xFF00FF88),
+                color: AppColors.neon,
                 minHeight: 6,
               ),
             ),
@@ -539,7 +539,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
             const Text(
               'ACTIVE',
               style: TextStyle(
-                color: Color(0xFFFDB022),
+                color: AppColors.warning,
                 fontWeight: FontWeight.w900,
                 fontSize: 10,
               ),

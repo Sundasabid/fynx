@@ -134,12 +134,12 @@ class _QuickActionTileState extends State<QuickActionTile> {
                   width: 68,
                   height: 68,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF131A21) : Colors.white,
+                    color: isDark ? AppColors.darkSurface : Colors.white,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: isDark
-                          ? const Color(0xFF1E272E)
-                          : const Color(0xFFE2E8F0),
+                          ? AppColors.darkBorder
+                          : AppColors.lightBorder,
                       width: isDark ? 1 : 1.5,
                     ),
                     boxShadow: [
@@ -155,7 +155,7 @@ class _QuickActionTileState extends State<QuickActionTile> {
                         : const LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Colors.white, Color(0xFFF8FAFC)],
+                            colors: [Colors.white, AppColors.lightSurface2],
                           ),
                   ),
                   child: Center(

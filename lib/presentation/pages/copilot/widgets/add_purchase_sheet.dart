@@ -80,7 +80,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                 filled: true,
                 fillColor: isDark
                     ? AppColors.darkCard
-                    : const Color(0xFFF8FAFC),
+                    : AppColors.lightSurface2,
               ),
             ),
             const SizedBox(height: 16),
@@ -99,7 +99,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                 filled: true,
                 fillColor: isDark
                     ? AppColors.darkCard
-                    : const Color(0xFFF8FAFC),
+                    : AppColors.lightSurface2,
               ),
             ),
             const SizedBox(height: 16),
@@ -122,12 +122,12 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                   vertical: 18,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCard : const Color(0xFFF8FAFC),
+                  color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isDark
                         ? AppColors.darkBorder
-                        : const Color(0xFFD0D5DD),
+                        : AppColors.lightBorder,
                   ),
                 ),
                 child: Row(

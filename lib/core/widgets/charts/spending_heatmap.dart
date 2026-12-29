@@ -131,10 +131,10 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF131A21) : Colors.white,
+          color: isDark ? AppColors.darkSurface : Colors.white,
           borderRadius: BorderRadius.circular(32),
           border: Border.all(
-            color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+            color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
           ),
           boxShadow: [
             if (!isDark)
@@ -163,7 +163,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : const Color(0xFF0B1220),
+                    color: isDark ? Colors.white : AppColors.textOnLight,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -175,7 +175,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                   decoration: BoxDecoration(
                     color: isDark
                         ? Colors.white.withValues(alpha: 0.05)
-                        : const Color(0xFFF1F5F9),
+                        : AppColors.lightSurface2,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   // 30x30 unlabelled InkWells before this, on the control
@@ -295,7 +295,7 @@ class _HeatCell extends StatelessWidget {
         }
         break;
       default:
-        cellColor = isDark ? const Color(0xFF1C252E) : const Color(0xFFF8FAFC);
+        cellColor = isDark ? AppColors.darkCard : AppColors.lightSurface2;
     }
 
     return Container(
@@ -336,7 +336,7 @@ class _LegendItem extends StatelessWidget {
         boxColor = AppColors.neon.withValues(alpha: 0.9);
         break;
       default:
-        boxColor = isDark ? const Color(0xFF1C252E) : const Color(0xFFF1F5F9);
+        boxColor = isDark ? AppColors.darkCard : AppColors.lightSurface2;
     }
 
     return Container(

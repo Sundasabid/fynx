@@ -176,7 +176,7 @@ class _AddIncomePageState extends State<AddIncomePage> {
                 ),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF131A21)
+                      ? AppColors.darkSurface
                       : theme.colorScheme.surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
@@ -253,7 +253,7 @@ class _AddIncomePageState extends State<AddIncomePage> {
     final isDark = theme.brightness == Brightness.dark;
     return InputDecoration(
       filled: true,
-      fillColor: isDark ? const Color(0xFF131A21) : theme.colorScheme.surface,
+      fillColor: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       prefixIcon: Container(
         margin: const EdgeInsets.only(left: 12, right: 10),
@@ -269,7 +269,7 @@ class _AddIncomePageState extends State<AddIncomePage> {
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
       ),
       focusedBorder: OutlineInputBorder(
@@ -545,10 +545,10 @@ class _PaymentTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : theme.colorScheme.surface,
+        color: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
       ),
       child: Row(
@@ -563,7 +563,7 @@ class _PaymentTabs extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
                   color: selected
-                      ? (isDark ? const Color(0xFF1C252E) : Colors.white)
+                      ? (isDark ? AppColors.darkCard : Colors.white)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: selected && !isDark

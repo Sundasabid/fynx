@@ -13,6 +13,7 @@ import 'liquid_jar_painter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
+import '../../../config/themes/app_colors.dart';
 
 class VaultsOverviewPage extends StatefulWidget {
   const VaultsOverviewPage({super.key});
@@ -66,8 +67,8 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: isDark
-                ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-                : [const Color(0xFFF8FAFC), const Color(0xFFE2E8F0)],
+                ? [AppColors.darkCard, AppColors.darkSurface2]
+                : [AppColors.lightSurface2, AppColors.lightBorder],
           ),
         ),
         child: BlocBuilder<VaultBloc, VaultState>(

@@ -148,7 +148,7 @@ class _PurchasePlanView extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+      backgroundColor: isDark ? AppColors.darkCard : Colors.white,
       appBar: AppBar(
         title: const Text(
           'PURCHASE PLAN',
@@ -318,13 +318,13 @@ class _PurchasePlanView extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFF04438).withValues(alpha: 0.1),
+                color: AppColors.danger.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 'Trim',
                 style: const TextStyle(
-                  color: Color(0xFFF04438),
+                  color: AppColors.danger,
                   fontWeight: FontWeight.w900,
                   fontSize: 10,
                 ),
@@ -439,7 +439,7 @@ class _PurchasePlanView extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : const Color(0xFFF8FAFC),
+        color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isDark ? AppColors.darkBorder : AppColors.lightBorder,

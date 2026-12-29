@@ -98,7 +98,7 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: isDark ? const Color(0xFF131A21) : Colors.white,
+                fillColor: isDark ? AppColors.darkSurface : Colors.white,
                 hintText: 'e.g. 50000',
                 prefixIcon: const Icon(
                   Icons.monetization_on_rounded,
@@ -112,8 +112,8 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(
                     color: isDark
-                        ? const Color(0xFF1E272E)
-                        : const Color(0xFFE2E8F0),
+                        ? AppColors.darkBorder
+                        : AppColors.lightBorder,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
@@ -135,12 +135,10 @@ class _FinancialProfilePageState extends State<FinancialProfilePage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF131A21) : Colors.white,
+                color: isDark ? AppColors.darkSurface : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF1E272E)
-                      : const Color(0xFFE2E8F0),
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                 ),
               ),
               child: DropdownButtonHideUnderline(

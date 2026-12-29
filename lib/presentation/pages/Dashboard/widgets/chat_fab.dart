@@ -50,7 +50,7 @@ class _ChatFabState extends State<ChatFab> with SingleTickerProviderStateMixin {
                   colors: [
                     AppColors.neon,
                     AppColors.neon.withValues(alpha: 0.8),
-                    const Color(0xFF00D2FF),
+                    AppColors.aiAccent,
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,

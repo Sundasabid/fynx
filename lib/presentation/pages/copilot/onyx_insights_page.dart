@@ -8,6 +8,7 @@ import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../domain/entities/transaction.dart';
+import '../../../config/themes/app_colors.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -155,7 +156,7 @@ class _OnyxInsightsView extends StatelessWidget {
         border: Border.all(color: Colors.white10),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00FF88).withValues(alpha: 0.1),
+            color: AppColors.neon.withValues(alpha: 0.1),
             blurRadius: 30,
             spreadRadius: 10,
           ),
@@ -171,7 +172,7 @@ class _OnyxInsightsView extends StatelessWidget {
             ),
             child: const Icon(
               Icons.dark_mode_rounded,
-              color: Color(0xFF00FF88),
+              color: AppColors.neon,
               size: 40,
             ),
           ),
@@ -200,7 +201,7 @@ class _OnyxInsightsView extends StatelessWidget {
           Text(
             "LVL $level: $levelName",
             style: const TextStyle(
-              color: Color(0xFF00FF88),
+              color: AppColors.neon,
               fontSize: 10,
               fontWeight: FontWeight.bold,
             ),
@@ -227,12 +228,12 @@ class _OnyxInsightsView extends StatelessWidget {
             height: 8,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF00FF88), Color(0xFF9DFF00)],
+                colors: [AppColors.neon, AppColors.neonSoft],
               ),
               borderRadius: BorderRadius.circular(10),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00FF88).withValues(alpha: 0.5),
+                  color: AppColors.neon.withValues(alpha: 0.5),
                   blurRadius: 10,
                 ),
               ],
@@ -272,7 +273,7 @@ class _OnyxInsightsView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: const Color(0xFF00FF88), size: 20),
+            Icon(icon, color: AppColors.neon, size: 20),
             const SizedBox(height: 10),
             Text(
               value,
@@ -309,7 +310,7 @@ class _OnyxInsightsView extends StatelessWidget {
           const Text(
             "VIEW ALL",
             style: TextStyle(
-              color: Color(0xFF00FF88),
+              color: AppColors.neon,
               fontSize: 12,
               fontWeight: FontWeight.bold,
             ),
@@ -366,10 +367,10 @@ class _OnyxInsightsView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF00FF88).withValues(alpha: 0.1),
+              color: AppColors.neon.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(15),
             ),
-            child: Icon(icon, color: const Color(0xFF00FF88)),
+            child: Icon(icon, color: AppColors.neon),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -393,15 +394,13 @@ class _OnyxInsightsView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              border: Border.all(
-                color: const Color(0xFF00FF88).withValues(alpha: 0.5),
-              ),
+              border: Border.all(color: AppColors.neon.withValues(alpha: 0.5)),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               price,
               style: const TextStyle(
-                color: Color(0xFF00FF88),
+                color: AppColors.neon,
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),

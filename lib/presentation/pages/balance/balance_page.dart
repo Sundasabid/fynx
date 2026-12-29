@@ -222,8 +222,8 @@ class _BalancePageState extends State<BalancePage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isDark
-              ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-              : [const Color(0xFF101828), const Color(0xFF1D2939)],
+              ? [AppColors.darkSurface2, AppColors.darkCard]
+              : [AppColors.textOnLight, AppColors.darkSurface2],
         ),
         boxShadow: [
           BoxShadow(
@@ -509,10 +509,10 @@ class _BalancePageState extends State<BalancePage> {
       height: 200,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
         ),
       ),
       child: BarChart(
@@ -587,10 +587,10 @@ class _BalancePageState extends State<BalancePage> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131A21) : Colors.white,
+            color: isDark ? AppColors.darkSurface : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+              color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
             ),
           ),
           child: Row(
@@ -707,10 +707,10 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
         ),
       ),
       child: Column(
@@ -770,10 +770,10 @@ class _HighlightCard extends StatelessWidget {
       width: 160,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFF1F5F9),
+          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
         ),
       ),
       child: Column(

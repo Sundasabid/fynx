@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/insight.dart';
+import '../../../../config/themes/app_colors.dart';
 
 class InsightCard extends StatelessWidget {
   final InsightEntity insight;
@@ -21,7 +22,7 @@ class InsightCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E272E) : Colors.white,
+        color: isDark ? AppColors.darkBorder : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: insight.priority == InsightPriority.high
@@ -77,7 +78,7 @@ class InsightCard extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               color: isDark
                                   ? Colors.white
-                                  : const Color(0xFF101828),
+                                  : AppColors.textOnLight,
                             ),
                           ),
                           if (insight.category != null)
@@ -86,7 +87,7 @@ class InsightCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF667085),
+                                color: AppColors.textOnLightMuted,
                               ),
                             ),
                         ],
@@ -101,8 +102,8 @@ class InsightCard extends StatelessWidget {
                     fontSize: 13,
                     height: 1.5,
                     color: isDark
-                        ? const Color(0xFF98A2B3)
-                        : const Color(0xFF475467),
+                        ? AppColors.textOnDarkMuted
+                        : AppColors.textOnLightMuted,
                   ),
                 ),
 
@@ -135,7 +136,7 @@ class InsightCard extends StatelessWidget {
               style: IconButton.styleFrom(
                 backgroundColor: Colors.black.withValues(alpha: 0.05),
                 shape: const CircleBorder(),
-                foregroundColor: const Color(0xFF667085),
+                foregroundColor: AppColors.textOnLightMuted,
                 padding: EdgeInsets.zero,
                 fixedSize: const Size(28, 28),
                 minimumSize: const Size(28, 28),
@@ -213,11 +214,11 @@ class InsightCard extends StatelessWidget {
   Color _getImpactColor(InsightImpact impact) {
     switch (impact) {
       case InsightImpact.positive:
-        return const Color(0xFF18B27A);
+        return AppColors.neon;
       case InsightImpact.warning:
-        return const Color(0xFFF04438);
+        return AppColors.danger;
       case InsightImpact.neutral:
-        return const Color(0xFF1570EF);
+        return AppColors.info;
     }
   }
 }

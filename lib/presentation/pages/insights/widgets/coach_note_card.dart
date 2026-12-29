@@ -25,12 +25,12 @@ class CoachNoteCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: isDark
-            ? const Color(0xFF1E293B).withValues(alpha: 0.5)
+            ? AppColors.darkSurface2.withValues(alpha: 0.5)
             : AppColors.neon.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF2E3A47)
+              ? AppColors.darkBorder
               : AppColors.neon.withValues(alpha: 0.1),
         ),
       ),

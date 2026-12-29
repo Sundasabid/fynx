@@ -157,7 +157,7 @@ class _MonthChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C252E) : const Color(0xFFE7F6EE),
+        color: isDark ? AppColors.darkCard : AppColors.neonTint,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark

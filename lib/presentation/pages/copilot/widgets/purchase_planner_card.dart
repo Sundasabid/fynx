@@ -70,7 +70,7 @@ class PurchasePlannerCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : const Color(0xFF101828),
+                        color: isDark ? Colors.white : AppColors.textOnLight,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -151,7 +151,7 @@ class PurchasePlannerCard extends StatelessWidget {
                   style: TextButton.styleFrom(
                     backgroundColor: isDark
                         ? Colors.white10
-                        : const Color(0xFFF1F5F9),
+                        : AppColors.lightSurface2,
                   ),
                   child: const Text(
                     'See Details',

@@ -111,13 +111,13 @@ class _Pill extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final bg = selected
         ? AppColors.neon
-        : (isDark ? const Color(0xFF131A21) : Colors.white);
+        : (isDark ? AppColors.darkSurface : Colors.white);
     final fg = selected
         ? Colors.white
-        : (isDark ? AppColors.textOnDarkMuted : const Color(0xFF98A2B3));
+        : (isDark ? AppColors.textOnDarkMuted : AppColors.textOnDarkMuted);
     final borderColor = outlined
         ? (isDark
-              ? const Color(0xFF1E272E)
+              ? AppColors.darkBorder
               : theme.dividerColor.withValues(alpha: 0.85))
         : Colors.transparent;
 

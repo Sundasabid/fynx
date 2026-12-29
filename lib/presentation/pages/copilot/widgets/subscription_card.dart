@@ -137,7 +137,7 @@ class _SubscriptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurface = isDark ? Colors.white : const Color(0xFF101828);
+    final onSurface = isDark ? Colors.white : AppColors.textOnLight;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -149,7 +149,7 @@ class _SubscriptionRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: isDark
                   ? Colors.white.withValues(alpha: 0.06)
-                  : const Color(0xFFF1F5F9),
+                  : AppColors.lightSurface2,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Center(

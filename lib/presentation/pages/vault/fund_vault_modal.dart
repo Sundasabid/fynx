@@ -6,6 +6,7 @@ import '../../../core/widgets/penny_primary_button.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
 import 'package:penny/core/money/money.dart';
+import '../../../config/themes/app_colors.dart';
 
 class FundVaultModal extends StatefulWidget {
   final VaultEntity vault;
@@ -101,7 +102,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
                 fontSize: 28,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.5,
-                color: isDark ? Colors.white : const Color(0xFF101828),
+                color: isDark ? Colors.white : AppColors.textOnLight,
               ),
             ),
 
@@ -220,7 +221,7 @@ class _FundVaultModalState extends State<FundVaultModal> {
                     'Remaining needed: ${widget.symbol}'
                     '${Money.format(remainingMinor, showDecimals: false)}',
                     style: TextStyle(
-                      color: isDark ? Colors.grey : const Color(0xFF667085),
+                      color: isDark ? Colors.grey : AppColors.textOnLightMuted,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),

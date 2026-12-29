@@ -321,7 +321,7 @@ class _ReceiptDetailView extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : const Color(0xFFF8FAFC),
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface2,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark

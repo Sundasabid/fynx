@@ -15,21 +15,11 @@ class CreditFactorTile extends StatelessWidget {
     CreditFactorType.debtExposure: Icons.account_balance_rounded,
   };
 
-  Color _colorFor(int score) {
-    if (score >= 75) return AppColors.neon;
-    if (score >= 50) return AppColors.warning;
-    if (score >= 25) {
-      // A distinct low-tier orange, deliberately between warning and danger.
-      return const Color(0xFFFF6B35);
-    }
-    return AppColors.danger;
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final score = factor.score;
-    final color = score != null ? _colorFor(score) : Colors.grey;
+    final color = score != null ? AppColors.forScore(score) : Colors.grey;
     final weightPct = (factor.weight * 100).round();
 
     return Container(

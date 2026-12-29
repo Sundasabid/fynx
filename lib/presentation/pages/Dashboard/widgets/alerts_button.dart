@@ -35,14 +35,12 @@ class AlertsButton extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1C252E) : Colors.white,
+            color: isDark ? AppColors.darkCard : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: hasAlerts
                   ? AppColors.danger.withValues(alpha: 0.3 + (0.4 * value))
-                  : (isDark
-                        ? const Color(0xFF2E3A47)
-                        : const Color(0xFFE2E8F0)),
+                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
               width: hasAlerts ? 2 : 1,
             ),
             boxShadow: [
@@ -77,7 +75,7 @@ class AlertsButton extends StatelessWidget {
                     : Icons.notifications_none_rounded,
                 color: hasAlerts
                     ? AppColors.danger
-                    : (isDark ? Colors.white : const Color(0xFF0B1220)),
+                    : (isDark ? Colors.white : AppColors.textOnLight),
               ),
               onPressed: () => context.push(Routes.insights),
             ),
@@ -93,7 +91,7 @@ class AlertsButton extends StatelessWidget {
                   color: AppColors.danger,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isDark ? const Color(0xFF1C252E) : Colors.white,
+                    color: isDark ? AppColors.darkCard : Colors.white,
                     width: 2,
                   ),
                 ),

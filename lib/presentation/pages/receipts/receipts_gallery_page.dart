@@ -72,7 +72,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
           'Receipts',
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : const Color(0xFF0B1220),
+            color: isDark ? Colors.white : AppColors.textOnLight,
           ),
         ),
         actions: [
@@ -81,7 +81,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
             onPressed: _receipts.refresh,
             icon: Icon(
               Icons.refresh_rounded,
-              color: isDark ? Colors.white : const Color(0xFF0B1220),
+              color: isDark ? Colors.white : AppColors.textOnLight,
             ),
           ),
           const SizedBox(width: 6),
@@ -177,10 +177,10 @@ class _ReceiptCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
       ),
       child: InkWell(
@@ -283,7 +283,7 @@ class _CategoryChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF131A21).withValues(alpha: 0.8)
+                ? AppColors.darkSurface.withValues(alpha: 0.8)
                 : Colors.white.withValues(alpha: 0.9),
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
@@ -359,10 +359,10 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131A21) : Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? const Color(0xFF1E272E) : const Color(0xFFE2E8F0),
+          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
         ),
       ),
       child: Column(
@@ -397,7 +397,7 @@ class _StatCard extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                   color: highlight
                       ? AppColors.neon
-                      : (isDark ? Colors.white : const Color(0xFF0B1220)),
+                      : (isDark ? Colors.white : AppColors.textOnLight),
                 ),
               ),
               if (subtitle != null) ...[
@@ -408,7 +408,7 @@ class _StatCard extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                     color: highlight
                         ? AppColors.neon
-                        : (isDark ? Colors.white : const Color(0xFF0B1220)),
+                        : (isDark ? Colors.white : AppColors.textOnLight),
                   ),
                 ),
               ],
@@ -495,7 +495,7 @@ class _LoadingGrid extends StatelessWidget {
       itemBuilder: (_, _) => Container(
         decoration: BoxDecoration(
           color: Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF131A21)
+              ? AppColors.darkSurface
               : Colors.white,
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),

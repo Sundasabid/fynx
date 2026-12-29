@@ -183,9 +183,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF131A21),
+                      color: AppColors.darkSurface,
                       borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: const Color(0xFF1E272E)),
+                      border: Border.all(color: AppColors.darkBorder),
                     ),
                     child: Form(
                       key: _formKey,

@@ -61,13 +61,6 @@ class _HealthScoreRingState extends State<HealthScoreRing>
     super.dispose();
   }
 
-  Color _getScoreColor(int score) {
-    if (score >= 75) return AppColors.neon;
-    if (score >= 50) return const Color(0xFFFDB022);
-    if (score >= 25) return const Color(0xFFFF6B35);
-    return const Color(0xFFF04438);
-  }
-
   String _getScoreLabel(int score) {
     if (score >= 75) return 'Excellent';
     if (score >= 50) return 'Good';
@@ -78,7 +71,7 @@ class _HealthScoreRingState extends State<HealthScoreRing>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scoreColor = _getScoreColor(widget.score);
+    final scoreColor = AppColors.forScore(widget.score);
 
     // The ring is a drawing, not a paragraph: the number has to stay inside a
     // circle, so it cannot follow the system font all the way up. At 2x the

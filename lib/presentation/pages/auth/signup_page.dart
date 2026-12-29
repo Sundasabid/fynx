@@ -173,9 +173,9 @@ class _SignupScreenState extends State<SignupScreen> {
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF131A21),
+                      color: AppColors.darkSurface,
                       borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: const Color(0xFF1E272E)),
+                      border: Border.all(color: AppColors.darkBorder),
                     ),
                     child: Form(
                       key: _formKey,
@@ -532,7 +532,7 @@ class VerifyEmailScreen extends StatelessWidget {
                     width: 100,
                     height: 100,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1C252E),
+                      color: AppColors.darkCard,
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
                         color: AppColors.neon.withValues(alpha: 0.3),

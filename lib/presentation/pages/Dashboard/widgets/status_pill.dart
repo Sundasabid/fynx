@@ -56,7 +56,7 @@ class StatusPill extends StatelessWidget {
               gradient: gradient,
               color: gradient != null
                   ? null
-                  : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                  : (isDark ? AppColors.darkSurface2 : Colors.white),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: accent.withValues(alpha: isDark ? 0.4 : 0.2),

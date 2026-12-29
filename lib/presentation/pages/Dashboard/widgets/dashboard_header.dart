@@ -76,10 +76,10 @@ class DashboardHeader extends StatelessWidget {
                       end: Alignment.bottomRight,
                       colors: isDark
                           ? [
-                              const Color(0xFF0F172A),
-                              const Color(0xFF1E293B).withValues(alpha: 0.9),
+                              AppColors.darkCard,
+                              AppColors.darkSurface2.withValues(alpha: 0.9),
                             ]
-                          : [Colors.white, const Color(0xFFECEFF1)],
+                          : [Colors.white, AppColors.lightBorder],
                     ),
                     onTap: () => context.push(Routes.onyx),
                   ),
