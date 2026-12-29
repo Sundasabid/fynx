@@ -47,17 +47,23 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     LoadSessionsRequested event,
     Emitter<ChatState> emit,
   ) async {
+    // Said out loud, so a cold start shows a loader rather than the words
+    // "No chats yet" over a read that has not come back (CLAUDE.md §3). A
+    // refresh over a list that is already on screen leaves it there.
+    emit(state.copyWith(isLoading: true, failure: null));
+
     switch (await chatRepository.getSessionPage(PageRequest())) {
       case Ok(:final value):
         emit(
           state.copyWith(
             sessions: value.items,
             sessionsCursor: value.nextCursor,
+            isLoading: false,
             failure: null,
           ),
         );
       case Err(:final failure):
-        emit(state.copyWith(failure: failure));
+        emit(state.copyWith(isLoading: false, failure: failure));
     }
   }
 
