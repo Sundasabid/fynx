@@ -6,19 +6,37 @@ import 'package:penny/presentation/bloc/auth/auth_state.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/theme_surfaces.dart';
-import '../../../core/error/result.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../core/widgets/penny_primary_button.dart';
+import '../../../config/themes/app_dimens.dart';
+import '../../../core/utils/validators.dart';
+import '../../bloc/account/account_actions_cubit.dart';
+import '../../bloc/account/account_actions_state.dart';
 
-class EditProfilePage extends StatefulWidget {
+class EditProfilePage extends StatelessWidget {
   const EditProfilePage({super.key});
 
   @override
-  State<EditProfilePage> createState() => _EditProfilePageState();
+  Widget build(BuildContext context) {
+    // Page-scoped, not global: only this screen and Settings ask for these,
+    // and nothing else should be holding one open (audit M15).
+    return BlocProvider<AccountActionsCubit>(
+      create: (_) =>
+          AccountActionsCubit(authRepository: context.read<AuthRepository>()),
+      child: const _EditProfileView(),
+    );
+  }
 }
 
-class _EditProfilePageState extends State<EditProfilePage> {
+class _EditProfileView extends StatefulWidget {
+  const _EditProfileView();
+
+  @override
+  State<_EditProfileView> createState() => _EditProfilePageState();
+}
+
+class _EditProfilePageState extends State<_EditProfileView> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _phoneController;
@@ -75,137 +93,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-  void _showChangeEmailDialog(String currentEmail) {
-    final newEmailController = TextEditingController();
-    final passwordController = TextEditingController();
-    final dFormKey = GlobalKey<FormState>();
-    bool dLoading = false;
-
-    showDialog(
+  Future<void> _showChangeEmailDialog() async {
+    final request = await showDialog<({String email, String password})>(
       context: context,
-      barrierDismissible: !dLoading,
-      builder: (_) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          backgroundColor: Theme.of(dialogContext).cardTheme.color,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          title: const Text(
-            'Change Email',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-          content: Form(
-            key: dFormKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Enter your new email and current password to verify your identity.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey),
-                ),
-                const SizedBox(height: 20),
-                _GlassInputField(
-                  controller: newEmailController,
-                  label: 'New Email',
-                  icon: Icons.email_rounded,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) => v!.isEmpty ? 'Enter new email' : null,
-                ),
-                const SizedBox(height: 16),
-                _GlassInputField(
-                  controller: passwordController,
-                  label: 'Current Password',
-                  icon: Icons.lock_outline_rounded,
-                  isPassword: true,
-                  validator: (v) => v!.isEmpty ? 'Password required' : null,
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: dLoading ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            GestureDetector(
-              onTap: dLoading
-                  ? null
-                  : () async {
-                      if (!dFormKey.currentState!.validate()) return;
-                      setDialogState(() => dLoading = true);
-                      final authRepo = dialogContext.read<AuthRepository>();
-                      final result = await authRepo.updateEmail(
-                        newEmail: newEmailController.text.trim(),
-                        password: passwordController.text,
-                      );
+      builder: (_) => const _ChangeEmailDialog(),
+    );
+    // The dialog is a route of its own, so this screen can be gone by the
+    // time it answers (CLAUDE.md §9).
+    if (request == null || !mounted) return;
+    await context.read<AccountActionsCubit>().changeEmail(
+      newEmail: request.email,
+      password: request.password,
+    );
+  }
 
-                      // The dialog can be dismissed while the request is in
-                      // flight, so it is the dialog's own context that has
-                      // to still be mounted, not this State's (audit M10).
-                      if (!dialogContext.mounted) return;
-                      setDialogState(() => dLoading = false);
-
-                      // Only the mapped message reaches the user, never
-                      // exception text (audit H2).
-                      if (result case Err(:final failure)) {
-                        AppToast.error(dialogContext, failure.userMessage);
-                        return;
-                      }
-
-                      Navigator.pop(dialogContext);
-                      // The dialog's context is defunct once it is popped;
-                      // the toast belongs to the screen underneath.
-                      if (!mounted) return;
-                      AppToast.success(
-                        context,
-                        'Verification link sent to new email! (Check spam folder)',
-                      );
-                    },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.neon,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.neon.withValues(alpha: 0.35),
-                      blurRadius: 15,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: dLoading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Verify & Send',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 15,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      // Both controllers outlive the dialog's widgets, so they are disposed
-      // when the route closes rather than leaking (audit M2).
-    ).whenComplete(() {
-      newEmailController.dispose();
-      passwordController.dispose();
-    });
+  /// What the change of address came back with.
+  void _onAccountAction(BuildContext context, AccountActionsState state) {
+    if (state.action != AccountAction.emailChange) return;
+    switch (state.status) {
+      case AccountActionStatus.done:
+        AppToast.success(
+          context,
+          'Verification link sent to new email! (Check spam folder)',
+        );
+      case AccountActionStatus.failed:
+        // Only the mapped message reaches the user, never exception text
+        // (audit H2).
+        AppToast.error(context, state.errorMessage!);
+      case AccountActionStatus.idle:
+      case AccountActionStatus.working:
+        break;
+    }
   }
 
   @override
@@ -224,75 +142,173 @@ class _EditProfilePageState extends State<EditProfilePage> {
         elevation: 0,
         leading: const PennyBackButton(),
       ),
-      body: BlocConsumer<AuthBloc, AuthState>(
-        listener: _onAuthState,
-        builder: (context, state) {
-          final user = state.user;
+      body: BlocListener<AccountActionsCubit, AccountActionsState>(
+        listener: _onAccountAction,
+        child: BlocConsumer<AuthBloc, AuthState>(
+          listener: _onAuthState,
+          builder: (context, state) {
+            final user = state.user;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  // ELITE AVATAR EDIT
-                  _EditableAvatar(
-                    photoUrl: user.photoUrl,
-                    displayName: user.fullName,
-                  ),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    // ELITE AVATAR EDIT
+                    _EditableAvatar(
+                      photoUrl: user.photoUrl,
+                      displayName: user.fullName,
+                    ),
 
-                  const SizedBox(height: 40),
+                    const SizedBox(height: 40),
 
-                  // IDENTITY CARDS
-                  _GlassInputField(
-                    controller: _nameController,
-                    label: 'Full Name',
-                    icon: Icons.person_outline_rounded,
-                    validator: (v) =>
-                        v!.isEmpty ? 'Name cannot be empty' : null,
-                  ),
+                    // IDENTITY CARDS
+                    _GlassInputField(
+                      controller: _nameController,
+                      label: 'Full Name',
+                      icon: Icons.person_outline_rounded,
+                      validator: (v) =>
+                          v!.isEmpty ? 'Name cannot be empty' : null,
+                    ),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  _GlassInputField(
-                    controller: _phoneController,
-                    label: 'Phone Number',
-                    icon: Icons.phone_rounded,
-                    keyboardType: TextInputType.phone,
-                  ),
+                    _GlassInputField(
+                      controller: _phoneController,
+                      label: 'Phone Number',
+                      icon: Icons.phone_rounded,
+                      keyboardType: TextInputType.phone,
+                    ),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  _GlassInputField(
-                    controller: _bioController,
-                    label: 'Biogram / Tagline',
-                    icon: Icons.auto_awesome_rounded,
-                    hint: 'Financial Freedom Hunter...',
-                    maxLines: 3,
-                  ),
+                    _GlassInputField(
+                      controller: _bioController,
+                      label: 'Biogram / Tagline',
+                      icon: Icons.auto_awesome_rounded,
+                      hint: 'Financial Freedom Hunter...',
+                      maxLines: 3,
+                    ),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  // EMAIL CHANGE TILE
-                  _EmailChangeTile(
-                    email: user.email,
-                    onTap: () => _showChangeEmailDialog(user.email),
-                  ),
+                    // EMAIL CHANGE TILE
+                    _EmailChangeTile(
+                      email: user.email,
+                      onTap: _showChangeEmailDialog,
+                    ),
 
-                  const SizedBox(height: 48),
+                    const SizedBox(height: 48),
 
-                  // SAVE BUTTON
-                  PennyPrimaryButton(
-                    text: 'Update Profile',
-                    onPressed: _isLoading ? null : _saveProfile,
-                    isLoading: _isLoading,
-                  ),
-                ],
+                    // SAVE BUTTON
+                    PennyPrimaryButton(
+                      text: 'Update Profile',
+                      onPressed: _isLoading ? null : _saveProfile,
+                      isLoading: _isLoading,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
+    );
+  }
+}
+
+/// Collects a new address and the current password, and hands them back.
+///
+/// It performs nothing: what it replaced awaited `updateEmail` straight from
+/// its own onPressed, with `context.read<AuthRepository>()` inside a widget
+/// (never-ignore rules 3 and 4). It also built two TextEditingControllers in
+/// a function and disposed them from the route's whenComplete; owning them
+/// is simpler and does not depend on the route completing.
+class _ChangeEmailDialog extends StatefulWidget {
+  const _ChangeEmailDialog();
+
+  @override
+  State<_ChangeEmailDialog> createState() => _ChangeEmailDialogState();
+}
+
+class _ChangeEmailDialogState extends State<_ChangeEmailDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.pop(context, (
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      backgroundColor: theme.cardTheme.color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text(
+        'Change Email',
+        style: TextStyle(fontWeight: FontWeight.w900),
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Enter your new email and current password to verify your '
+              'identity.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _GlassInputField(
+              controller: _emailController,
+              label: 'New Email',
+              icon: Icons.email_rounded,
+              keyboardType: TextInputType.emailAddress,
+              // Was `v!.isEmpty`, which let "not an address" through to the
+              // server and came back as a failure the user had to read.
+              validator: Validators.email,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _GlassInputField(
+              controller: _passwordController,
+              label: 'Current Password',
+              icon: Icons.lock_outline_rounded,
+              isPassword: true,
+              validator: Validators.passwordGiven,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        // A real button, not a GestureDetector around a Container: a screen
+        // reader announced the old one as an image (CLAUDE.md §11).
+        FilledButton(
+          onPressed: _submit,
+          child: const Text(
+            'Verify & Send',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+        ),
+      ],
     );
   }
 }
