@@ -6,8 +6,10 @@ import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/dashboard_aggregations.dart';
 import '../../../core/utils/category_icons.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/transaction_bloc.dart';
+import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
@@ -40,6 +42,25 @@ class _BalancePageState extends State<BalancePage> {
       body: SafeArea(
         child: BlocBuilder<TransactionBloc, TransactionState>(
           builder: (context, txState) {
+            // Every figure on this screen is derived from the transaction
+            // window. Built unconditionally, a cold start and a failed
+            // request each showed a balance of zero, a flat chart and "No
+            // spending recorded" — the same screen an account with no
+            // history shows (audit H8).
+            if (txState.isLoading && txState.recentTransactions.isEmpty) {
+              return const AppLoadingView(label: 'Working out your balance');
+            }
+
+            final error = txState.errorMessage;
+            if (error != null && txState.recentTransactions.isEmpty) {
+              return AppErrorView(
+                message: error,
+                onRetry: () => context.read<TransactionBloc>().add(
+                  const LoadTransactionsRequested(),
+                ),
+              );
+            }
+
             return BlocBuilder<CategoryBloc, CategoryState>(
               builder: (context, catState) {
                 return BlocBuilder<VaultBloc, VaultState>(
@@ -165,14 +186,19 @@ class _BalancePageState extends State<BalancePage> {
     return Row(
       children: [
         const PennyBackButton(),
-        const Spacer(),
-        Text(
-          'Financial Overview',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w900,
+        const SizedBox(width: AppSpacing.sm),
+        // Expanded, not two Spacers around a bare Text: the title took its
+        // full single-line width and pushed the toggle off the right at a
+        // large system font (audit M12).
+        Expanded(
+          child: Text(
+            'Financial Overview',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: AppSpacing.sm),
         _ToggleSwitch(
           value: _isMonthly,
           onChanged: (val) => setState(() => _isMonthly = val),
@@ -230,8 +256,14 @@ class _BalancePageState extends State<BalancePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  // A Wrap, not a Row: at a large system font the badge
+                  // and the word beside it are wider than the card, and a
+                  // Row could only overflow (audit M12).
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -245,21 +277,24 @@ class _BalancePageState extends State<BalancePage> {
                             color: AppColors.neon.withValues(alpha: 0.2),
                           ),
                         ),
-                        child: Row(
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.shield_rounded,
                               color: AppColors.neon,
                               size: 14,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'SAFE TO SPEND',
-                              style: TextStyle(
-                                color: AppColors.neon,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.5,
+                            SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'SAFE TO SPEND',
+                                style: TextStyle(
+                                  color: AppColors.neon,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.5,
+                                ),
                               ),
                             ),
                           ],
@@ -373,13 +408,23 @@ class _BalancePageState extends State<BalancePage> {
                                     color: Colors.orangeAccent,
                                   ),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    '$symbol '
-                                    '${Money.format(lockedMinor)}',
-                                    style: const TextStyle(
-                                      color: Colors.orangeAccent,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
+                                  // A locked figure can be seven digits, and
+                                  // the column it sits in is half a card wide
+                                  // (audit M12).
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: Text(
+                                        '$symbol '
+                                        '${Money.format(lockedMinor)}',
+                                        maxLines: 1,
+                                        style: const TextStyle(
+                                          color: Colors.orangeAccent,
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -772,60 +817,71 @@ class _ToggleSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Container(
-        width: 100,
-        height: 32,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Stack(
-          children: [
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              left: value ? 50 : 2,
-              top: 2,
-              bottom: 2,
-              child: Container(
-                width: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.neon,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
+    return Semantics(
+      toggled: value,
+      label: value ? 'Showing this month' : 'Showing all time',
+      hint: value ? 'Switch to all time' : 'Switch to this month',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        // The switch is 32 high by design; the transparent padding brings the
+        // tap area to 48 without changing how it looks (CLAUDE.md §11).
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Container(
+            width: 100,
+            height: 32,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(16),
             ),
-            Row(
+            child: Stack(
               children: [
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      'All',
-                      style: TextStyle(
-                        color: !value ? Colors.white : Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                      ),
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeInOut,
+                  left: value ? 50 : 2,
+                  top: 2,
+                  bottom: 2,
+                  child: Container(
+                    width: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.neon,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      'Month',
-                      style: TextStyle(
-                        color: value ? Colors.white : Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          'All',
+                          style: TextStyle(
+                            color: !value ? Colors.white : Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          'Month',
+                          style: TextStyle(
+                            color: value ? Colors.white : Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
