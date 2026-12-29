@@ -33,6 +33,17 @@ Future<void> pumpScreen(
   /// [tablet] for the edges.
   Size size = phone,
   NavigatorObserver? observer,
+
+  /// Wraps the whole MaterialApp, so whatever it provides is above the
+  /// Navigator.
+  ///
+  /// main.dart provides every global bloc above MaterialApp.router, which is
+  /// what lets a dialog or a bottom sheet — pushed as a route, and so built
+  /// under the Navigator rather than under the screen — read them. A test
+  /// that wraps only [screen] puts the providers below the Navigator, and a
+  /// sheet that reads a bloc throws ProviderNotFoundException. Pass the
+  /// global providers here and the page-scoped ones around [screen].
+  Widget Function(Widget app)? aboveNavigator,
 }) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = size;
@@ -49,29 +60,29 @@ Future<void> pumpScreen(
     _recordedErrors.clear();
   });
 
-  await tester.pumpWidget(
-    MaterialApp(
-      // The app sets this false too. Left on, Flutter's own debug ribbon is a
-      // second `Banner` in the tree, which a test about the flavor ribbon
-      // cannot tell from the one it is looking for.
-      debugShowCheckedModeBanner: false,
-      theme: brightness == Brightness.dark
-          ? AppTheme.darkTheme
-          : AppTheme.lightTheme,
-      navigatorObservers: [if (observer != null) observer],
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(textScale)),
-        // The same wrapper the app puts over every route, for the same reason
-        // the real AppTheme is used here: a test against a bare tree would
-        // pass while the app stretched the screen across a tablet. A no-op at
-        // phone widths.
-        child: BoundedContent(child: child!),
-      ),
-      home: screen,
+  final app = MaterialApp(
+    // The app sets this false too. Left on, Flutter's own debug ribbon is a
+    // second `Banner` in the tree, which a test about the flavor ribbon
+    // cannot tell from the one it is looking for.
+    debugShowCheckedModeBanner: false,
+    theme: brightness == Brightness.dark
+        ? AppTheme.darkTheme
+        : AppTheme.lightTheme,
+    navigatorObservers: [if (observer != null) observer],
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      // The same wrapper the app puts over every route, for the same reason
+      // the real AppTheme is used here: a test against a bare tree would
+      // pass while the app stretched the screen across a tablet. A no-op at
+      // phone widths.
+      child: BoundedContent(child: child!),
     ),
+    home: screen,
   );
+
+  await tester.pumpWidget(aboveNavigator == null ? app : aboveNavigator(app));
 }
 
 /// A small phone — a Galaxy A-series or an iPhone SE.
