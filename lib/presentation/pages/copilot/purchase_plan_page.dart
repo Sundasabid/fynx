@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/planned_purchase.dart';
 import '../../../app/di.dart';
+import '../../../config/themes/theme_surfaces.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/transaction_bloc.dart';
-import 'package:penny/core/money/money.dart';
 
 /// The savings plan for one purchase, reached as `/purchases/:id`.
 ///
@@ -81,7 +82,6 @@ class _PurchasePlanView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final totalDays =
         purchase.targetDate.difference(DateTime.now()).inDays.abs() + 1;
     final advice = purchase.aiAdvice ?? '';
@@ -148,7 +148,7 @@ class _PurchasePlanView extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkCard : Colors.white,
+      backgroundColor: theme.cardSurface,
       appBar: AppBar(
         title: const Text(
           'PURCHASE PLAN',
@@ -167,13 +167,13 @@ class _PurchasePlanView extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         children: [
           // 1. HEADER HERO (GLOWING)
-          _buildHeroSection(isDark),
+          _buildHeroSection(theme),
           const SizedBox(height: 32),
 
           // 2. TIMELINE (GLOWING PROGRESS)
           _buildSectionHeader('TIMELINE PROGRESS'),
           const SizedBox(height: 16),
-          _buildTimelineTracker(totalDays, isDark),
+          _buildTimelineTracker(totalDays, theme),
           const SizedBox(height: 32),
 
           // 3. TARGET TILES (NEON GLOW)
@@ -185,7 +185,7 @@ class _PurchasePlanView extends StatelessWidget {
                   '$dailyTarget PKR',
                   Icons.calendar_today_rounded,
                   AppColors.neon,
-                  isDark,
+                  theme,
                 ),
               ),
               const SizedBox(width: 16),
@@ -195,7 +195,7 @@ class _PurchasePlanView extends StatelessWidget {
                   '$weeklyTarget PKR',
                   Icons.checklist_rounded,
                   Colors.orangeAccent,
-                  isDark,
+                  theme,
                 ),
               ),
             ],
@@ -206,7 +206,7 @@ class _PurchasePlanView extends StatelessWidget {
           _buildSectionHeader('CATEGORY TRIMMING PLAN'),
           const SizedBox(height: 16),
           if (categoricalCuts.isEmpty)
-            _buildEmptyCuts(isDark)
+            _buildEmptyCuts(theme)
           else
             // Not a collection that grows: these come from the few
             // category names in one AI response, parsed above, so they
@@ -214,7 +214,7 @@ class _PurchasePlanView extends StatelessWidget {
             ...categoricalCuts.map(
               (cut) => KeyedSubtree(
                 key: ValueKey<String>(cut['category'] ?? ''),
-                child: _buildDetailedCutCard(cut, isDark),
+                child: _buildDetailedCutCard(cut, theme),
               ),
             ),
 
@@ -223,12 +223,12 @@ class _PurchasePlanView extends StatelessWidget {
           // 5. QUICK ACTION STEPS
           _buildSectionHeader("ACTION STEPS"),
           const SizedBox(height: 16),
-          _buildActionList(strategyPoints, isDark),
+          _buildActionList(strategyPoints, theme),
 
           const SizedBox(height: 32),
 
           // AI SUMMARY
-          _buildSummaryBox(summary, isDark),
+          _buildSummaryBox(summary, theme),
           const SizedBox(height: 40),
         ],
       ),
@@ -238,18 +238,17 @@ class _PurchasePlanView extends StatelessWidget {
   String _cleanValue(String val) =>
       val.replaceAll('[', '').replaceAll(']', '').trim();
 
-  Widget _buildDetailedCutCard(Map<String, String> cut, bool isDark) {
+  Widget _buildDetailedCutCard(Map<String, String> cut, ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
     final category = cut['category'] ?? 'General';
     final icon = _getCategoryIcon(category);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: isDark
             ? []
             : [
@@ -336,15 +335,13 @@ class _PurchasePlanView extends StatelessWidget {
     );
   }
 
-  Widget _buildActionList(List<String> points, bool isDark) {
+  Widget _buildActionList(List<String> points, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         children: points
@@ -379,7 +376,7 @@ class _PurchasePlanView extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroSection(bool isDark) {
+  Widget _buildHeroSection(ThemeData theme) {
     return Column(
       children: [
         Container(
@@ -435,15 +432,13 @@ class _PurchasePlanView extends StatelessWidget {
     );
   }
 
-  Widget _buildTimelineTracker(int days, bool isDark) {
+  Widget _buildTimelineTracker(int days, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         children: [
@@ -483,16 +478,15 @@ class _PurchasePlanView extends StatelessWidget {
     String value,
     IconData icon,
     Color color,
-    bool isDark,
+    ThemeData theme,
   ) {
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: isDark
             ? [
                 BoxShadow(
@@ -537,7 +531,7 @@ class _PurchasePlanView extends StatelessWidget {
     );
   }
 
-  Widget _buildSummaryBox(String summary, bool isDark) {
+  Widget _buildSummaryBox(String summary, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -558,7 +552,7 @@ class _PurchasePlanView extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyCuts(bool isDark) {
+  Widget _buildEmptyCuts(ThemeData theme) {
     return Center(
       child: Text(
         'AI analyzing details...',

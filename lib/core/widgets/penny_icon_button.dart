@@ -25,7 +25,7 @@ class PennyIconCircleButton extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final bg = isDark ? AppColors.darkSurface : Colors.white;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final border = theme.dividerColor;
 
     return PennyPressable(
       onTap: onPressed,

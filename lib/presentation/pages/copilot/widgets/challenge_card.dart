@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../../config/themes/app_colors.dart';
-import '../../../../domain/entities/penny_challenge.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
+import '../../../../domain/entities/penny_challenge.dart';
 
 class ChallengeCard extends StatelessWidget {
   final PennyChallenge? challenge;
@@ -22,11 +23,12 @@ class ChallengeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     if (isLoading) {
       return _buildShell(
-        isDark,
+        theme,
         child: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
@@ -41,7 +43,7 @@ class ChallengeCard extends StatelessWidget {
 
     if (challenge == null) {
       return _buildShell(
-        isDark,
+        theme,
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -85,7 +87,7 @@ class ChallengeCard extends StatelessWidget {
 
     final c = challenge!;
     return _buildShell(
-      isDark,
+      theme,
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -232,15 +234,13 @@ class ChallengeCard extends StatelessWidget {
     );
   }
 
-  Widget _buildShell(bool isDark, {required Widget child}) {
+  Widget _buildShell(ThemeData theme, {required Widget child}) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: child,
     );

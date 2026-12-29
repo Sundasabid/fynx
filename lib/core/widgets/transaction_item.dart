@@ -2,12 +2,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../domain/entities/transaction.dart';
-import '../../presentation/bloc/auth/auth_bloc.dart';
 import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
+import '../../config/themes/theme_surfaces.dart';
+import '../../presentation/bloc/auth/auth_bloc.dart';
 import '../utils/currency_helper.dart';
-import 'package:penny/core/money/money.dart';
 
 class TransactionItem extends StatelessWidget {
   final TransactionEntity tx;
@@ -35,9 +36,7 @@ class TransactionItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
@@ -52,7 +51,7 @@ class TransactionItem extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
+              color: theme.cardSurface,
               shape: BoxShape.circle,
               border: Border.all(
                 color: isDark

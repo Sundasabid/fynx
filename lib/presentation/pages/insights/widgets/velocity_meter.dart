@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 class VelocityMeter extends StatelessWidget {
   final double timeRatio; // 0.0 to 1.0 (elapsed days / total days)
@@ -14,7 +15,8 @@ class VelocityMeter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isOverspending = spendRatio > (timeRatio + 0.1);
 
     final color = isOverspending ? Colors.orangeAccent : AppColors.neon;
@@ -22,11 +24,9 @@ class VelocityMeter extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

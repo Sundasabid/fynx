@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 import '../../../bloc/copilot/copilot_state.dart';
-import 'package:penny/core/money/money.dart';
 
 class SubscriptionCard extends StatelessWidget {
   final List<DetectedSubscription> subscriptions;
@@ -18,18 +19,16 @@ class SubscriptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     if (subscriptions.isEmpty) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : Colors.white,
+          color: theme.cardSurface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Column(
           children: [
@@ -55,11 +54,9 @@ class SubscriptionCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,7 +133,8 @@ class _SubscriptionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final onSurface = isDark ? Colors.white : AppColors.textOnLight;
 
     return Padding(

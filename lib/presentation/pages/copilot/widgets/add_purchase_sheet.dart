@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../../core/widgets/penny_primary_button.dart';
-import 'package:penny/core/money/money.dart';
 
 class AddPurchaseSheet extends StatefulWidget {
   /// [amountMinor] is in minor units (paise). See [Money].
@@ -27,7 +28,8 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: EdgeInsets.only(
@@ -122,7 +124,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                   vertical: 18,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
+                  color: theme.cardSurface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isDark

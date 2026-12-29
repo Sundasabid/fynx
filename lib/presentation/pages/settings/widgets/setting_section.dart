@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 class SettingSection extends StatelessWidget {
   const SettingSection({
@@ -40,11 +41,9 @@ class SettingSection extends StatelessWidget {
         Container(
           margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCard : Colors.white,
+            color: theme.cardSurface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-            ),
+            border: Border.all(color: theme.dividerColor),
           ),
           child: Column(
             children: List.generate(children.length, (index) {

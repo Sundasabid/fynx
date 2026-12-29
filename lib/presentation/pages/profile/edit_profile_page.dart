@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/error/result.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
 import 'package:penny/domain/repositories/auth_repository.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
+import '../../../core/error/result.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../core/widgets/penny_primary_button.dart';
@@ -338,7 +339,8 @@ class _EditableAvatarState extends State<_EditableAvatar>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Stack(
       alignment: Alignment.center,
@@ -408,10 +410,7 @@ class _EditableAvatarState extends State<_EditableAvatar>
               decoration: BoxDecoration(
                 color: AppColors.neon,
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: isDark ? AppColors.darkCard : Colors.white,
-                  width: 3,
-                ),
+                border: Border.all(color: theme.cardSurface, width: 3),
               ),
               child: const Icon(
                 Icons.camera_alt_rounded,
@@ -449,7 +448,8 @@ class _GlassInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,7 +521,8 @@ class _EmailChangeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

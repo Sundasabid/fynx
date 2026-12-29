@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../app/di.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../config/themes/theme_surfaces.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
-import '../../../app/di.dart';
-import '../../bloc/transaction_bloc.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_event.dart';
 import '../../bloc/copilot/copilot_state.dart';
+import '../../bloc/transaction_bloc.dart';
+import '../credit_score/widgets/credit_score_preview_card.dart';
 import 'widgets/health_score_ring.dart';
 import 'widgets/challenge_card.dart';
 import 'widgets/purchase_planner_card.dart';
 import 'widgets/add_purchase_sheet.dart';
 import 'widgets/subscription_card.dart';
 import 'widgets/forecast_chart.dart';
-import '../credit_score/widgets/credit_score_preview_card.dart';
 
 /// The Co-Pilot tab.
 ///
@@ -50,7 +51,8 @@ class _CopilotView extends StatefulWidget {
 class _CopilotViewState extends State<_CopilotView> {
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -212,7 +214,7 @@ class _CopilotViewState extends State<_CopilotView> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(32),
                           decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkCard : Colors.white,
+                            color: theme.cardSurface,
                             borderRadius: BorderRadius.circular(AppRadius.lg),
                             border: Border.all(
                               color: isDark

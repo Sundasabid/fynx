@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
-import '../../../config/themes/app_colors.dart';
-import '../../../core/widgets/penny_icon_button.dart';
-import '../../../app/di.dart';
-import '../../bloc/copilot/copilot_bloc.dart';
-import '../../bloc/copilot/copilot_state.dart';
-import '../../bloc/auth/auth_bloc.dart';
-import '../../bloc/auth/auth_state.dart';
-import '../../bloc/transaction_bloc.dart';
-import '../../../domain/entities/penny_challenge.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import '../../../app/di.dart';
+import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
+import '../../../core/widgets/penny_icon_button.dart';
+import '../../../domain/entities/penny_challenge.dart';
+import '../../bloc/auth/auth_bloc.dart';
+import '../../bloc/auth/auth_state.dart';
+import '../../bloc/copilot/copilot_bloc.dart';
+import '../../bloc/copilot/copilot_state.dart';
+import '../../bloc/transaction_bloc.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -42,7 +43,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -87,7 +88,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // 0. ONYX VAULT
-                          _buildOnyxVault(context, onyxPoints, isDark),
+                          _buildOnyxVault(context, onyxPoints, theme),
                           const SizedBox(height: 32),
 
                           // 1. SUMMARY STATS
@@ -108,7 +109,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                                 'Total',
                                 challenges.length.toString(),
                                 Icons.emoji_events_rounded,
-                                isDark,
+                                theme,
                               ),
                               const SizedBox(width: 12),
                               _statCard(
@@ -116,7 +117,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                                 'Completed',
                                 completed.length.toString(),
                                 Icons.check_circle_rounded,
-                                isDark,
+                                theme,
                                 color: AppColors.neon,
                               ),
                               const SizedBox(width: 12),
@@ -125,7 +126,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                                 'Success',
                                 '$successRate%',
                                 Icons.auto_graph_rounded,
-                                isDark,
+                                theme,
                                 color: AppColors.warning,
                               ),
                             ],
@@ -143,7 +144,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          _buildBarChart(challenges, isDark),
+                          _buildBarChart(challenges, theme),
                           const SizedBox(height: 40),
 
                           // 3. HISTORY LIST
@@ -178,7 +179,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                       sliver: SliverToBoxAdapter(
-                        child: _buildEmptyState(isDark),
+                        child: _buildEmptyState(theme),
                       ),
                     )
                   else
@@ -190,7 +191,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                           final challenge = challenges[index];
                           return KeyedSubtree(
                             key: ValueKey<String>(challenge.id),
-                            child: _buildChallengeItem(challenge, isDark),
+                            child: _buildChallengeItem(challenge, theme),
                           );
                         },
                       ),
@@ -204,7 +205,8 @@ class _ChallengeAnalyticsView extends StatelessWidget {
     );
   }
 
-  Widget _buildOnyxVault(BuildContext context, int points, bool isDark) {
+  Widget _buildOnyxVault(BuildContext context, int points, ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
     return GestureDetector(
       onTap: () {
         context.push(Routes.onyx);
@@ -335,18 +337,16 @@ class _ChallengeAnalyticsView extends StatelessWidget {
     String label,
     String value,
     IconData icon,
-    bool isDark, {
+    ThemeData theme, {
     Color? color,
   }) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 20),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : Colors.white,
+          color: theme.cardSurface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Column(
           children: [
@@ -371,7 +371,8 @@ class _ChallengeAnalyticsView extends StatelessWidget {
     );
   }
 
-  Widget _buildBarChart(List<PennyChallenge> challenges, bool isDark) {
+  Widget _buildBarChart(List<PennyChallenge> challenges, ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
     // Group challenges by month for the last 4 months
     final now = DateTime.now();
     final Map<int, List<PennyChallenge>> monthlyData = {};
@@ -389,11 +390,9 @@ class _ChallengeAnalyticsView extends StatelessWidget {
       height: 220,
       padding: const EdgeInsets.fromLTRB(10, 24, 24, 10),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: BarChart(
         BarChartData(
@@ -478,16 +477,14 @@ class _ChallengeAnalyticsView extends StatelessWidget {
     );
   }
 
-  Widget _buildChallengeItem(PennyChallenge challenge, bool isDark) {
+  Widget _buildChallengeItem(PennyChallenge challenge, ThemeData theme) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         children: [
@@ -549,12 +546,12 @@ class _ChallengeAnalyticsView extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(bool isDark) {
+  Widget _buildEmptyState(ThemeData theme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(

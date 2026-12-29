@@ -34,7 +34,6 @@ class _BalancePageState extends State<BalancePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final now = DateTime.now();
 
     return Scaffold(
@@ -114,12 +113,12 @@ class _BalancePageState extends State<BalancePage> {
                       padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
                       children: [
                         // Header
-                        _buildHeader(context, isDark, theme),
+                        _buildHeader(context, theme),
                         const SizedBox(height: 24),
 
                         // Balance Card (Overhauled for Vaults)
                         _buildBalanceCard(
-                          isDark,
+                          theme,
                           balanceMinor,
                           lockedInVaultsMinor,
                           safeToSpendMinor,
@@ -138,7 +137,7 @@ class _BalancePageState extends State<BalancePage> {
                         // Cash Flow Chart
                         _buildSectionHeader('Weekly Cash Flow', theme),
                         const SizedBox(height: 16),
-                        _buildCashFlowChart(dailyFlow, isDark),
+                        _buildCashFlowChart(dailyFlow, theme),
                         const SizedBox(height: 32),
 
                         // Top Spending
@@ -149,13 +148,12 @@ class _BalancePageState extends State<BalancePage> {
                             'No spending recorded',
                             Icons.shopping_bag_rounded,
                             theme,
-                            isDark,
                           )
                         else
                           _buildTopSpendingList(
                             topCategories,
                             catState,
-                            isDark,
+                            theme,
                             symbol,
                           ),
 
@@ -167,7 +165,7 @@ class _BalancePageState extends State<BalancePage> {
                         _buildHighlights(
                           savingsRate,
                           filteredTxs,
-                          isDark,
+                          theme,
                           symbol,
                         ),
                       ],
@@ -182,7 +180,7 @@ class _BalancePageState extends State<BalancePage> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isDark, ThemeData theme) {
+  Widget _buildHeader(BuildContext context, ThemeData theme) {
     return Row(
       children: [
         const PennyBackButton(),
@@ -208,12 +206,13 @@ class _BalancePageState extends State<BalancePage> {
   }
 
   Widget _buildBalanceCard(
-    bool isDark,
+    ThemeData theme,
     int balanceMinor,
     int lockedMinor,
     int safeMinor,
     String symbol,
   ) {
+    final isDark = theme.brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -477,7 +476,8 @@ class _BalancePageState extends State<BalancePage> {
     );
   }
 
-  Widget _buildCashFlowChart(Map<DateTime, int> dailyFlow, bool isDark) {
+  Widget _buildCashFlowChart(Map<DateTime, int> dailyFlow, ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
     final sortedDates = dailyFlow.keys.toList()..sort();
     final barGroups = sortedDates.asMap().entries.map((entry) {
       final index = entry.key;
@@ -511,9 +511,7 @@ class _BalancePageState extends State<BalancePage> {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: BarChart(
         BarChartData(
@@ -570,9 +568,10 @@ class _BalancePageState extends State<BalancePage> {
   Widget _buildTopSpendingList(
     Map<String, int> topCategories,
     CategoryState catState,
-    bool isDark,
+    ThemeData theme,
     String symbol,
   ) {
+    final isDark = theme.brightness == Brightness.dark;
     return Column(
       children: topCategories.entries.map((entry) {
         final CategoryEntity? cat = catState.categories
@@ -589,9 +588,7 @@ class _BalancePageState extends State<BalancePage> {
           decoration: BoxDecoration(
             color: isDark ? AppColors.darkSurface : Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-            ),
+            border: Border.all(color: theme.dividerColor),
           ),
           child: Row(
             children: [
@@ -624,7 +621,7 @@ class _BalancePageState extends State<BalancePage> {
   Widget _buildHighlights(
     double savingsRate,
     List<TransactionEntity> txs,
-    bool isDark,
+    ThemeData theme,
     String symbol,
   ) {
     final expenses = txs.where((t) => !t.isIncome).toList()
@@ -641,7 +638,6 @@ class _BalancePageState extends State<BalancePage> {
             subtitle: savingsRate > 20 ? 'Great progress!' : 'Keep saving!',
             icon: Icons.savings_rounded,
             color: AppColors.neon,
-            isDark: isDark,
           ),
           const SizedBox(width: 12),
           _HighlightCard(
@@ -652,19 +648,14 @@ class _BalancePageState extends State<BalancePage> {
             subtitle: largestExpense?.category ?? 'No data',
             icon: Icons.trending_down_rounded,
             color: Colors.orangeAccent,
-            isDark: isDark,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildEmptyState(
-    String msg,
-    IconData icon,
-    ThemeData theme,
-    bool isDark,
-  ) {
+  Widget _buildEmptyState(String msg, IconData icon, ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Column(
         children: [
@@ -702,16 +693,15 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -753,7 +743,6 @@ class _HighlightCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color color;
-  final bool isDark;
 
   const _HighlightCard({
     required this.title,
@@ -761,20 +750,20 @@ class _HighlightCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.color,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
       width: 160,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

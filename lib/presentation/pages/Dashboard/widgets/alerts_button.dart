@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../domain/entities/insight.dart';
 import '../../../bloc/insight/insight_bloc.dart';
 import '../../../bloc/insight/insight_state.dart';
@@ -24,7 +25,8 @@ class AlertsButton extends StatelessWidget {
           state.visibleInsights.any((i) => i.priority == InsightPriority.high);
     });
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return TweenAnimationBuilder<double>(
       duration: const Duration(seconds: 2),
@@ -35,12 +37,12 @@ class AlertsButton extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCard : Colors.white,
+            color: theme.cardSurface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: hasAlerts
                   ? AppColors.danger.withValues(alpha: 0.3 + (0.4 * value))
-                  : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                  : (theme.dividerColor),
               width: hasAlerts ? 2 : 1,
             ),
             boxShadow: [
@@ -90,10 +92,7 @@ class AlertsButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.danger,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark ? AppColors.darkCard : Colors.white,
-                    width: 2,
-                  ),
+                  border: Border.all(color: theme.cardSurface, width: 2),
                 ),
               ),
             ),

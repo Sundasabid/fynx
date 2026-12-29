@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 enum AppToastType { success, error, warning, info, loading }
 
@@ -129,7 +130,8 @@ class _AppToastBannerState extends State<_AppToastBanner>
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final (icon, color) = _iconAndColor;
 
     return Positioned(
@@ -154,7 +156,7 @@ class _AppToastBannerState extends State<_AppToastBanner>
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCard : Colors.white,
+                  color: theme.cardSurface,
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: color.withValues(alpha: 0.3)),
                   boxShadow: [

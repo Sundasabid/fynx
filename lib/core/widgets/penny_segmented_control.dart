@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
+import '../../config/themes/theme_surfaces.dart';
 
 class PennySegmentedControl extends StatelessWidget {
   final List<String> items;
@@ -23,7 +24,7 @@ class PennySegmentedControl extends StatelessWidget {
     final bg = isDark
         ? AppColors.darkSurface2
         : theme.colorScheme.surfaceContainerHighest;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final border = theme.dividerColor;
 
     Widget chip(String label) {
       final selected = value == label;
@@ -36,9 +37,7 @@ class PennySegmentedControl extends StatelessWidget {
             duration: const Duration(milliseconds: 140),
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             decoration: BoxDecoration(
-              color: selected
-                  ? (isDark ? AppColors.darkCard : Colors.white)
-                  : Colors.transparent,
+              color: selected ? (theme.cardSurface) : Colors.transparent,
               borderRadius: BorderRadius.circular(AppRadius.sm),
               border: Border.all(
                 color: selected

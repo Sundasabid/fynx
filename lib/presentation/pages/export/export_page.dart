@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../config/themes/theme_surfaces.dart';
 import '../../../core/utils/export_service.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_primary_button.dart';
 import '../../../domain/repositories/transaction_repository.dart';
 import '../../bloc/transaction/transaction_range_cubit.dart';
+
 import 'widgets/export_format_selector.dart';
 
 export '../../../core/utils/export_service.dart'
@@ -244,7 +245,6 @@ class _DatasetOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -252,12 +252,10 @@ class _DatasetOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkCard : Colors.white,
+          color: theme.cardSurface,
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
-            color: selected
-                ? AppColors.neon
-                : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+            color: selected ? AppColors.neon : (theme.dividerColor),
             width: selected ? 1.5 : 1,
           ),
         ),

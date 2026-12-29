@@ -226,9 +226,7 @@ class _RangeSelector extends StatelessWidget {
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface2 : AppColors.lightSurface2,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          ),
+          border: Border.all(color: theme.dividerColor),
         ),
         child: Row(
           children: [

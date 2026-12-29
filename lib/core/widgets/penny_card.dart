@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-
 import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
+import '../../config/themes/theme_surfaces.dart';
+
 import 'penny_pressable.dart';
 
 class PennyCard extends StatelessWidget {
@@ -25,8 +26,8 @@ class PennyCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final bg = isDark ? AppColors.darkCard : AppColors.lightCard;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final bg = theme.cardSurface;
+    final border = theme.dividerColor;
 
     final card = Container(
       margin: margin,

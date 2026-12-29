@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 class HealthScoreRing extends StatefulWidget {
   final int score;
@@ -70,7 +71,8 @@ class _HealthScoreRingState extends State<HealthScoreRing>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final scoreColor = AppColors.forScore(widget.score);
 
     // The ring is a drawing, not a paragraph: the number has to stay inside a
@@ -86,7 +88,7 @@ class _HealthScoreRingState extends State<HealthScoreRing>
       width: double.infinity,
       padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: scoreColor.withValues(alpha: 0.3), width: 2),
         boxShadow: [

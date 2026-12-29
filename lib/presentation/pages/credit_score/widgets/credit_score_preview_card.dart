@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:penny/app/routes.dart';
+import '../../../../app/di.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
-import '../../../../app/di.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 import '../../../bloc/budget/budget_bloc.dart';
 import '../../../bloc/credit_score/credit_score_bloc.dart';
+import '../../../bloc/credit_score/credit_score_state.dart';
 import '../../../bloc/debt/debt_bloc.dart';
 import '../../../bloc/transaction_bloc.dart';
 import '../../../bloc/vault/vault_bloc.dart';
-import '../../../bloc/credit_score/credit_score_state.dart';
-import 'package:go_router/go_router.dart';
-import 'package:penny/app/routes.dart';
 
 /// Compact entry point shown on the Co-Pilot page — the score is visible
 /// at a glance without adding a new nav tab or competing for attention.
@@ -40,7 +41,8 @@ class _PreviewCardBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return BlocBuilder<CreditScoreBloc, CreditScoreState>(
       builder: (context, state) {
@@ -58,11 +60,9 @@ class _PreviewCardBody extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkCard : Colors.white,
+              color: theme.cardSurface,
               borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-              ),
+              border: Border.all(color: theme.dividerColor),
             ),
             child: Row(
               children: [

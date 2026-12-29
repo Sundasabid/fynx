@@ -1,10 +1,11 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
 import '../../../../domain/entities/category.dart';
-import 'package:penny/core/money/money.dart';
 
 /// Expense-by-category pie chart. Segment colors come from each category's
 /// own `colorHex` (the same source of truth `balance_page.dart` already
@@ -44,7 +45,6 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final totalMinor = widget.breakdown.fold<int>(
       0,
       (total, c) => total + c.totalMinor,
@@ -54,11 +54,9 @@ class _CategoryBreakdownChartState extends State<CategoryBreakdownChart> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

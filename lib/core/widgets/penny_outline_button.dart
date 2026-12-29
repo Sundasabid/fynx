@@ -23,8 +23,7 @@ class PennyOutlineButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final border = theme.dividerColor;
 
     final button = Container(
       height: 56,

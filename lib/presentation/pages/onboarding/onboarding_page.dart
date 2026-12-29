@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/app_dimens.dart';
-import '../../../core/services/settings_service.dart';
-import '../../../core/widgets/penny_primary_button.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/app_dimens.dart';
+import '../../../config/themes/theme_surfaces.dart';
+import '../../../core/services/settings_service.dart';
+import '../../../core/widgets/penny_primary_button.dart';
 
 /// A single welcome screen — replaces the previous multi-slide, image-based
 /// carousel (the old `onboarding_sms.png`/`onboarding_ai_v2.png` slides
@@ -186,11 +187,9 @@ class _HighlightCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

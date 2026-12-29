@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
+
 import 'note_shimmer.dart';
 
 /// The hero card at the top of the insights screen: one line of advice from
@@ -32,7 +33,7 @@ class DailyWisdomCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: AppColors.neon.withValues(alpha: 0.4),

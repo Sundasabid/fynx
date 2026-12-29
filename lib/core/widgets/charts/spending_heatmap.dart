@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
-import '../controls/month_stepper.dart';
-import '../../utils/dashboard_aggregations.dart';
+import '../../../config/themes/theme_surfaces.dart';
 import '../../../domain/entities/transaction.dart';
-import 'package:penny/core/money/money.dart';
+import '../../utils/dashboard_aggregations.dart';
+import '../controls/month_stepper.dart';
 
 class SpendingHeatmap extends StatefulWidget {
   final List<TransactionEntity> transactions;
@@ -64,7 +65,8 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     final firstDay = DateTime(_selectedMonth.year, _selectedMonth.month, 1);
     final daysInMonth = DateUtils.getDaysInMonth(
@@ -133,9 +135,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurface : Colors.white,
           borderRadius: BorderRadius.circular(32),
-          border: Border.all(
-            color: isDark ? AppColors.darkBorder : AppColors.lightSurface2,
-          ),
+          border: Border.all(color: theme.dividerColor),
           boxShadow: [
             if (!isDark)
               BoxShadow(
@@ -270,7 +270,8 @@ class _HeatCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     Color cellColor;
     List<BoxShadow>? shadows;
@@ -295,7 +296,7 @@ class _HeatCell extends StatelessWidget {
         }
         break;
       default:
-        cellColor = isDark ? AppColors.darkCard : AppColors.lightSurface2;
+        cellColor = theme.cardSurface;
     }
 
     return Container(
@@ -322,7 +323,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     Color boxColor;
     switch (intensity) {
@@ -336,7 +337,7 @@ class _LegendItem extends StatelessWidget {
         boxColor = AppColors.neon.withValues(alpha: 0.9);
         break;
       default:
-        boxColor = isDark ? AppColors.darkCard : AppColors.lightSurface2;
+        boxColor = theme.cardSurface;
     }
 
     return Container(

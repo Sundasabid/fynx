@@ -4,21 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../config/themes/app_colors.dart';
-import '../../config/themes/app_dimens.dart';
-import '../../core/widgets/feedback/app_toast.dart';
-import '../../core/widgets/penny_icon_button.dart';
-import '../../domain/entities/transaction.dart';
-import '../bloc/transaction_bloc.dart';
-import '../bloc/transaction_event.dart';
-import '../bloc/transaction_state.dart';
-import '../bloc/category/category_bloc.dart';
-import '../bloc/category/category_state.dart';
-import '../../domain/entities/category.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:uuid/uuid.dart';
 import 'package:penny/core/money/money.dart';
+import '../../config/themes/app_colors.dart';
+import '../../config/themes/app_dimens.dart';
+import '../../config/themes/theme_surfaces.dart';
+import '../../core/widgets/feedback/app_toast.dart';
+import '../../core/widgets/penny_icon_button.dart';
+import '../../domain/entities/category.dart';
+import '../../domain/entities/transaction.dart';
+import '../bloc/category/category_bloc.dart';
+import '../bloc/category/category_state.dart';
+import '../bloc/transaction_bloc.dart';
+import '../bloc/transaction_event.dart';
+import '../bloc/transaction_state.dart';
 
 class AddExpensePage extends StatefulWidget {
   const AddExpensePage({super.key});
@@ -285,9 +286,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
       prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        borderSide: BorderSide(color: theme.dividerColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -565,9 +564,7 @@ class _PaymentTabs extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         children: options.map((opt) {
@@ -580,9 +577,7 @@ class _PaymentTabs extends StatelessWidget {
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: selected
-                      ? (isDark ? AppColors.darkCard : Colors.white)
-                      : Colors.transparent,
+                  color: selected ? (theme.cardSurface) : Colors.transparent,
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: selected && !isDark
                       ? [

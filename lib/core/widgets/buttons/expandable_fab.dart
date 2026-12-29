@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 class AddTransactionFab extends StatefulWidget {
   const AddTransactionFab({
@@ -260,7 +261,8 @@ class _ActionCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: onTap,
@@ -295,7 +297,7 @@ class _ActionCircle extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkCard : Colors.white,
+              color: theme.cardSurface,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.neon.withValues(alpha: 0.2)),
               boxShadow: [

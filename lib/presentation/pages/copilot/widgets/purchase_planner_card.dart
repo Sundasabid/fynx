@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
-import '../../../../config/themes/app_colors.dart';
-import '../../../../domain/entities/planned_purchase.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
+import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
+import '../../../../domain/entities/planned_purchase.dart';
 
 class PurchasePlannerCard extends StatelessWidget {
   final PlannedPurchase purchase;
@@ -19,7 +20,8 @@ class PurchasePlannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final daysLeft = (purchase.targetDate.difference(DateTime.now()).inDays)
         .abs();
 
@@ -27,12 +29,9 @@ class PurchasePlannerCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-          width: 1.5,
-        ),
+        border: Border.all(color: theme.dividerColor, width: 1.5),
         boxShadow: isDark
             ? []
             : [

@@ -6,15 +6,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
+import 'package:go_router/go_router.dart';
 import '../../../app/di.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
 import '../../../core/error/result.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../data/datasources/voice_remote_data_source.dart';
 import '../../../data/services/voice_extraction_service.dart';
-import 'package:go_router/go_router.dart';
 
 enum _VoiceStage { idle, recording, processing, error }
 
@@ -250,11 +251,9 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.lightSurface2,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

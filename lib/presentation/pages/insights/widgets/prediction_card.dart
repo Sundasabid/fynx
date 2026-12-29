@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
 import '../../../../domain/entities/transaction.dart';
-import 'package:penny/core/money/money.dart';
 
 /// Always-available month-end spending projection — unlike the generic
 /// insight feed's "Month-End Projection" entry (only appears when the
@@ -18,7 +19,6 @@ class PredictionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final now = DateTime.now();
 
     // Last 4 months: the first 3 are complete (the comparison baseline),
@@ -39,7 +39,7 @@ class PredictionCard extends StatelessWidget {
 
     if (currentMonth.expenseMinor <= 0 || elapsedDays < 3) {
       return _card(
-        isDark,
+        theme,
         child: Text(
           'Add a few more transactions this month and Fynx will project your month-end spend.',
           style: theme.textTheme.bodySmall,
@@ -59,7 +59,7 @@ class PredictionCard extends StatelessWidget {
     final isOverBaseline = (diffMinor ?? 0) > 0;
 
     return _card(
-      isDark,
+      theme,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -105,16 +105,14 @@ class PredictionCard extends StatelessWidget {
     );
   }
 
-  Widget _card(bool isDark, {required Widget child}) {
+  Widget _card(ThemeData theme, {required Widget child}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: theme.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
