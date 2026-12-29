@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:uuid/uuid.dart';
 import 'package:penny/core/money/money.dart';
 import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/theme_surfaces.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
-import '../../../domain/entities/category.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../bloc/category/category_bloc.dart';
+import '../../bloc/category/category_event.dart';
 import '../../bloc/category/category_state.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
+import '../../../core/widgets/forms/amount_display.dart';
+import '../../../core/widgets/forms/amount_sheet.dart';
+import '../../../core/widgets/forms/category_picker.dart';
+import '../../../core/widgets/forms/form_fields.dart';
+import '../../../core/widgets/forms/payment_method_tabs.dart';
+import '../../../core/widgets/forms/transaction_date_field.dart';
 
 class AddIncomePage extends StatefulWidget {
   const AddIncomePage({super.key});
@@ -25,7 +29,6 @@ class AddIncomePage extends StatefulWidget {
 
 class _AddIncomePageState extends State<AddIncomePage> {
   final TextEditingController _merchantCtrl = TextEditingController();
-  final TextEditingController _notesCtrl = TextEditingController();
 
   /// In minor units (paise). See [Money].
   int _amountMinor = 0;
@@ -36,7 +39,6 @@ class _AddIncomePageState extends State<AddIncomePage> {
   @override
   void dispose() {
     _merchantCtrl.dispose();
-    _notesCtrl.dispose();
     super.dispose();
   }
 
@@ -69,234 +71,22 @@ class _AddIncomePageState extends State<AddIncomePage> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 5),
-      builder: (context, child) {
-        final t = Theme.of(context);
-        return Theme(
-          data: t.copyWith(
-            colorScheme: t.colorScheme.copyWith(primary: AppColors.neon),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null) {
-      setState(() {
-        _selectedDate = DateTime(picked.year, picked.month, picked.day);
-      });
-    }
-  }
-
-  String _dateLabel(DateTime d) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final now = DateTime.now();
-    final isToday =
-        d.year == now.year && d.month == now.month && d.day == now.day;
-    if (isToday) return 'Today, ${d.day} ${months[d.month - 1]}';
-    return '${d.day} ${months[d.month - 1]} ${d.year}';
+    final picked = await pickTransactionDate(context, initial: _selectedDate);
+    if (picked != null) setState(() => _selectedDate = picked);
   }
 
   Future<void> _openAmountSheet() async {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final controller = TextEditingController(
-      text: _amountMinor <= 0 ? '' : Money.toInput(_amountMinor),
+    final result = await showAmountSheet(
+      context,
+      initialMinor: _amountMinor,
+      title: 'Income Amount',
     );
-
-    final result = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: theme.scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) {
-        final viewInsets = MediaQuery.of(ctx).viewInsets.bottom;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(18, 14, 18, 18 + viewInsets),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Text(
-                    'Income Amount',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(null),
-                    child: Text(
-                      'Cancel',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: isDark
-                            ? AppColors.textOnDarkMuted
-                            : AppColors.textOnLightMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.darkSurface
-                      : theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: AppColors.neon.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      'PKR',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: isDark
-                            ? AppColors.textOnDarkMuted
-                            : AppColors.textOnLightMuted,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: controller,
-                        autofocus: true,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.neon,
-                        ),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          filled: false,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: () {
-                    // Refuses more than two decimal places rather than
-                    // rounding the user's own figure (see Money.tryParse).
-                    final parsed = Money.tryParse(controller.text);
-                    if (parsed == null || parsed <= 0) {
-                      AppToast.warning(ctx, 'Enter a valid amount.');
-                      return;
-                    }
-                    Navigator.of(ctx).pop(parsed);
-                  },
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    if (result != null) {
-      setState(() => _amountMinor = result);
-    }
-  }
-
-  InputDecoration _fieldDecoration(ThemeData theme, {required IconData icon}) {
-    final isDark = theme.brightness == Brightness.dark;
-    return InputDecoration(
-      filled: true,
-      fillColor: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      prefixIcon: Container(
-        margin: const EdgeInsets.only(left: 12, right: 10),
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.neon.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Icon(icon, color: AppColors.neon, size: 20),
-      ),
-      prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: theme.dividerColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: AppColors.neon.withValues(alpha: 0.5),
-          width: 1.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _label(String t) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return Text(
-      t,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
-      ),
-    );
+    if (result != null) setState(() => _amountMinor = result);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return BlocListener<TransactionBloc, TransactionState>(
       listenWhen: (p, c) => p.addSuccess != c.addSuccess,
@@ -317,150 +107,71 @@ class _AddIncomePageState extends State<AddIncomePage> {
                     icon: Icons.close_rounded,
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
-                  const Spacer(),
-                  Text(
-                    'New Income',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
+                  // One Expanded, not two Spacers around a bare Text:
+                  // at a large system font the title took its full
+                  // single-line width and pushed the close button off the
+                  // left (audit M12).
+                  Expanded(
+                    child: Text(
+                      'New Income',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   const SizedBox(width: 44),
                 ],
               ),
               const SizedBox(height: 24),
-              InkWell(
-                borderRadius: BorderRadius.circular(24),
+              AmountDisplay(
+                amountMinor: _amountMinor,
                 onTap: _openAmountSheet,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 30,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.neon.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: AppColors.neon.withValues(alpha: 0.1),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'Income Amount',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: isDark
-                              ? AppColors.textOnDarkMuted
-                              : AppColors.textOnLightMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'PKR',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              color: isDark
-                                  ? AppColors.textOnDarkMuted
-                                  : AppColors.textOnLightMuted,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            Money.format(_amountMinor),
-                            style: theme.textTheme.displaySmall?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.neon,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                label: 'Amount',
               ),
               const SizedBox(height: 24),
-              _label('Source / Title'),
+              FieldLabel('Source / Title'),
               const SizedBox(height: 10),
               TextField(
                 controller: _merchantCtrl,
-                decoration: _fieldDecoration(theme, icon: Icons.source_rounded),
+                decoration: fynxFieldDecoration(
+                  theme,
+                  icon: Icons.source_rounded,
+                ),
               ),
               const SizedBox(height: 20),
-              _label('Category'),
+              FieldLabel('Category'),
               const SizedBox(height: 10),
               BlocBuilder<CategoryBloc, CategoryState>(
-                builder: (context, state) {
-                  // Filter for income categories
-                  var categories = state.categories
-                      .where((c) => c.type == CategoryType.income)
-                      .toList();
-
-                  if (categories.isEmpty) {
-                    return const Center(
-                      child: Text("No income categories found."),
-                    );
-                  }
-
-                  if (!categories.any((c) => c.name == _selectedCategory)) {
-                    // _selectedCategory = categories.first.name;
-                  }
-
-                  return InputDecorator(
-                    decoration: _fieldDecoration(
-                      theme,
-                      icon: Icons.category_rounded,
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value:
-                            categories.any((c) => c.name == _selectedCategory)
-                            ? _selectedCategory
-                            : categories.first.name,
-                        isExpanded: true,
-                        icon: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: isDark
-                              ? AppColors.textOnDarkMuted
-                              : AppColors.textOnLightMuted,
-                        ),
-                        onChanged: (v) => setState(
-                          () => _selectedCategory = v ?? _selectedCategory,
-                        ),
-                        items: categories
-                            .map(
-                              (c) => DropdownMenuItem(
-                                value: c.name,
-                                child: Text(
-                                  c.name,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                  );
-                },
+                builder: (context, state) => CategoryPicker(
+                  names: [for (final c in state.categories) c.name],
+                  status: switch (state.status) {
+                    CategoryStatus.error => CategoryPickerStatus.failed,
+                    CategoryStatus.loaded => CategoryPickerStatus.ready,
+                    _ => CategoryPickerStatus.loading,
+                  },
+                  errorMessage: state.errorMessage,
+                  onRetry: () => context.read<CategoryBloc>().add(
+                    LoadCategoriesRequested(),
+                  ),
+                  selected: _selectedCategory,
+                  icon: Icons.category_rounded,
+                  onChanged: (name) => setState(() => _selectedCategory = name),
+                ),
               ),
               const SizedBox(height: 20),
-              _label('Date'),
+              FieldLabel('Date'),
               const SizedBox(height: 10),
               InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: _pickDate,
                 child: InputDecorator(
-                  decoration: _fieldDecoration(
+                  decoration: fynxFieldDecoration(
                     theme,
                     icon: Icons.calendar_today_rounded,
                   ),
                   child: Text(
-                    _dateLabel(_selectedDate),
+                    transactionDateLabel(_selectedDate),
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -468,22 +179,13 @@ class _AddIncomePageState extends State<AddIncomePage> {
                 ),
               ),
               const SizedBox(height: 20),
-              _label('Deposit To'),
+              FieldLabel('Deposit To'),
               const SizedBox(height: 12),
-              _PaymentTabs(
+              PaymentMethodTabs(
+                options: const ['Cash', 'Bank', 'Digital'],
+
                 value: _paymentMethod,
                 onChanged: (v) => setState(() => _paymentMethod = v),
-              ),
-              const SizedBox(height: 20),
-              _label('Notes (Optional)'),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _notesCtrl,
-                maxLines: 3,
-                decoration: _fieldDecoration(
-                  theme,
-                  icon: Icons.note_alt_rounded,
-                ),
               ),
               const SizedBox(height: 32),
               BlocBuilder<TransactionBloc, TransactionState>(
@@ -524,72 +226,6 @@ class _AddIncomePageState extends State<AddIncomePage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _PaymentTabs extends StatelessWidget {
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  const _PaymentTabs({required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    const options = ['Cash', 'Bank', 'Digital'];
-
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: Row(
-        children: options.map((opt) {
-          final selected = opt == value;
-          return Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => onChanged(opt),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: selected ? (theme.cardSurface) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: selected && !isDark
-                      ? [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Center(
-                  child: Text(
-                    opt,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: selected
-                          ? (isDark
-                                ? AppColors.neon
-                                : theme.textTheme.bodyLarge?.color)
-                          : (isDark
-                                ? AppColors.textOnDarkMuted
-                                : AppColors.textOnLightMuted),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
       ),
     );
   }
