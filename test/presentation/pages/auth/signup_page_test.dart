@@ -244,10 +244,29 @@ void main() {
   });
 
   group('accessibility and layout', () {
-    testWidgets('both password toggles say what they do', (tester) async {
+    testWidgets('both password toggles say which field they belong to', (
+      tester,
+    ) async {
       await pumpSignup(tester);
 
-      expect(find.byTooltip('Show password'), findsNWidgets(2));
+      // Two toggles on one screen, so "Show password" twice would leave a
+      // screen reader with two controls of the same name and no way to tell
+      // which field either one reveals. Each names its own field.
+      expect(find.byTooltip('Show password'), findsOneWidget);
+      expect(find.byTooltip('Show confirm password'), findsOneWidget);
+    });
+
+    testWidgets('a toggle reveals only its own field', (tester) async {
+      await pumpSignup(tester);
+
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+
+      // The one that was tapped flipped; the other did not. The two used to
+      // be driven by two booleans on the page, which the shared field now
+      // owns one apiece.
+      expect(find.byTooltip('Hide password'), findsOneWidget);
+      expect(find.byTooltip('Show confirm password'), findsOneWidget);
     });
 
     testWidgets('fits a small phone at twice the font size', (tester) async {

@@ -15,6 +15,7 @@ import '../presentation/pages/analytics/analytics_page.dart';
 import '../presentation/pages/auth/forgot_password_page.dart';
 import '../presentation/pages/auth/login_page.dart';
 import '../presentation/pages/auth/signup_page.dart';
+import '../presentation/pages/auth/verify_email_page.dart';
 import '../presentation/pages/balance/balance_page.dart';
 import '../presentation/pages/budget/budget_planner_page.dart';
 import '../presentation/pages/chat/chat_page.dart';
