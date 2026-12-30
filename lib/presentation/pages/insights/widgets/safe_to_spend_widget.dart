@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../domain/entities/budget.dart';
+import '../../../widgets/account_currency.dart';
 
 /// "How much can I spend today without breaking my budgets" — total
 /// remaining budget across every category, divided by the days left in the
@@ -60,13 +60,23 @@ class SafeToSpendWidget extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             )
           else
-            _content(theme),
+            _Figures(budgets: budgets),
         ],
       ),
     );
   }
+}
 
-  Widget _content(ThemeData theme) {
+/// A widget class rather than a `Widget _content()` helper, so it rebuilds on
+/// its own and can read the account's currency from the tree (CLAUDE.md §10).
+class _Figures extends StatelessWidget {
+  const _Figures({required this.budgets});
+
+  final List<BudgetEntity> budgets;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final now = DateTime.now();
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final daysLeft = (daysInMonth - now.day + 1).clamp(1, daysInMonth);
@@ -106,13 +116,13 @@ class SafeToSpendWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${Money.format(safePerDayMinor)} PKR / day',
+          '${context.money(safePerDayMinor)} / day',
           style: theme.textTheme.headlineMedium?.copyWith(
             fontWeight: FontWeight.w900,
           ),
         ),
         Text(
-          '${Money.format(totalRemainingMinor)} PKR left across '
+          '${context.money(totalRemainingMinor)} left across '
           '${budgets.length} budget${budgets.length == 1 ? '' : 's'}, '
           '$daysLeft day${daysLeft == 1 ? '' : 's'} remaining this month',
           style: theme.textTheme.bodySmall,

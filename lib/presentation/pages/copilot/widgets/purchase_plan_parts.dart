@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/theme_surfaces.dart';
-import '../../../../core/money/money.dart';
 import '../../../../domain/entities/savings_plan.dart';
+import '../../../widgets/account_currency.dart';
 
 class PlanTimeline extends StatelessWidget {
   const PlanTimeline({super.key, required this.plan});
@@ -107,7 +107,7 @@ class PlanTargets extends StatelessWidget {
           Expanded(
             child: _TargetCard(
               title: 'DAILY TARGET',
-              value: '${Money.format(daily)} PKR',
+              value: context.money(daily),
               icon: Icons.calendar_today_rounded,
               accent: AppColors.neon,
             ),
@@ -116,7 +116,7 @@ class PlanTargets extends StatelessWidget {
           Expanded(
             child: _TargetCard(
               title: 'WEEKLY GOAL',
-              value: '${Money.format(weekly)} PKR',
+              value: context.money(weekly),
               icon: Icons.checklist_rounded,
               accent: Colors.orangeAccent,
             ),

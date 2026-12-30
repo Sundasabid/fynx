@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/theme_surfaces.dart';
-import '../../../../core/money/money.dart';
 import '../../../../core/widgets/penny_icon_button.dart';
 import '../../../../domain/entities/planned_purchase.dart';
 import '../../../../domain/entities/savings_plan.dart';
 import 'purchase_plan_parts.dart';
+import '../../../widgets/account_currency.dart';
 
 /// The savings plan for one purchase.
 ///
@@ -116,7 +116,7 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          '${Money.format(amountMinor)} PKR Target',
+          '${context.money(amountMinor)} Target',
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 16,

@@ -4,6 +4,7 @@ import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
+import '../../../widgets/account_currency.dart';
 
 class ForecastChart extends StatelessWidget {
   /// Both in minor units (paise). The chart converts to major units at
@@ -132,7 +133,7 @@ class ForecastChart extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: Text(
-                    'Est. ${Money.format(projectedMonthEndMinor)} PKR',
+                    'Est. ${context.money(projectedMonthEndMinor)}',
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -264,7 +265,8 @@ class ForecastChart extends StatelessWidget {
                         final isActual = barSpot.barIndex == 0;
                         final label = isActual ? 'Actual' : 'Projected';
                         return LineTooltipItem(
-                          '$label\nDay ${barSpot.x.toInt() + 1}: ${barSpot.y.round()} PKR',
+                          '$label\nDay ${barSpot.x.toInt() + 1}: '
+                          '${context.money(Money.fromMajor(barSpot.y))}',
                           TextStyle(
                             color: isActual ? AppColors.neon : Colors.white70,
                             fontWeight: FontWeight.bold,
@@ -297,8 +299,8 @@ class ForecastChart extends StatelessWidget {
                   child: Text(
                     runningTotalMinor > 0
                         ? 'Based on your recent habits, you are on track to '
-                              'spend ~${Money.format(projectedMonthEndMinor)} '
-                              'PKR by the end of this month.'
+                              'spend ~${context.money(projectedMonthEndMinor)} '
+                              'by the end of this month.'
                         : 'Fynx needs a few more transactions to build a reliable spending forecast.',
                     style: const TextStyle(
                       fontSize: 11,

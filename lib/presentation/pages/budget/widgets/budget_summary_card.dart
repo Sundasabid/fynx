@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
+import '../../../widgets/account_currency.dart';
 
 /// The green card at the top of the budget screen: what is left across every
 /// category, against the limit and the month's income.
@@ -58,9 +59,9 @@ class BudgetSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              const Text(
-                'PKR',
-                style: TextStyle(
+              Text(
+                context.currencyCode,
+                style: const TextStyle(
                   color: Colors.white70,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,

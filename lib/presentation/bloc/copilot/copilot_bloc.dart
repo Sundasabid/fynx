@@ -11,6 +11,7 @@ import '../../../domain/repositories/auth_repository.dart';
 import '../transaction_bloc.dart';
 import 'copilot_event.dart';
 import 'copilot_state.dart';
+import '../../../domain/entities/user.dart';
 import 'package:uuid/uuid.dart';
 import 'package:penny/core/money/money.dart';
 
@@ -20,6 +21,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   final CopilotRepository copilotRepository;
   final AuthRepository authRepository;
   StreamSubscription? _txSub;
+  StreamSubscription<UserEntity>? _userSub;
+
+  /// The code the amounts in the AI prompt are written in.
+  ///
+  /// The prompt said `PKR` whatever currency the account was set to, so the
+  /// model was told the wrong unit for the person's own money and answered
+  /// in it (audit H18).
+  String _currencyCode = 'PKR';
 
   /// Guards the accept/complete round trip. Bloc processes events
   /// concurrently by default, so a double-tap would otherwise fire two
@@ -41,6 +50,10 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     on<CompleteChallenge>(_onCompleteChallenge);
     on<GenerateNewChallenge>(_onGenerateChallenge);
 
+    _userSub = authRepository.user.listen((user) {
+      _currencyCode = user.currency ?? 'PKR';
+    });
+
     // Reactive: re-calculate when transactions change
     _txSub = transactionBloc.stream.listen((txState) {
       if (!txState.isLoading) {
@@ -54,6 +67,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   @override
   Future<void> close() {
     _txSub?.cancel();
+    _userSub?.cancel();
     return super.close();
   }
 
@@ -151,7 +165,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       ..sort((a, b) => b.value.compareTo(a.value));
     final topCats = catSummary
         .take(6)
-        .map((e) => '${e.key}: ${Money.format(e.value)} PKR')
+        .map((e) => '${e.key}: ${Money.format(e.value)} $_currencyCode')
         .join(', ');
 
     final daysUntil = event.targetDate.difference(DateTime.now()).inDays;
@@ -165,7 +179,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       amountMinor: event.amountMinor,
       targetDate: event.targetDate,
       financialSummary:
-          'Balance: ${Money.format(balanceMinor)} PKR. '
+          'Balance: ${Money.format(balanceMinor)} $_currencyCode. '
           'Monthly categories: $topCats. '
           'Days until target: $daysUntil.',
     );
@@ -337,7 +351,7 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     }
     final summary = catSpend.entries
         .take(5)
-        .map((e) => '${e.key}: ${Money.format(e.value)} PKR')
+        .map((e) => '${e.key}: ${Money.format(e.value)} $_currencyCode')
         .join(', ');
 
     final generated = await chatRepository.generateWeeklyChallenge(
@@ -394,9 +408,10 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
   PennyChallenge _fallbackChallenge() {
     const fallbacks = [
       (
-        title: 'The 500 PKR Rule',
-        description:
-            'Wait 24 hours before any non-essential purchase over 500 PKR this week.',
+        // No figure: this is a canned fallback, and the app has no business
+        // naming a threshold in a currency it has not been told (H18).
+        title: 'The 24-Hour Rule',
+        description: 'Wait a day before any non-essential purchase this week.',
       ),
       (
         title: 'Subscription Review',

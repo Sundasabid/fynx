@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
+import '../../../widgets/account_currency.dart';
 
 /// This-period vs. previous-period expense total, with a delta indicator.
 class SpendingComparison extends StatelessWidget {
@@ -54,7 +54,7 @@ class SpendingComparison extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            '${Money.format(comparison.currentMinor)} PKR',
+            context.money(comparison.currentMinor),
             style: theme.textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w900,
             ),

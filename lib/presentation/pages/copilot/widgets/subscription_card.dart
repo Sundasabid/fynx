@@ -4,6 +4,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../bloc/copilot/copilot_state.dart';
+import '../../../widgets/account_currency.dart';
 
 class SubscriptionCard extends StatelessWidget {
   final List<DetectedSubscription> subscriptions;
@@ -95,7 +96,7 @@ class SubscriptionCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '${Money.format(totalFixedCostsMinor)} PKR/avg',
+                    '${context.money(totalFixedCostsMinor)}/avg',
                     style: TextStyle(
                       color: AppColors.info,
                       fontSize: 11,
@@ -182,7 +183,7 @@ class _SubscriptionRow extends StatelessWidget {
             ),
           ),
           Text(
-            '~${Money.format(subscription.avgAmountMinor)} PKR',
+            '~${context.money(subscription.avgAmountMinor)}',
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 14,

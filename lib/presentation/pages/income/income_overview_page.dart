@@ -11,10 +11,9 @@ import '../../bloc/transaction_state.dart';
 import '../../../core/widgets/transaction_item.dart';
 import 'widgets/income_total_card.dart';
 
-import '../../bloc/auth/auth_bloc.dart';
-import '../../../core/utils/currency_helper.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import '../../widgets/account_currency.dart';
 
 class IncomeOverviewPage extends StatefulWidget {
   const IncomeOverviewPage({super.key});
@@ -54,10 +53,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final userCurrency = context.select(
-      (AuthBloc bloc) => bloc.state.user.currency ?? 'PKR',
-    );
-    final symbol = CurrencyHelper.getSymbol(userCurrency);
+    final symbol = context.currencySymbol;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,

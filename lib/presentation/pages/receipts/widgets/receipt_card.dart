@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
-import '../../../../core/money/money.dart';
 import '../../../../core/utils/local_dates.dart';
 import '../../../../domain/entities/receipt.dart';
 import '../../../widgets/receipts/receipt_photo.dart';
+import '../../../widgets/account_currency.dart';
 
 /// One receipt in the gallery grid: its photo, who it was with, and what it
 /// came to.
@@ -104,7 +104,7 @@ class ReceiptCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      '${Money.format(receipt.amountMinor)} PKR',
+                      context.money(receipt.amountMinor),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(

@@ -5,6 +5,9 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/insight_engine.dart';
 import '../../../domain/entities/insight.dart';
 import '../../../domain/entities/transaction.dart';
+import '../../../core/utils/currency_helper.dart';
+import '../../../domain/entities/user.dart';
+import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../transaction_bloc.dart';
 import 'insight_event.dart';
@@ -14,20 +17,36 @@ import 'package:penny/core/money/money.dart';
 class InsightBloc extends Bloc<InsightEvent, InsightState> {
   final TransactionBloc transactionBloc;
   final ChatRepository chatRepository;
+  final AuthRepository authRepository;
 
   StreamSubscription? _transactionSubscription;
+  StreamSubscription<UserEntity>? _userSubscription;
+
+  /// The currency the generated sentences are written in.
+  ///
+  /// Kept here rather than read at each use because this bloc also
+  /// regenerates on its own when a transaction lands, with no widget and no
+  /// context in sight (audit H18).
+  String _currencySymbol = CurrencyHelper.getSymbol('PKR');
   DateTime? _lastAiUpdateDate;
   int _lastTransactionCount = 0;
   final Set<String> _dismissedIds = {};
   final Set<String> _notifiedIds =
       {}; // Track which high-priority insights we've already alerted on
 
-  InsightBloc({required this.transactionBloc, required this.chatRepository})
-    : super(InsightInitial()) {
+  InsightBloc({
+    required this.transactionBloc,
+    required this.chatRepository,
+    required this.authRepository,
+  }) : super(InsightInitial()) {
     on<GenerateInsightsRequested>(_onGenerateInsights);
     on<DismissInsightRequested>(_onDismissInsight);
     on<ClearPendingAlertRequested>(_onClearPendingAlert);
     on<ClearAllAlertsRequested>(_onClearAllAlerts);
+
+    _userSubscription = authRepository.user.listen((user) {
+      _currencySymbol = CurrencyHelper.getSymbol(user.currency ?? 'PKR');
+    });
 
     // Make it Reactive: Listen to TransactionBloc
     _transactionSubscription = transactionBloc.stream.listen((
@@ -47,6 +66,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
   @override
   Future<void> close() {
     _transactionSubscription?.cancel();
+    _userSubscription?.cancel();
     return super.close();
   }
 
@@ -103,6 +123,7 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
       localInsights = await InsightEngine.generateOffThread(
         transactions: transactions,
         currentMonth: event.month,
+        currencySymbol: _currencySymbol,
       );
     } catch (error) {
       AppLogger.error('insights', 'the engine failed', error);

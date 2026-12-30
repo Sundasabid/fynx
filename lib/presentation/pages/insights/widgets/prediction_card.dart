@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
 import '../../../../domain/entities/transaction.dart';
+import '../../../widgets/account_currency.dart';
 
 /// Always-available month-end spending projection — unlike the generic
 /// insight feed's "Month-End Projection" entry (only appears when the
@@ -64,7 +64,7 @@ class PredictionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${Money.format(projectedMinor)} PKR',
+            context.money(projectedMinor),
             style: theme.textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w900,
             ),
@@ -84,7 +84,7 @@ class PredictionCard extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    '${Money.format(diffMinor!.abs())} PKR '
+                    '${context.money(diffMinor!.abs())} '
                     '${isOverBaseline ? 'above' : 'below'} your recent '
                     '3-month average',
                     style: theme.textTheme.labelSmall?.copyWith(

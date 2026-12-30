@@ -3,10 +3,10 @@ import 'package:shimmer/shimmer.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
-import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../domain/entities/planned_purchase.dart';
+import '../../../widgets/account_currency.dart';
 
 class PurchasePlannerCard extends StatelessWidget {
   final PlannedPurchase purchase;
@@ -74,7 +74,7 @@ class PurchasePlannerCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${Money.format(purchase.amountMinor)} PKR • '
+                      '${context.money(purchase.amountMinor)} • '
                       '${daysLeft > 0 ? "$daysLeft days remaining" : "Goal reached!"}',
                       style: const TextStyle(
                         fontSize: 12,

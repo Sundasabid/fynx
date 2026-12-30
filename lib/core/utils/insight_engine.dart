@@ -9,7 +9,26 @@ class InsightEngine {
   final List<TransactionEntity> transactions;
   final DateTime currentMonth;
 
-  InsightEngine({required this.transactions, required this.currentMonth});
+  /// The symbol of the currency the account keeps its money in.
+  ///
+  /// These sentences are read by the person about their own money, and they
+  /// used to say `PKR` whatever currency Settings had been set to (audit
+  /// H18). Passed in rather than read here: this is pure Dart and part of it
+  /// runs on another isolate, so it cannot reach a bloc.
+  final String currencySymbol;
+
+  InsightEngine({
+    required this.transactions,
+    required this.currentMonth,
+    required this.currencySymbol,
+  });
+
+  /// [amountMinor] in the account's currency.
+  String _money(int amountMinor, {bool showDecimals = true}) => Money.format(
+    amountMinor,
+    symbol: currencySymbol,
+    showDecimals: showDecimals,
+  );
 
   /// The same insights, worked out on another isolate (audit M8).
   ///
@@ -27,6 +46,7 @@ class InsightEngine {
   static Future<List<InsightEntity>> generateOffThread({
     required List<TransactionEntity> transactions,
     required DateTime currentMonth,
+    required String currencySymbol,
   }) {
     // Nothing to send and nothing to do. Worth the check: an isolate for an
     // empty list is pure overhead, and this is the state a new account is in.
@@ -38,6 +58,7 @@ class InsightEngine {
       () => InsightEngine(
         transactions: transactions,
         currentMonth: currentMonth,
+        currencySymbol: currencySymbol,
       ).generateInsights(),
     );
   }
@@ -124,8 +145,8 @@ class InsightEngine {
           title: 'Month-End Projection',
           description:
               'At your current pace, you\'ll spend '
-              '${Money.format(projectedTotalMinor)} PKR by month-end, which '
-              'is ${Money.format(diffMinor)} PKR above your average.',
+              '${_money(projectedTotalMinor)} by month-end, which '
+              'is ${_money(diffMinor)} above your average.',
           type: InsightType.projection,
           impact: InsightImpact.warning,
           priority: InsightPriority.medium,
@@ -161,8 +182,8 @@ class InsightEngine {
         title: 'Activity Overview',
         description:
             'In ${_monthName(analysisMonth)}, you tracked '
-            '${Money.format(totalOutMinor)} PKR in expenses and '
-            '${Money.format(totalInMinor)} PKR in income.',
+            '${_money(totalOutMinor)} in expenses and '
+            '${_money(totalInMinor)} in income.',
         type: InsightType.tip,
         impact: InsightImpact.positive,
         priority: InsightPriority.low,
@@ -417,7 +438,7 @@ class InsightEngine {
         title: 'Financial Runway Alert',
         description:
             'At your current spending rate of '
-            '${Money.format(dailyAvgMinor)} PKR/day, your funds will last '
+            '${_money(dailyAvgMinor)}/day, your funds will last '
             'until ${runoutDate.day} ${_monthName(runoutDate)}'
             '${now.year != runoutDate.year ? " ${runoutDate.year}" : ""}.',
         type: InsightType.projection,
@@ -463,7 +484,7 @@ class InsightEngine {
             title: 'Savings Milestone Reached!',
             description:
                 'Congratulations! You\'ve officially saved over '
-                '${Money.format(targetMinor, showDecimals: false)} PKR. '
+                '${_money(targetMinor, showDecimals: false)}. '
                 'You\'re building a solid financial future.',
             type: InsightType.tip,
             impact: InsightImpact.positive,
@@ -494,7 +515,7 @@ class InsightEngine {
             id: 'large_expense_${tx.id}',
             title: 'Significant Single Expense',
             description:
-                'Your payment of ${Money.format(tx.amountMinor)} PKR at '
+                'Your payment of ${_money(tx.amountMinor)} at '
                 '${tx.merchant} represents a large portion of your typical '
                 'monthly spending.',
             type: InsightType.anomaly,

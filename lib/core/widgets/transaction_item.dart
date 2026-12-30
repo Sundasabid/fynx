@@ -1,14 +1,12 @@
 // lib/src/core/widgets/transaction_item.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:penny/core/money/money.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
 import '../../config/themes/theme_surfaces.dart';
-import '../../presentation/bloc/auth/auth_bloc.dart';
-import '../utils/currency_helper.dart';
 import '../utils/local_dates.dart';
+import '../../presentation/widgets/account_currency.dart';
 
 class TransactionItem extends StatelessWidget {
   final TransactionEntity tx;
@@ -20,10 +18,7 @@ class TransactionItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final userCurrency = context.select(
-      (AuthBloc bloc) => bloc.state.user.currency ?? 'PKR',
-    );
-    final symbol = CurrencyHelper.getSymbol(userCurrency);
+    final symbol = context.currencySymbol;
 
     final isIncome = tx.isIncome;
     final amountPrefix = isIncome ? '+' : '-';

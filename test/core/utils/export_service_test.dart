@@ -87,6 +87,7 @@ void main() {
               expenseMinor: 2000000,
             ),
           ],
+          currencyCode: 'PKR',
         );
 
         expect(csv, contains('Category Breakdown'));

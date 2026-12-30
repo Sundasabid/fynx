@@ -20,6 +20,8 @@ import 'package:penny/presentation/pages/receipts/receipts_gallery_page.dart';
 import 'package:penny/presentation/pages/receipts/widgets/receipt_card.dart';
 
 import '../../../support/pump_screen.dart';
+import '../../../support/account.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 
 class _ReceiptBloc extends MockBloc<ReceiptEvent, ReceiptState>
     implements ReceiptBloc {}
@@ -88,6 +90,9 @@ void main() {
         providers: [
           BlocProvider<ReceiptBloc>.value(value: receipts),
           RepositoryProvider<ReceiptRepository>.value(value: repository),
+          // Every amount is labelled with the account's own currency
+          // (audit H18).
+          BlocProvider<AuthBloc>.value(value: signedInAccount()),
         ],
         child: const ReceiptsGalleryPage(),
       ),
@@ -110,7 +115,7 @@ void main() {
       expect(find.text('Receipts loaded'), findsOneWidget);
       expect(find.text('20+'), findsOneWidget);
       expect(find.text('Spend loaded'), findsOneWidget);
-      expect(find.text('20,000.00+ PKR'), findsOneWidget);
+      expect(find.text('₨20,000.00+'), findsOneWidget);
       // The old header called this the total spend outright.
       expect(find.text('Total Spend'), findsNothing);
     });
@@ -128,7 +133,7 @@ void main() {
       expect(find.text('Receipts'), findsWidgets); // title and stat
       expect(find.text('2'), findsOneWidget);
       expect(find.text('Total spend'), findsOneWidget);
-      expect(find.text('1,500.00 PKR'), findsOneWidget);
+      expect(find.text('₨1,500.00'), findsOneWidget);
       expect(find.text('2+'), findsNothing);
     });
 
@@ -163,7 +168,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(ReceiptCard),
-          matching: find.text('1,250.50 PKR'),
+          matching: find.text('₨1,250.50'),
         ),
         findsOneWidget,
       );

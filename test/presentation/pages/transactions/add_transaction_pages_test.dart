@@ -18,6 +18,8 @@ import 'package:penny/presentation/pages/add_expense.dart';
 import 'package:penny/presentation/pages/income/add_income_page.dart';
 
 import '../../../support/pump_screen.dart';
+import '../../../support/account.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 
 class _TransactionBloc extends MockBloc<TransactionEvent, TransactionState>
     implements TransactionBloc {}
@@ -92,6 +94,9 @@ Future<_Pumped> _pump(
       providers: [
         BlocProvider<TransactionBloc>.value(value: transactions),
         BlocProvider<CategoryBloc>.value(value: categoryBloc),
+        // Every amount is labelled with the account's own currency
+        // (audit H18).
+        BlocProvider<AuthBloc>.value(value: signedInAccount()),
       ],
       child: app,
     ),

@@ -6,6 +6,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/utils/analytics_aggregator.dart';
+import '../../../widgets/account_currency.dart';
 
 /// Income vs. expense grouped bars, one pair per month — same card
 /// convention as `forecast_chart.dart` so this reads as the same visual
@@ -138,7 +139,8 @@ class MonthlyTrendsChart extends StatelessWidget {
                       getTooltipItem: (group, groupIndex, rod, rodIndex) {
                         final label = rodIndex == 0 ? 'Income' : 'Expense';
                         return BarTooltipItem(
-                          '$label\n${rod.toY.round()} PKR',
+                          '$label\n'
+                          '${context.money(Money.fromMajor(rod.toY))}',
                           const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,

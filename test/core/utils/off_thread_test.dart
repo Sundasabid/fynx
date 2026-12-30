@@ -35,6 +35,7 @@ void main() {
         transactions: sample,
         start: DateTime.now().subtract(const Duration(days: 30)),
         end: DateTime.now(),
+        currencyCode: 'PKR',
       ),
     );
 
@@ -58,6 +59,7 @@ void main() {
       final insights = await InsightEngine.generateOffThread(
         transactions: txns(60),
         currentMonth: DateTime.now(),
+        currencySymbol: r'$',
       );
 
       expect(insights, isNotEmpty);
@@ -70,10 +72,12 @@ void main() {
       final offThread = await InsightEngine.generateOffThread(
         transactions: sample,
         currentMonth: month,
+        currencySymbol: r'$',
       );
       final onThread = InsightEngine(
         transactions: sample,
         currentMonth: month,
+        currencySymbol: r'$',
       ).generateInsights();
 
       expect(offThread.map((i) => i.id), onThread.map((i) => i.id));
@@ -85,6 +89,7 @@ void main() {
       final insights = await InsightEngine.generateOffThread(
         transactions: const [],
         currentMonth: DateTime.now(),
+        currencySymbol: r'$',
       );
 
       expect(insights, isEmpty);

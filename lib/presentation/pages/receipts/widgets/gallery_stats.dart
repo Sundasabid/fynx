@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/money/money.dart';
+import '../../../widgets/account_currency.dart';
 
 /// What the gallery has loaded: how many receipts, and what they come to.
 ///
@@ -50,13 +51,13 @@ class GalleryStats extends StatelessWidget {
           Expanded(
             child: _StatCard(
               title: hasMore ? 'Spend loaded' : 'Total spend',
-              value: '${Money.format(totalMinor)}$more PKR',
+              value: '${context.money(totalMinor)}$more',
               icon: Icons.payments_rounded,
               highlight: true,
               semanticValue: hasMore
-                  ? '${Money.format(totalMinor)} rupees across the receipts '
+                  ? '${context.money(totalMinor)} across the receipts '
                         'loaded so far, with more to load'
-                  : '${Money.format(totalMinor)} rupees in total',
+                  : '${context.money(totalMinor)} in total',
             ),
           ),
         ],

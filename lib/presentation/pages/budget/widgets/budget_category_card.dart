@@ -4,6 +4,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
 import '../../../../domain/entities/budget.dart';
+import '../../../widgets/account_currency.dart';
 
 /// One category's budget: how much of it is gone, and a way to remove it.
 ///
@@ -92,7 +93,7 @@ class BudgetCategoryCard extends StatelessWidget {
                 text: TextSpan(
                   children: [
                     TextSpan(
-                      text: 'PKR ${Money.format(budget.spentMinor)} ',
+                      text: '${context.money(budget.spentMinor)} ',
                       style: TextStyle(
                         color: isDark ? Colors.white : AppColors.textOnLight,
                         fontWeight: FontWeight.w800,

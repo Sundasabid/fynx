@@ -9,10 +9,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/money/money.dart';
+import 'package:penny/core/utils/currency_helper.dart';
 import 'package:penny/domain/entities/planned_purchase.dart';
 import 'package:penny/presentation/pages/copilot/widgets/purchase_plan_view.dart';
 
 import '../../../support/pump_screen.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
+import '../../../support/account.dart';
 
 PlannedPurchase purchase({
   String? advice,
@@ -40,7 +44,15 @@ void main() {
   }) async {
     await pumpScreen(
       tester,
-      PurchasePlanView(purchase: subject, now: now ?? DateTime(2026, 12, 1)),
+      BlocProvider<AuthBloc>.value(
+        // Every figure on the screen is labelled with the account's own
+        // currency, which this is where the app keeps (audit H18).
+        value: signedInAccount(),
+        child: PurchasePlanView(
+          purchase: subject,
+          now: now ?? DateTime(2026, 12, 1),
+        ),
+      ),
       textScale: textScale,
       size: size,
       brightness: brightness,
@@ -53,17 +65,20 @@ void main() {
   ) async {
     await pump(tester, purchase(advice: 'Cut dining out.'));
 
-    // 30,000 over the 30 days to the target. It used to say 0 PKR, because
-    // it looked for a DAILY_TARGET: line the server never sends.
+    // 30,000 over the 30 days to the target. It used to say 0, because it
+    // looked for a DAILY_TARGET: line the server never sends. The symbol is
+    // the account's own, not a hardcoded PKR (audit H18).
+    final rupee = CurrencyHelper.getSymbol('PKR');
     expect(
-      find.text('${Money.format(Money.fromMajor(1000))} PKR'),
+      find.text(Money.format(Money.fromMajor(1000), symbol: rupee)),
       findsOneWidget,
     );
     expect(
-      find.text('${Money.format(Money.fromMajor(7000))} PKR'),
+      find.text(Money.format(Money.fromMajor(7000), symbol: rupee)),
       findsOneWidget,
     );
-    expect(find.text('0 PKR'), findsNothing);
+    expect(find.textContaining('PKR'), findsNothing);
+    expect(find.text('${rupee}0'), findsNothing);
     expectNoOverflow(tester);
   });
 

@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../config/themes/app_dimens.dart';
-import '../../../core/utils/currency_helper.dart';
 import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../domain/entities/transaction.dart';
-import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/category/category_state.dart';
 import '../../bloc/transaction_bloc.dart';
@@ -20,6 +18,7 @@ import 'widgets/cash_flow_chart.dart';
 import 'widgets/financial_highlights.dart';
 import 'widgets/safe_to_spend_card.dart';
 import 'widgets/top_spending_list.dart';
+import '../../widgets/account_currency.dart';
 
 /// What the user has, what is spoken for, and what is left.
 class BalancePage extends StatefulWidget {
@@ -97,9 +96,7 @@ class _Overview extends StatelessWidget {
           now: DateTime.now(),
           lockedInVaultsMinor: vaultState.totalSavedInVaultsMinor,
         );
-        final symbol = CurrencyHelper.getSymbol(
-          context.select((AuthBloc bloc) => bloc.state.user.currency ?? 'PKR'),
-        );
+        final symbol = context.currencySymbol;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),

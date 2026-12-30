@@ -24,6 +24,8 @@ import 'package:penny/presentation/bloc/receipt/receipt_state.dart';
 import 'package:penny/presentation/pages/receipts/receipt_detail_page.dart';
 
 import '../../../support/pump_screen.dart';
+import '../../../support/account.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 
 class _DetailCubit extends MockCubit<ReceiptDetailState>
     implements ReceiptDetailCubit {}
@@ -77,6 +79,9 @@ void main() {
           BlocProvider<ReceiptDetailCubit>.value(value: detail),
           BlocProvider<ReceiptBloc>.value(value: receipts),
           RepositoryProvider<ReceiptRepository>.value(value: repository),
+          // Every amount is labelled with the account's own currency
+          // (audit H18).
+          BlocProvider<AuthBloc>.value(value: signedInAccount()),
         ],
         child: const ReceiptDetailScreen(),
       ),
@@ -99,7 +104,7 @@ void main() {
     await pump(tester, ReceiptDetailState(isLoading: false, receipt: _receipt));
 
     expect(find.text('IMTIAZ'), findsOneWidget);
-    expect(find.text('1,250.50 PKR'), findsOneWidget);
+    expect(find.text('₨1,250.50'), findsOneWidget);
     expect(find.text('GROCERIES'), findsOneWidget);
     expectNoOverflow(tester);
   });
@@ -215,7 +220,7 @@ void main() {
       () => repository.readReceiptImage('receipts/images/abc.jpg'),
     ).called(1);
     expect(find.bySemanticsLabel('Receipt photo unavailable'), findsOneWidget);
-    expect(find.text('1,250.50 PKR'), findsOneWidget);
+    expect(find.text('₨1,250.50'), findsOneWidget);
   });
 
   testWidgets('a photo that does arrive is drawn', (tester) async {

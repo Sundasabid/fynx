@@ -56,6 +56,7 @@ class ExportService {
   static String analyticsSummaryCsv({
     required List<CategoryTotal> categoryTotals,
     required List<MonthlyTotal> monthlyTotals,
+    required String currencyCode,
   }) {
     final rows = <List<dynamic>>[
       ['Category Breakdown'],
@@ -82,6 +83,7 @@ class ExportService {
     required List<TransactionEntity> transactions,
     required DateTime start,
     required DateTime end,
+    required String currencyCode,
   }) async {
     final doc = pw.Document();
     final totalIncomeMinor = transactions
@@ -96,9 +98,11 @@ class ExportService {
         header: (context) => _pdfHeader('Transaction History', start, end),
         build: (context) => [
           _pdfSummaryRow({
-            'Total Income': '${Money.format(totalIncomeMinor)} PKR',
-            'Total Expense': '${Money.format(totalExpenseMinor)} PKR',
-            'Net': '${Money.format(totalIncomeMinor - totalExpenseMinor)} PKR',
+            'Total Income': '${Money.format(totalIncomeMinor)} $currencyCode',
+            'Total Expense': '${Money.format(totalExpenseMinor)} $currencyCode',
+            'Net':
+                '${Money.format(totalIncomeMinor - totalExpenseMinor)} '
+                '$currencyCode',
             'Transactions': '${transactions.length}',
           }),
           pw.SizedBox(height: 16),
@@ -129,6 +133,7 @@ class ExportService {
     required List<MonthlyTotal> monthlyTotals,
     required DateTime start,
     required DateTime end,
+    required String currencyCode,
   }) async {
     final doc = pw.Document();
     final totalExpenseMinor = categoryTotals.fold(
@@ -152,7 +157,7 @@ class ExportService {
               for (final c in categoryTotals)
                 [
                   c.category,
-                  '${Money.format(c.totalMinor)} PKR',
+                  '${Money.format(c.totalMinor)} $currencyCode',
                   totalExpenseMinor == 0
                       ? '0%'
                       : '${(c.totalMinor / totalExpenseMinor * 100).round()}%',
@@ -172,8 +177,8 @@ class ExportService {
               for (final m in monthlyTotals)
                 [
                   _month(m.month),
-                  '${Money.format(m.incomeMinor)} PKR',
-                  '${Money.format(m.expenseMinor)} PKR',
+                  '${Money.format(m.incomeMinor)} $currencyCode',
+                  '${Money.format(m.expenseMinor)} $currencyCode',
                 ],
             ],
           ),
@@ -259,6 +264,10 @@ class ExportService {
     required DateTime start,
     required DateTime end,
     required List<TransactionEntity> allTransactions,
+
+    /// The code the amounts are written in. The export used to say `PKR`
+    /// whatever currency the account was set to (audit H18).
+    required String currencyCode,
   }) async {
     final inRange = AnalyticsAggregator.filterByRange(
       allTransactions,
@@ -284,6 +293,7 @@ class ExportService {
                 monthlyTotals: AnalyticsAggregator.monthlyTrends(
                   allTransactions,
                 ),
+                currencyCode: currencyCode,
               ),
       );
       final dir = await getTemporaryDirectory();
@@ -301,7 +311,12 @@ class ExportService {
       // with no binary messenger could not do.
       final bytes = await Isolate.run(
         () => dataset == ExportDataset.history
-            ? historyPdf(transactions: inRange, start: start, end: end)
+            ? historyPdf(
+                transactions: inRange,
+                start: start,
+                end: end,
+                currencyCode: currencyCode,
+              )
             : analyticsSummaryPdf(
                 categoryTotals: AnalyticsAggregator.categoryBreakdown(inRange),
                 monthlyTotals: AnalyticsAggregator.monthlyTrends(
@@ -309,6 +324,7 @@ class ExportService {
                 ),
                 start: start,
                 end: end,
+                currencyCode: currencyCode,
               ),
       );
       final dir = await getTemporaryDirectory();

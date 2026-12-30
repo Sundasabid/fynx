@@ -4,6 +4,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/theme_surfaces.dart';
 import '../../../../core/widgets/feedback/app_toast.dart';
 import '../../../../core/widgets/penny_primary_button.dart';
+import '../../../widgets/account_currency.dart';
 
 class AddPurchaseSheet extends StatefulWidget {
   /// [amountMinor] is in minor units (paise). See [Money].
@@ -93,7 +94,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 labelText: 'How much does it cost?',
-                hintText: 'Amount in PKR',
+                hintText: 'Amount in ${context.currencyCode}',
                 prefixIcon: const Icon(Icons.payments_rounded),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),

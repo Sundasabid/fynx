@@ -27,6 +27,8 @@ import 'package:penny/presentation/pages/receipts/widgets/scan_review_form.dart'
 import 'package:penny/presentation/pages/receipts/widgets/scan_stage_views.dart';
 
 import '../../../support/pump_screen.dart';
+import '../../../support/account.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 
 class _ScanCubit extends MockCubit<ScanReceiptState>
     implements ScanReceiptCubit {}
@@ -86,6 +88,9 @@ void main() {
         providers: [
           BlocProvider<ScanReceiptCubit>.value(value: scan),
           BlocProvider<CategoryBloc>.value(value: categories),
+          // Every amount is labelled with the account's own currency
+          // (audit H18).
+          BlocProvider<AuthBloc>.value(value: signedInAccount()),
         ],
         // The page above the view builds the real cubit from the repository,
         // which is the one thing a test cannot drive; the view is.

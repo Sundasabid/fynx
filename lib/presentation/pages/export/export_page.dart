@@ -11,6 +11,7 @@ import '../../../domain/repositories/transaction_repository.dart';
 import '../../bloc/transaction/transaction_range_cubit.dart';
 
 import 'widgets/export_format_selector.dart';
+import '../../widgets/account_currency.dart';
 
 export '../../../core/utils/export_service.dart'
     show ExportDataset, ExportFileFormat;
@@ -82,6 +83,8 @@ class _ExportViewState extends State<_ExportView> {
   }
 
   Future<void> _export() async {
+    // Read before the first await, while the context is still current.
+    final currencyCode = context.currencyCodeOnce;
     setState(() => _exporting = true);
     try {
       // The analytics sheet also charts the last six months, so the fetch
@@ -107,6 +110,7 @@ class _ExportViewState extends State<_ExportView> {
         start: _rangeStart,
         end: _rangeEnd,
         allTransactions: cubit.state.transactions,
+        currencyCode: currencyCode,
       );
     } catch (error) {
       if (mounted) {

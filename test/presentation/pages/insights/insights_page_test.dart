@@ -25,6 +25,8 @@ import 'package:penny/presentation/pages/insights/insights_page.dart';
 import 'package:penny/presentation/pages/insights/widgets/insight_card.dart';
 
 import '../../../support/pump_screen.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
+import '../../../support/account.dart';
 
 class _TransactionBloc extends MockBloc<TransactionEvent, TransactionState>
     implements TransactionBloc {}
@@ -124,6 +126,8 @@ Future<_Pumped> _pump(
         BlocProvider<TransactionBloc>.value(value: transactions),
         BlocProvider<InsightBloc>.value(value: insights),
         BlocProvider<BudgetBloc>.value(value: budgets),
+        // The figures carry the account's own currency (audit H18).
+        BlocProvider<AuthBloc>.value(value: signedInAccount()),
       ],
       child: const InsightsPage(),
     ),

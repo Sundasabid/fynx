@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/widgets/forms/category_picker.dart';
 import '../../../../core/widgets/forms/transaction_date_field.dart';
+import '../../../widgets/account_currency.dart';
 
 /// What the parser read, for the user to correct before it is saved.
 class SmsReviewView extends StatelessWidget {
@@ -79,10 +80,10 @@ class SmsReviewView extends StatelessWidget {
           inputFormatters: [
             FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
           ],
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Amount',
-            prefixText: 'Rs. ',
-            border: OutlineInputBorder(),
+            prefixText: '${context.currencySymbol} ',
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 12),

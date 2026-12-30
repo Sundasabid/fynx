@@ -8,6 +8,7 @@ import '../../../../core/widgets/forms/category_picker.dart';
 import '../../../../core/widgets/forms/transaction_date_field.dart';
 import 'scan_action_button.dart';
 import 'scan_category_chips.dart';
+import '../../../widgets/account_currency.dart';
 
 /// The fields the server read, for the user to correct before they are saved.
 ///
@@ -81,7 +82,7 @@ class ScanReviewForm extends StatelessWidget {
             textCapitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 24),
-          const _FieldLabel('AMOUNT (PKR)'),
+          _FieldLabel('AMOUNT (${context.currencyCode})'),
           _ScanTextField(
             controller: amountController,
             hint: '0.00',

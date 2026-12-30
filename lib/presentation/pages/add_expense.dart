@@ -24,6 +24,7 @@ import '../../core/widgets/forms/category_picker.dart';
 import '../../core/widgets/forms/form_fields.dart';
 import '../../core/widgets/forms/payment_method_tabs.dart';
 import '../../core/widgets/forms/transaction_date_field.dart';
+import '../widgets/account_currency.dart';
 
 class AddExpensePage extends StatefulWidget {
   const AddExpensePage({super.key});
@@ -85,6 +86,8 @@ class _AddExpensePageState extends State<AddExpensePage> {
       context,
       initialMinor: _amountMinor,
       title: 'Amount',
+      // A tap handler, not a build: `select` is not allowed here.
+      currencyCode: context.currencyCodeOnce,
     );
     if (result != null) setState(() => _amountMinor = result);
   }
@@ -133,6 +136,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 amountMinor: _amountMinor,
                 onTap: _openAmountSheet,
                 label: 'Amount',
+                currencyCode: context.currencyCode,
               ),
               const SizedBox(height: 24),
               FieldLabel('Merchant / Title'),

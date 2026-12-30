@@ -10,6 +10,7 @@ import '../../../bloc/budget/budget_event.dart';
 import '../../../bloc/category/category_bloc.dart';
 import '../../../bloc/category/category_state.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../widgets/account_currency.dart';
 
 /// Set a monthly ceiling for one category.
 ///
@@ -152,7 +153,7 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
                   ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'Monthly Limit (PKR)',
+                  'Monthly Limit (${context.currencyCode})',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),

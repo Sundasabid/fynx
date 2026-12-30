@@ -20,6 +20,8 @@ import 'package:penny/presentation/bloc/forwarded_sms/parse_sms_state.dart';
 import 'package:penny/presentation/pages/sms/add_sms_transaction_page.dart';
 
 import '../../../support/pump_screen.dart';
+import '../../../support/account.dart';
+import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 
 class _ParseCubit extends MockCubit<ParseSmsState> implements ParseSmsCubit {}
 
@@ -79,6 +81,9 @@ void main() {
         providers: [
           BlocProvider<ParseSmsCubit>.value(value: parse),
           BlocProvider<CategoryBloc>.value(value: categories),
+          // Every amount is labelled with the account's own currency
+          // (audit H18).
+          BlocProvider<AuthBloc>.value(value: signedInAccount()),
         ],
         child: AddSmsTransactionView(prefillText: prefill),
       ),

@@ -19,6 +19,7 @@ import '../../../core/widgets/forms/category_picker.dart';
 import '../../../core/widgets/forms/form_fields.dart';
 import '../../../core/widgets/forms/payment_method_tabs.dart';
 import '../../../core/widgets/forms/transaction_date_field.dart';
+import '../../widgets/account_currency.dart';
 
 class AddIncomePage extends StatefulWidget {
   const AddIncomePage({super.key});
@@ -80,6 +81,8 @@ class _AddIncomePageState extends State<AddIncomePage> {
       context,
       initialMinor: _amountMinor,
       title: 'Income Amount',
+      // A tap handler, not a build: `select` is not allowed here.
+      currencyCode: context.currencyCodeOnce,
     );
     if (result != null) setState(() => _amountMinor = result);
   }
@@ -128,6 +131,7 @@ class _AddIncomePageState extends State<AddIncomePage> {
                 amountMinor: _amountMinor,
                 onTap: _openAmountSheet,
                 label: 'Amount',
+                currencyCode: context.currencyCode,
               ),
               const SizedBox(height: 24),
               FieldLabel('Source / Title'),
