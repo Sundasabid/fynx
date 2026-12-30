@@ -12,6 +12,7 @@ import '../../core/network/api_client.dart';
 import '../../core/network/api_config.dart';
 import '../../core/network/token_store.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/settings_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../domain/entities/forwarded_sms.dart';
 import '../../domain/entities/transaction.dart';
@@ -30,11 +31,16 @@ import '../repositories/api_transaction_repository.dart';
 /// "forward one SMS" feature already uses — the only new work here is the
 /// automatic trigger (background SMS listener) and headless save path.
 ///
-/// Auto-saves with no review step, by explicit product decision — every
-/// other AI-parsed entry method in this app (receipts, voice, manually
-/// forwarded SMS) goes through a review screen first, but this one doesn't.
-/// A confirmation notification + the existing transaction edit/delete flow
-/// in transaction history is the safety net for a bad parse.
+/// What happens once the parser answers is the person's choice, kept in
+/// Settings as [SmsCaptureMode] (audit M14):
+///
+/// * [SmsCaptureMode.askFirst], the default — the record is saved as
+///   `pendingApproval` and a notification offers Approve or Delete. Nothing
+///   reaches the ledger or the balance until they say so, because the AI's
+///   reading of somebody's own money should not change their balance before
+///   they have seen it.
+/// * [SmsCaptureMode.autoAdd] — logged straight away, with a notice saying
+///   so, and deletable afterwards like any other transaction.
 /// The repositories one capture needs.
 typedef _CaptureStack = ({
   CategoryRepository categories,
@@ -145,6 +151,29 @@ class SmsAutoCaptureService {
 
   static Future<Box> _openPendingBox() => Hive.openBox(_pendingBoxName);
 
+  /// What the person chose in Settings.
+  ///
+  /// Read straight from the Hive box rather than through [SettingsService],
+  /// for the same reason the repositories here are not taken from `di`: a
+  /// message arriving while the app is closed runs in a fresh isolate where
+  /// neither exists. Hive itself is safe to open again there.
+  ///
+  /// Anything unreadable means [SmsCaptureMode.askFirst]: the safe answer is
+  /// the one that does not change a balance.
+  static Future<SmsCaptureMode> _captureMode() async {
+    try {
+      final box = await Hive.openBox(SettingsService.settingsBoxName);
+      final stored = box.get(SettingsService.smsCaptureModeKey) as String?;
+      return SmsCaptureMode.values.firstWhere(
+        (mode) => mode.name == stored,
+        orElse: () => SmsCaptureMode.askFirst,
+      );
+    } catch (error) {
+      AppLogger.error('sms_capture', 'could not read the capture mode', error);
+      return SmsCaptureMode.askFirst;
+    }
+  }
+
   /// Queues a financial-sender SMS that failed to parse for a reason that
   /// might resolve itself (no network, timeout) rather than discarding it —
   /// drained again via [drainPendingQueue] on the next opportunity.
@@ -233,22 +262,46 @@ class SmsAutoCaptureService {
       final category = parsed.category;
       final isIncome = parsed.isIncome;
 
+      final mode = await _captureMode();
+      final holdForApproval = mode == SmsCaptureMode.askFirst;
+
       final saved = await backend.sms.saveForwardedSms(
         ForwardedSmsEntity(
           id: recordId,
           rawText: body,
-          status: ForwardedSmsStatus.parsed,
+          status: holdForApproval
+              ? ForwardedSmsStatus.pendingApproval
+              : ForwardedSmsStatus.parsed,
           merchantName: merchantName,
           amountMinor: amountMinor,
           category: category,
           isIncome: isIncome,
           dateTime: receivedAt,
-          transactionId: transactionId,
+          // Nothing to point at yet when it is held: the transaction is
+          // written on approval, not now.
+          transactionId: holdForApproval ? null : transactionId,
         ),
       );
       if (saved case Err(:final failure)) {
         AppLogger.error('sms_capture', 'history record not saved', failure);
         return !_isRetryable(failure);
+      }
+
+      if (holdForApproval) {
+        // The balance is untouched. The notification carries the two answers,
+        // and the Messages screen holds the same pair for anyone who dismissed
+        // it (audit M14).
+        await NotificationService().showCaptureForApproval(
+          recordId: recordId,
+          rawText: body,
+          merchant: merchantName,
+          category: category,
+          amountMinor: amountMinor,
+          dateTime: receivedAt,
+          isIncome: isIncome,
+          sender: sender,
+        );
+        return true;
       }
 
       final logged = await backend.transactions.addTransaction(

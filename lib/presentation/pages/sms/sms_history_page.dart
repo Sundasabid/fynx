@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 
 import '../../bloc/forwarded_sms/forwarded_sms_bloc.dart';
+import '../../bloc/forwarded_sms/forwarded_sms_event.dart';
 import '../../bloc/forwarded_sms/forwarded_sms_state.dart';
+import '../../bloc/transaction_bloc.dart';
+import '../../bloc/transaction_event.dart';
+import 'widgets/sms_history_tile.dart';
 import '../../../core/pagination/paginated_list_cubit.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/pagination/paginated_list_view.dart';
+import '../../../app/di.dart';
+import '../../../core/services/notification_service.dart';
 import '../../../domain/entities/forwarded_sms.dart';
+import '../../../domain/entities/transaction.dart';
 import '../../../domain/repositories/forwarded_sms_repository.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
-import 'package:penny/core/money/money.dart';
 
 class SmsHistoryPage extends StatefulWidget {
   const SmsHistoryPage({super.key});
@@ -38,6 +43,52 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
   void dispose() {
     _records.close();
     super.dispose();
+  }
+
+  /// Logs a held transaction, and marks the record as logged.
+  ///
+  /// The same pair of answers the notification carries, for anyone who
+  /// dismissed it. Nothing was written when the message was captured, so this
+  /// is the first time the balance changes (audit M14).
+  void _approve(ForwardedSmsEntity record) {
+    final amountMinor = record.amountMinor;
+    if (amountMinor == null || amountMinor <= 0) {
+      AppToast.warning(context, 'That message has no amount to log.');
+      return;
+    }
+
+    final transactionId = 'tx_${record.id}';
+    context.read<TransactionBloc>().add(
+      AddTransactionRequested(
+        TransactionEntity(
+          id: transactionId,
+          merchant: record.merchantName ?? 'Unknown',
+          category: record.category ?? 'Uncategorized',
+          amountMinor: amountMinor,
+          dateTime: record.dateTime,
+          paymentMethod: 'Bank/SMS',
+          isIncome: record.isIncome ?? false,
+          source: TransactionSource.sms,
+          smsRecordId: record.id,
+        ),
+      ),
+    );
+    context.read<ForwardedSmsBloc>().add(
+      SaveForwardedSmsRequested(
+        record.copyWith(
+          status: ForwardedSmsStatus.parsed,
+          transactionId: transactionId,
+        ),
+      ),
+    );
+    di<NotificationService>().cancelApprovalPrompt(record.id);
+  }
+
+  /// Drops a held record. No transaction was written, so there is nothing
+  /// else to undo.
+  void _delete(ForwardedSmsEntity record) {
+    context.read<ForwardedSmsBloc>().add(DeleteForwardedSmsRequested(record));
+    di<NotificationService>().cancelApprovalPrompt(record.id);
   }
 
   Future<void> _openAddPage() async {
@@ -88,65 +139,12 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
                 ),
               ),
             ),
-            itemBuilder: (context, record, _) =>
-                _SmsHistoryTile(record: record),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SmsHistoryTile extends StatelessWidget {
-  final ForwardedSmsEntity record;
-  const _SmsHistoryTile({required this.record});
-
-  @override
-  Widget build(BuildContext context) {
-    final isFailed = record.status == ForwardedSmsStatus.failed;
-    final isNotTx = record.status == ForwardedSmsStatus.notTransaction;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: ListTile(
-        leading: Icon(
-          isFailed
-              ? Icons.error_outline_rounded
-              : isNotTx
-              ? Icons.info_outline_rounded
-              : Icons.check_circle_outline_rounded,
-          color: isFailed
-              ? AppColors.danger
-              : isNotTx
-              ? AppColors.warning
-              : AppColors.neon,
-        ),
-        title: Text(record.merchantName ?? 'Not a transaction'),
-        subtitle: Text(
-          record.rawText,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (record.amountMinor != null)
-              Text(
-                '${record.isIncome == true ? '+' : '-'} '
-                '${Money.format(record.amountMinor!)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: record.isIncome == true
-                      ? AppColors.neon
-                      : AppColors.danger,
-                ),
-              ),
-            Text(
-              DateFormat('dd MMM').format(record.dateTime),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            itemBuilder: (context, record, _) => SmsHistoryTile(
+              record: record,
+              onApprove: _approve,
+              onDelete: _delete,
             ),
-          ],
+          ),
         ),
       ),
     );

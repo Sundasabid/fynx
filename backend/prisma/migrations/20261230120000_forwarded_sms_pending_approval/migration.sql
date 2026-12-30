@@ -1,0 +1,15 @@
+-- A message the parser read but nobody has approved yet (audit M14).
+--
+-- Automatic SMS capture used to write the transaction the moment the parser
+-- answered, so a misread amount changed someone's balance before they had
+-- seen it. Under the "ask first" capture mode the record is kept with this
+-- status and no transaction is written, until the person approves it.
+--
+-- Additive: no existing row changes, and an older client that does not know
+-- this value will never be sent one, because only a client that set the mode
+-- creates them.
+--
+-- ALTER TYPE ... ADD VALUE cannot run inside a transaction block in older
+-- PostgreSQL, and Prisma wraps a migration in one, so IF NOT EXISTS keeps
+-- this re-runnable rather than needing the wrapper disabled.
+ALTER TYPE "ForwardedSmsStatus" ADD VALUE IF NOT EXISTS 'pendingApproval';

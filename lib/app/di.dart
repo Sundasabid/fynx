@@ -21,6 +21,7 @@ import '../data/repositories/api_copilot_repository.dart';
 import '../data/repositories/api_credit_score_repository.dart';
 import '../data/repositories/api_debt_repository.dart';
 import '../data/repositories/api_forwarded_sms_repository.dart';
+import '../data/services/sms_approval_service.dart';
 import '../data/repositories/api_receipt_repository.dart';
 import '../data/repositories/api_subscription_repository.dart';
 import '../data/repositories/api_transaction_repository.dart';
@@ -140,6 +141,16 @@ void registerDependencies({
   );
   di.registerLazySingleton<ForwardedSmsRepository>(
     () => ApiForwardedSmsRepository(di<ForwardedSmsRemoteDataSource>()),
+  );
+  // Carries out the Approve and Delete answers tapped on a capture
+  // notification. The tap itself lands in a background isolate that has no
+  // session, so it only queues the answer; this applies it (audit M14).
+  di.registerLazySingleton<SmsApprovalService>(
+    () => SmsApprovalService(
+      smsRepository: di<ForwardedSmsRepository>(),
+      transactionRepository: di<TransactionRepository>(),
+      notifications: di<NotificationService>(),
+    ),
   );
   di.registerLazySingleton<DebtRepository>(
     () => ApiDebtRepository(di<ApiClient>()),

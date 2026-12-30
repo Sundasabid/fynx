@@ -61,6 +61,9 @@ enum DebtType {
 
 enum ForwardedSmsStatus {
   parsed
+  /// Read, and waiting for the person to approve it. Nothing has reached the
+  /// ledger yet (audit M14).
+  pendingApproval
   notTransaction
   failed
 }

@@ -1,6 +1,8 @@
 // lib/main.dart
 import 'package:another_telephony/telephony.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -63,6 +65,7 @@ import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/settings_service.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'data/services/sms_approval_service.dart';
 import 'data/services/sms_auto_capture_service.dart';
 
 // Forwarded SMS (manual)
@@ -141,6 +144,32 @@ Future<void> _startFynx() async {
 
   _initShareIntentListener();
   _initSmsAutoCaptureIfEnabled(settingsService);
+  _initSmsApprovalDrain();
+}
+
+/// Kept for the app's lifetime, so the listener is not collected.
+// ignore: unused_element
+AppLifecycleListener? _smsApprovalLifecycle;
+
+/// Applies the Approve and Delete answers tapped on capture notifications.
+///
+/// A tap arrives in whatever isolate Android chooses, often with Fynx not
+/// running, so it only writes the answer to a Hive queue. The work needs a
+/// signed-in session and an HTTP client, which exist here. Drained now, and
+/// again whenever the app comes back to the foreground — which is exactly
+/// when a tap is most likely to have just happened (audit M14).
+void _initSmsApprovalDrain() {
+  void drain() {
+    unawaited(
+      di<SmsApprovalService>().drain().catchError(
+        (Object error) =>
+            AppLogger.error('sms_capture', 'answers not applied', error),
+      ),
+    );
+  }
+
+  drain();
+  _smsApprovalLifecycle = AppLifecycleListener(onResume: drain);
 }
 
 /// Listens for text shared from other apps (e.g. "Share" on a bank SMS in

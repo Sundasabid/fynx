@@ -20,6 +20,7 @@ import '../../../config/themes/app_colors.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../data/services/sms_auto_capture_service.dart';
+import 'widgets/sms_capture_mode_tile.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/presentation/bloc/account/account_actions_cubit.dart';
@@ -52,12 +53,22 @@ class _SettingsPageState extends State<_SettingsView> {
   // the device-local one is held here (audit H11).
   bool smsAutoCaptureEnabled = false;
 
+  /// What a captured message should do once the parser has read it. Only
+  /// asked about while capture is on (audit M14).
+  SmsCaptureMode smsCaptureMode = SmsCaptureMode.askFirst;
+
   @override
   void initState() {
     super.initState();
-    smsAutoCaptureEnabled = context
-        .read<SettingsService>()
-        .isSmsAutoCaptureEnabled();
+    final settings = context.read<SettingsService>();
+    smsAutoCaptureEnabled = settings.isSmsAutoCaptureEnabled();
+    smsCaptureMode = settings.getSmsCaptureMode();
+  }
+
+  Future<void> _onCaptureModeChanged(SmsCaptureMode mode) async {
+    if (mode == smsCaptureMode) return;
+    setState(() => smsCaptureMode = mode);
+    await context.read<SettingsService>().setSmsCaptureMode(mode);
   }
 
   Future<void> _onSmsAutoCaptureToggled(bool enable) async {
@@ -327,10 +338,15 @@ class _SettingsPageState extends State<_SettingsView> {
                   ToggleSettingTile(
                     icon: Icons.sms_rounded,
                     title: 'Automatic SMS Capture',
-                    subtitle: 'Auto-log bank/wallet transaction SMS',
+                    subtitle: 'Read bank and wallet transaction messages',
                     value: smsAutoCaptureEnabled,
                     onChanged: _onSmsAutoCaptureToggled,
                   ),
+                  if (smsAutoCaptureEnabled)
+                    SmsCaptureModeTile(
+                      mode: smsCaptureMode,
+                      onChanged: _onCaptureModeChanged,
+                    ),
                   SettingTile(
                     icon: Icons.battery_alert_rounded,
                     title: 'Fix Background Permissions',

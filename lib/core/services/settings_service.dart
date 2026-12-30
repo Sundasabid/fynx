@@ -3,19 +3,26 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class SettingsService {
-  static const String _settingsBoxName = 'settings';
+  /// Public, because the background SMS isolate opens this box directly:
+  /// a message arriving while the app is closed runs where no
+  /// [SettingsService] instance exists.
+  static const String settingsBoxName = 'settings';
+
   static const String _themeModeKey = 'theme_mode';
   static const String _lastEmailKey = 'last_email';
   static const String _currencyKey = 'currency';
   static const String _hasSeenOnboardingKey = 'has_seen_onboarding';
   static const String _smsAutoCaptureEnabledKey = 'sms_auto_capture_enabled';
 
+  /// Public for the same reason as [settingsBoxName].
+  static const String smsCaptureModeKey = 'sms_capture_mode';
+
   late Box _box;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   Future<void> init() async {
     await Hive.initFlutter();
-    _box = await Hive.openBox(_settingsBoxName);
+    _box = await Hive.openBox(settingsBoxName);
     await _migrateLastEmailToSecureStorage();
   }
 
@@ -82,4 +89,35 @@ class SettingsService {
   Future<void> setSmsAutoCaptureEnabled(bool enabled) async {
     await _box.put(_smsAutoCaptureEnabledKey, enabled);
   }
+
+  /// What a captured message should do: wait to be approved, or go straight
+  /// into the ledger.
+  ///
+  /// Stored by name rather than by index, so reordering [SmsCaptureMode]
+  /// later cannot silently change what an existing install asked for.
+  /// [SmsCaptureMode.askFirst] is the default: the AI's reading lands in
+  /// someone's own balance, and a wrong one should not do that unseen.
+  SmsCaptureMode getSmsCaptureMode() {
+    final stored = _box.get(smsCaptureModeKey) as String?;
+    return SmsCaptureMode.values.firstWhere(
+      (mode) => mode.name == stored,
+      orElse: () => SmsCaptureMode.askFirst,
+    );
+  }
+
+  Future<void> setSmsCaptureMode(SmsCaptureMode mode) async {
+    await _box.put(smsCaptureModeKey, mode.name);
+  }
+}
+
+/// What Fynx does with a transaction it reads out of an incoming SMS.
+enum SmsCaptureMode {
+  /// Held for approval. The record is kept and a notification offers Approve
+  /// or Delete; nothing reaches the ledger or the balance until the person
+  /// says so.
+  askFirst,
+
+  /// Logged straight away, with a notice saying so. The person can delete it
+  /// afterwards like any other transaction.
+  autoAdd,
 }

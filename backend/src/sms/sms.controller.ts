@@ -29,13 +29,18 @@ export class SmsController {
     return this.sms.page(userId, query);
   }
 
+  /**
+   * Saves one record. Writing the same id again replaces the caller's own
+   * copy rather than failing, because a message held for approval is stored
+   * once as `pendingApproval` and again as `parsed` (audit M14).
+   */
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  create(
+  save(
     @CurrentUser('id') userId: string,
     @Body() dto: CreateForwardedSmsDto,
   ): Promise<ForwardedSms> {
-    return this.sms.create(userId, dto);
+    return this.sms.save(userId, dto);
   }
 
   @Delete(':id')
