@@ -353,6 +353,7 @@ class FynxApp extends StatelessWidget {
               repository: di(),
               transactionRepository: di(),
               notificationService: di(),
+              authRepository: di(),
             )..add(LoadSubscriptionsRequested()),
           ),
           BlocProvider<VaultBloc>(

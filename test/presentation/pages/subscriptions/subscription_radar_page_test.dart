@@ -1,4 +1,7 @@
-// The subscriptions screen in each of its four states (audit H8).
+// The subscriptions screen in each of its four states (audit H8), and what
+// marking a bill paid does to it (audit H37).
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +17,7 @@ import 'package:penny/presentation/bloc/subscription/subscription_bloc.dart';
 import 'package:penny/presentation/bloc/subscription/subscription_event.dart';
 import 'package:penny/presentation/bloc/subscription/subscription_state.dart';
 import 'package:penny/presentation/pages/subscriptions/subscription_radar_page.dart';
+import 'package:penny/presentation/pages/subscriptions/widgets/subscription_due_row.dart';
 
 import '../../../support/pump_screen.dart';
 
@@ -29,26 +33,40 @@ const _user = UserEntity(
   currency: 'PKR',
 );
 
-SubscriptionEntity _sub(String name, {int amountMinor = 115000}) =>
-    SubscriptionEntity(
-      id: name,
-      name: name,
-      amountMinor: amountMinor,
-      nextDueDate: DateTime(2027, 1, 15),
-      cycle: BillingCycle.monthly,
-      category: 'Entertainment',
-    );
+SubscriptionEntity _sub(
+  String name, {
+  int amountMinor = 115000,
+  BillingCycle cycle = BillingCycle.monthly,
+  DateTime? nextDueDate,
+}) => SubscriptionEntity(
+  id: name,
+  name: name,
+  amountMinor: amountMinor,
+  nextDueDate: nextDueDate ?? DateTime(2027, 1, 15),
+  cycle: cycle,
+  category: 'Entertainment',
+);
+
+/// A bill that falls due [days] from now, whenever the suite is run.
+SubscriptionEntity _dueIn(int days, {String name = 'Netflix'}) {
+  final now = DateTime.now();
+  return _sub(
+    name,
+    nextDueDate: DateTime(now.year, now.month, now.day + days, 9),
+  );
+}
 
 Future<_SubscriptionBloc> _pump(
   WidgetTester tester,
   SubscriptionState state, {
   double textScale = 1.0,
   Size size = phone,
+  Stream<SubscriptionState>? states,
 }) async {
   final subs = _SubscriptionBloc();
   whenListen(
     subs,
-    const Stream<SubscriptionState>.empty(),
+    states ?? const Stream<SubscriptionState>.empty(),
     initialState: state,
   );
   addTearDown(subs.close);
@@ -194,5 +212,191 @@ void main() {
 
     expect(find.text('No subscriptions tracking!'), findsOneWidget);
     expectNoOverflow(tester);
+  });
+
+  group('the monthly total', () {
+    testWidgets('counts a yearly bill as a twelfth of itself', (tester) async {
+      await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [
+            _sub('Netflix', amountMinor: 115000),
+            _sub('Domain', amountMinor: 1200000, cycle: BillingCycle.yearly),
+          ],
+          actionSuccess: false,
+        ),
+      );
+
+      // 1,150.00 a month and 12,000.00 a year is 2,150.00 a month.
+      expect(find.textContaining('2,150.00'), findsOneWidget);
+    });
+
+    testWidgets('counts a weekly bill at 52 weeks a year', (tester) async {
+      await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [
+            _sub('Gym', amountMinor: 100000, cycle: BillingCycle.weekly),
+          ],
+          actionSuccess: false,
+        ),
+      );
+
+      // 1,000.00 a week is 4,333.33 a month, not the 4,000.00 that four
+      // payments a month used to state.
+      expect(find.textContaining('4,333.33'), findsOneWidget);
+    });
+  });
+
+  group('how near a bill is', () {
+    testWidgets('the day before reads as tomorrow, not "in 1 days"', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [_dueIn(1)],
+          actionSuccess: false,
+        ),
+      );
+
+      expect(find.text('Due tomorrow'), findsOneWidget);
+      expect(find.textContaining('1 days'), findsNothing);
+    });
+
+    testWidgets('a late bill says how late it is', (tester) async {
+      await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [_dueIn(-4)],
+          actionSuccess: false,
+        ),
+      );
+
+      expect(find.text('Overdue by 4 days'), findsOneWidget);
+    });
+
+    testWidgets('a bill due today says so', (tester) async {
+      await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [_dueIn(0)],
+          actionSuccess: false,
+        ),
+      );
+
+      expect(find.text('Due today'), findsOneWidget);
+    });
+  });
+
+  group('marking a bill paid', () {
+    testWidgets('two taps log the payment once', (tester) async {
+      final bloc = await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [_dueIn(2)],
+          actionSuccess: false,
+        ),
+      );
+
+      await tester.tap(find.text('MARK PAID'));
+      await tester.pump();
+
+      // The label is a spinner now, and the button has stopped answering.
+      final spinner = find.descendant(
+        of: find.byType(SubscriptionDueRow),
+        matching: find.byType(CircularProgressIndicator),
+      );
+      expect(spinner, findsOneWidget);
+
+      await tester.tap(
+        find.ancestor(of: spinner, matching: find.byType(InkWell)),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+
+      verify(
+        () => bloc.add(any(that: isA<MarkSubscriptionPaidRequested>())),
+      ).called(1);
+    });
+
+    testWidgets('it says nothing until the write has landed', (tester) async {
+      final states = StreamController<SubscriptionState>.broadcast();
+      addTearDown(states.close);
+
+      final loaded = SubscriptionState(
+        isLoading: false,
+        subscriptions: [_dueIn(2)],
+        actionSuccess: false,
+      );
+      await _pump(tester, loaded, states: states.stream);
+
+      await tester.tap(find.text('MARK PAID'));
+      await tester.pump();
+
+      // Still in flight: no claim about the payment yet.
+      expect(find.textContaining('Payment logged'), findsNothing);
+
+      states.add(loaded.copyWith(actionSuccess: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.textContaining('Payment logged'), findsOneWidget);
+    });
+
+    testWidgets('a write that fails says so in the failure\u2019s own words', (
+      tester,
+    ) async {
+      final states = StreamController<SubscriptionState>.broadcast();
+      addTearDown(states.close);
+
+      final loaded = SubscriptionState(
+        isLoading: false,
+        subscriptions: [_dueIn(2)],
+        actionSuccess: false,
+      );
+      await _pump(tester, loaded, states: states.stream);
+
+      await tester.tap(find.text('MARK PAID'));
+      await tester.pump();
+
+      states.add(loaded.copyWith(failure: const NetworkFailure()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.textContaining('No internet connection'), findsOneWidget);
+      expect(find.textContaining('Payment logged'), findsNothing);
+    });
+
+    testWidgets('the button is a button, and big enough to hit', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SubscriptionState(
+          isLoading: false,
+          subscriptions: [_dueIn(2)],
+          actionSuccess: false,
+        ),
+      );
+
+      final button = find.ancestor(
+        of: find.text('MARK PAID'),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+
+      final semantics = tester.getSemantics(find.text('MARK PAID'));
+      expect(semantics.label, 'Mark Netflix paid');
+      // The row's own description stays a node of its own.
+      expect(find.bySemanticsLabel(RegExp(r'^Netflix, ')), findsOneWidget);
+      expect(semantics.flagsCollection.isButton, isTrue);
+    });
   });
 }
