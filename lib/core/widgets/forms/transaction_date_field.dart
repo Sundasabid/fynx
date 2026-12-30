@@ -10,13 +10,18 @@ import '../../../config/themes/app_colors.dart';
 Future<DateTime?> pickTransactionDate(
   BuildContext context, {
   required DateTime initial,
+
+  /// The latest date the caller will accept. The scanner passes today: a
+  /// receipt for a purchase that has not happened yet is not a date the user
+  /// meant to pick.
+  DateTime? lastDate,
 }) async {
   final now = DateTime.now();
   final picked = await showDatePicker(
     context: context,
     initialDate: initial,
     firstDate: DateTime(now.year - 5),
-    lastDate: DateTime(now.year + 5),
+    lastDate: lastDate ?? DateTime(now.year + 5),
     builder: (context, child) {
       final theme = Theme.of(context);
       return Theme(

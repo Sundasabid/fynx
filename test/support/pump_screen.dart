@@ -32,6 +32,14 @@ Future<void> pumpScreen(
   /// Logical pixels. The default is a mid-size phone; pass [smallPhone] or
   /// [tablet] for the edges.
   Size size = phone,
+
+  /// Whether the system has asked for no animation, as "Remove animations"
+  /// in Android's accessibility settings and "Reduce Motion" on iOS do.
+  ///
+  /// A widget that repeats an animation must stop when this is on, and a test
+  /// that pumps it cannot find out any other way: `pumpAndSettle` never
+  /// returns while something is still repeating.
+  bool disableAnimations = false,
   NavigatorObserver? observer,
 
   /// Wraps the whole MaterialApp, so whatever it provides is above the
@@ -70,9 +78,10 @@ Future<void> pumpScreen(
         : AppTheme.lightTheme,
     navigatorObservers: [if (observer != null) observer],
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(textScale)),
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(textScale),
+        disableAnimations: disableAnimations,
+      ),
       // The same wrapper the app puts over every route, for the same reason
       // the real AppTheme is used here: a test against a bare tree would
       // pass while the app stretched the screen across a tablet. A no-op at
