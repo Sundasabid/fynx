@@ -58,18 +58,42 @@ class _ReceiptPhotoState extends State<ReceiptPhoto> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Result<Uint8List>>(
-      future: _bytes,
-      builder: (context, snapshot) {
-        final result = snapshot.data;
+    // Decoded at the size it is drawn, not the size the camera took it.
+    //
+    // A phone photo is around 3000 px wide and costs about 36 MB decoded,
+    // whatever it is painted into; the gallery draws twelve of them into
+    // 180-px tiles. [LayoutBuilder] is what tells this widget how wide its
+    // slot actually is, since the same widget serves both the grid and the
+    // full-width detail screen (CLAUDE.md §1).
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final slot = constraints.maxWidth;
+        final pixels = slot.isFinite
+            ? (slot * MediaQuery.devicePixelRatioOf(context)).round()
+            : 0;
 
-        if (result == null) return const _PhotoPlaceholder(loading: true);
-        if (result case Ok(:final value)) {
-          return Image.memory(value, fit: widget.fit, gaplessPlayback: true);
-        }
-        // A receipt whose photo cannot be fetched still has its amount and
-        // merchant, so the row shows an icon rather than an error (audit H2).
-        return const _PhotoPlaceholder(loading: false);
+        return FutureBuilder<Result<Uint8List>>(
+          future: _bytes,
+          builder: (context, snapshot) {
+            final result = snapshot.data;
+
+            if (result == null) return const _PhotoPlaceholder(loading: true);
+            if (result case Ok(:final value)) {
+              return Image.memory(
+                value,
+                fit: widget.fit,
+                gaplessPlayback: true,
+                // Zero when the slot has no width to speak of; `cacheWidth`
+                // must be positive, and full size is better than a crash.
+                cacheWidth: pixels > 0 ? pixels : null,
+              );
+            }
+            // A receipt whose photo cannot be fetched still has its amount
+            // and merchant, so the row shows an icon rather than an error
+            // (audit H2).
+            return const _PhotoPlaceholder(loading: false);
+          },
+        );
       },
     );
   }

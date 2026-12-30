@@ -99,7 +99,7 @@ void main() {
     await pump(tester, ReceiptDetailState(isLoading: false, receipt: _receipt));
 
     expect(find.text('IMTIAZ'), findsOneWidget);
-    expect(find.text('Rs. 1,250.50'), findsOneWidget);
+    expect(find.text('1,250.50 PKR'), findsOneWidget);
     expect(find.text('GROCERIES'), findsOneWidget);
     expectNoOverflow(tester);
   });
@@ -215,7 +215,7 @@ void main() {
       () => repository.readReceiptImage('receipts/images/abc.jpg'),
     ).called(1);
     expect(find.bySemanticsLabel('Receipt photo unavailable'), findsOneWidget);
-    expect(find.text('Rs. 1,250.50'), findsOneWidget);
+    expect(find.text('1,250.50 PKR'), findsOneWidget);
   });
 
   testWidgets('a photo that does arrive is drawn', (tester) async {

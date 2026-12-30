@@ -1,13 +1,9 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../bloc/receipt/receipt_bloc.dart';
-import '../../bloc/receipt/receipt_state.dart';
-
+import '../../../app/routes.dart';
 import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/app_dimens.dart';
 import '../../../core/pagination/paginated_list_cubit.dart';
 import '../../../core/utils/receipt_process_helper.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
@@ -15,13 +11,12 @@ import '../../../core/widgets/pagination/paginated_list_view.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/receipt.dart';
 import '../../../domain/entities/scanned_receipt.dart';
-import '../../widgets/receipts/receipt_photo.dart';
 import '../../../domain/repositories/receipt_repository.dart';
-
-import 'package:go_router/go_router.dart';
-import 'package:penny/app/routes.dart';
-import 'package:penny/core/money/money.dart';
-import '../../../core/utils/local_dates.dart';
+import '../../bloc/receipt/receipt_bloc.dart';
+import '../../bloc/receipt/receipt_state.dart';
+import 'widgets/gallery_placeholders.dart';
+import 'widgets/gallery_stats.dart';
+import 'widgets/receipt_card.dart';
 
 class ReceiptsGalleryPage extends StatefulWidget {
   const ReceiptsGalleryPage({super.key});
@@ -59,6 +54,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final onSurface = isDark ? Colors.white : AppColors.textOnLight;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -72,46 +68,52 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
           'Receipts',
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : AppColors.textOnLight,
+            color: onSurface,
           ),
         ),
         actions: [
           IconButton(
             tooltip: 'Refresh',
             onPressed: _receipts.refresh,
-            icon: Icon(
-              Icons.refresh_rounded,
-              color: isDark ? Colors.white : AppColors.textOnLight,
-            ),
+            icon: Icon(Icons.refresh_rounded, color: onSurface),
           ),
           const SizedBox(width: 6),
         ],
       ),
-      floatingActionButton: _PennyFab(onTap: _openScanner),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'receipt_gallery_fab',
+        backgroundColor: AppColors.neon,
+        foregroundColor: Colors.white,
+        onPressed: _openScanner,
+        label: const Text(
+          'Scan Receipt',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+        icon: const Icon(Icons.document_scanner_rounded),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
       body: SafeArea(
         // A save or delete happens in ReceiptBloc; the gallery just reloads
         // its first page when one lands.
         child: BlocListener<ReceiptBloc, ReceiptState>(
           listener: (context, state) {
             if (state is ReceiptSaved) _receipts.refresh();
-            if (state is ReceiptFailure) {
-              AppToast.error(context, state.message);
-            }
+            if (state is ReceiptFailure) AppToast.error(context, state.message);
           },
           child: PaginatedListView<ReceiptEntity>(
             cubit: _receipts,
             idOf: (receipt) => receipt.id,
-            firstPageLoadingBuilder: (_) => const _LoadingGrid(),
-            emptyBuilder: (_) => _EmptyGallery(onScan: _openScanner),
+            firstPageLoadingBuilder: (_) => const GalleryLoadingGrid(),
+            emptyBuilder: (_) => GalleryEmpty(onScan: _openScanner),
             header: _GalleryHeader(cubit: _receipts),
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               crossAxisSpacing: 16,
               mainAxisSpacing: 16,
-              childAspectRatio: 0.78,
+              childAspectRatio: ReceiptCard.tileAspectRatio(context),
             ),
-            itemBuilder: (context, receipt, _) => _ReceiptCard(
+            itemBuilder: (context, receipt, _) => ReceiptCard(
               receipt: receipt,
               // By id: the detail screen loads the receipt itself, so the
               // route works as a deep link (CLAUDE.md §11).
@@ -124,12 +126,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
   }
 }
 
-/// Counts and totals the receipts loaded so far.
-///
-/// "So far" is the honest word: with paging the screen no longer holds every
-/// receipt, so this reflects what has been fetched rather than the lifetime
-/// total. A real lifetime total needs a server-side aggregate (noted for the
-/// backend phase).
+/// Totals the receipts loaded so far, and says that is what they are.
 class _GalleryHeader extends StatelessWidget {
   const _GalleryHeader({required this.cubit});
 
@@ -146,378 +143,16 @@ class _GalleryHeader extends StatelessWidget {
         if (state.items.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: _HeaderStats(
+          child: GalleryStats(
             count: state.items.length,
             totalMinor: state.items.fold<int>(
               0,
               (total, r) => total + r.amountMinor,
             ),
+            hasMore: state.hasNextPage,
           ),
         );
       },
-    );
-  }
-}
-
-class _ReceiptCard extends StatelessWidget {
-  final ReceiptEntity receipt;
-  final VoidCallback onTap;
-
-  const _ReceiptCard({required this.receipt, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final merchant = receipt.merchantName;
-    final category = receipt.category;
-    final amountMinor = receipt.amountMinor;
-    final dt = receipt.dateTime;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(AppRadius.lg),
-                topRight: Radius.circular(AppRadius.lg),
-              ),
-              child: AspectRatio(
-                aspectRatio: 4 / 3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ReceiptPhoto(imageReference: receipt.imagePath),
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.0),
-                            Colors.black.withValues(alpha: 0.4),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 10,
-                      top: 10,
-                      child: _CategoryChip(category: category),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      merchant,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      LocalDates.format(dt, 'MMM d • h:mm a'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? AppColors.textOnDarkMuted
-                            : AppColors.textOnLightMuted,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'PKR ${Money.format(amountMinor)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.neon,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryChip extends StatelessWidget {
-  final String category;
-  const _CategoryChip({required this.category});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: isDark
-                ? AppColors.darkSurface.withValues(alpha: 0.8)
-                : Colors.white.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-          ),
-          child: Text(
-            category.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
-              color: AppColors.neon,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderStats extends StatelessWidget {
-  final int count;
-
-  /// In minor units (paise). See [Money].
-  final int totalMinor;
-
-  const _HeaderStats({required this.count, required this.totalMinor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _StatCard(
-            title: 'Receipts',
-            value: '$count',
-            icon: Icons.receipt_long_rounded,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _StatCard(
-            title: 'Total Spend',
-            value: 'PKR',
-            subtitle: Money.format(totalMinor),
-            icon: Icons.payments_rounded,
-            highlight: true,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final String? subtitle;
-  final IconData icon;
-  final bool highlight;
-
-  const _StatCard({
-    required this.title,
-    required this.value,
-    this.subtitle,
-    required this.icon,
-    this.highlight = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.neon.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: AppColors.neon, size: 20),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                value,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: highlight
-                      ? AppColors.neon
-                      : (isDark ? Colors.white : AppColors.textOnLight),
-                ),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(width: 4),
-                Text(
-                  subtitle!,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: highlight
-                        ? AppColors.neon
-                        : (isDark ? Colors.white : AppColors.textOnLight),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyGallery extends StatelessWidget {
-  final VoidCallback onScan;
-  const _EmptyGallery({required this.onScan});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: AppColors.neon.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.receipt_long_rounded,
-                size: 40,
-                color: AppColors.neon,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Snap your receipts',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'No receipts found. Track your spending\nby scanning your physical receipts.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: onScan,
-              icon: const Icon(Icons.add_a_photo_rounded),
-              label: const Text('Scan Now'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LoadingGrid extends StatelessWidget {
-  const _LoadingGrid();
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 16,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.78,
-      ),
-      itemCount: 6,
-      itemBuilder: (_, _) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? AppColors.darkSurface
-              : Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-      ),
-    );
-  }
-}
-
-class _PennyFab extends StatelessWidget {
-  final VoidCallback onTap;
-  const _PennyFab({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return FloatingActionButton.extended(
-      heroTag: 'receipt_gallery_fab',
-      backgroundColor: AppColors.neon,
-      foregroundColor: Colors.white,
-      onPressed: onTap,
-      label: const Text(
-        'Scan Receipt',
-        style: TextStyle(fontWeight: FontWeight.w900),
-      ),
-      icon: const Icon(Icons.document_scanner_rounded),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     );
   }
 }

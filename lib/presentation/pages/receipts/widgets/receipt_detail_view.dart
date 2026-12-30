@@ -219,7 +219,10 @@ class _Headline extends StatelessWidget {
                 ),
               ),
               Text(
-                'Rs. ${Money.format(receipt.amountMinor)}',
+                // The same label the gallery, analytics and the planner
+                // use. This screen said `Rs.` and the gallery said `PKR`
+                // for the one figure.
+                '${Money.format(receipt.amountMinor)} PKR',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
