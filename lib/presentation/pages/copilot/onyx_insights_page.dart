@@ -1,16 +1,19 @@
+// Audit reference: AUDIT_REPORT.md — H27 (three nested BlocBuilders that
+// rebuilt the whole screen on any emit of any of three blocs, a streak
+// recomputed inside `build`, and a neon "VIEW ALL" that did nothing), M9
+// (414-line screen) and H8. The rewards catalogue this screen offers is
+// H21, and is waiting on a product decision.
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../bloc/auth/auth_bloc.dart';
-import '../../bloc/auth/auth_state.dart';
+
 import '../../../app/di.dart';
+import '../../../domain/entities/logging_streak.dart';
+import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/transaction_bloc.dart';
-import '../../bloc/transaction_state.dart';
-import '../../../domain/entities/transaction.dart';
-import '../../../config/themes/app_colors.dart';
-import '../../../core/utils/local_dates.dart';
-import '../../../domain/entities/onyx_level.dart';
+import 'widgets/onyx_balance_card.dart';
+import 'widgets/onyx_rewards_list.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -30,92 +33,65 @@ class OnyxInsightsPage extends StatelessWidget {
         copilotRepository: di(),
         authRepository: di(),
       ),
-      child: const _OnyxInsightsView(),
+      child: const OnyxInsightsView(),
     );
   }
 }
 
-class _OnyxInsightsView extends StatelessWidget {
-  const _OnyxInsightsView();
+/// What the Onyx screen shows, under the blocs it reads.
+///
+/// Public and separate from the page so a widget test can supply its own
+/// blocs rather than the whole repository stack.
+class OnyxInsightsView extends StatelessWidget {
+  const OnyxInsightsView({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // Three `select`s rather than three nested BlocBuilders. The screen used
+    // to rebuild entirely — streak arithmetic and all — whenever any of the
+    // three blocs emitted anything at all, for three figures that rarely
+    // change (CLAUDE.md §1, "listen to the smallest piece of state").
+    final points = context.select<AuthBloc, int>(
+      (bloc) => bloc.state.user.onyxPoints,
+    );
+    final challenges = context.select<CopilotBloc, int>((bloc) {
+      final state = bloc.state;
+      return state is CopilotLoaded
+          ? state.challenges.where((challenge) => challenge.isCompleted).length
+          : 0;
+    });
+    final streak = context.select<TransactionBloc, LoggingStreak>(
+      (bloc) => LoggingStreak.from(bloc.state.recentTransactions),
+    );
+
     return Scaffold(
       backgroundColor: Colors.black,
-      body: BlocBuilder<AuthBloc, AuthState>(
-        builder: (context, authState) {
-          final user = authState.user;
-          final points = user.onyxPoints;
-
-          return BlocBuilder<CopilotBloc, CopilotState>(
-            builder: (context, copilotState) {
-              final completedChallenges = copilotState is CopilotLoaded
-                  ? copilotState.challenges.where((c) => c.isCompleted).length
-                  : 0;
-
-              return BlocBuilder<TransactionBloc, TransactionState>(
-                builder: (context, txState) {
-                  final transactions = txState.recentTransactions;
-                  final streak = _calculateStreak(transactions);
-
-                  return CustomScrollView(
-                    slivers: [
-                      _buildAppBar(context, points),
-                      SliverToBoxAdapter(child: _buildBalanceCard(points)),
-                      SliverToBoxAdapter(
-                        child: _buildEarningStats(completedChallenges, streak),
-                      ),
-                      SliverToBoxAdapter(
-                        child: _buildSectionHeader("Onyx Rewards"),
-                      ),
-                      SliverToBoxAdapter(child: _buildRewardsGrid()),
-                      const SliverPadding(padding: EdgeInsets.only(bottom: 40)),
-                    ],
-                  );
-                },
-              );
-            },
-          );
-        },
+      body: CustomScrollView(
+        slivers: [
+          const _OnyxAppBar(),
+          SliverToBoxAdapter(child: OnyxBalanceCard(points: points)),
+          SliverToBoxAdapter(
+            child: OnyxStatBoxes(
+              challenges: challenges,
+              streakLabel: streak.label,
+            ),
+          ),
+          const SliverToBoxAdapter(
+            child: OnyxSectionHeader(title: 'Onyx Rewards'),
+          ),
+          const SliverToBoxAdapter(child: OnyxRewardsList()),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 40)),
+        ],
       ),
     );
   }
+}
 
-  int _calculateStreak(List<TransactionEntity> transactions) {
-    if (transactions.isEmpty) return 0;
+class _OnyxAppBar extends StatelessWidget {
+  const _OnyxAppBar();
 
-    // The person's own days, not UTC's: an entry at 2 a.m. local is stored
-    // as the evening before, which used to break a streak that was in fact
-    // unbroken (CLAUDE.md §5).
-    final dates = transactions
-        .map((t) => LocalDates.startOfLocalDay(t.dateTime))
-        .toSet()
-        .toList();
-
-    if (dates.isEmpty) return 0;
-    dates.sort((a, b) => b.compareTo(a));
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-
-    if (dates.first.isBefore(yesterday)) return 0;
-
-    int streak = 0;
-    DateTime currentCheck = dates.first;
-
-    for (final date in dates) {
-      if (date == currentCheck) {
-        streak++;
-        currentCheck = currentCheck.subtract(const Duration(days: 1));
-      } else {
-        break;
-      }
-    }
-    return streak;
-  }
-
-  Widget _buildAppBar(BuildContext context, int points) {
+  @override
+  Widget build(BuildContext context) {
     return SliverAppBar(
       expandedHeight: 0,
       floating: true,
@@ -127,7 +103,7 @@ class _OnyxInsightsView extends StatelessWidget {
         onPressed: () => Navigator.pop(context),
       ),
       title: const Text(
-        "ONYX INSIGHTS",
+        'ONYX INSIGHTS',
         style: TextStyle(
           letterSpacing: 2,
           fontWeight: FontWeight.w900,
@@ -136,279 +112,6 @@ class _OnyxInsightsView extends StatelessWidget {
         ),
       ),
       centerTitle: true,
-    );
-  }
-
-  Widget _buildBalanceCard(int points) {
-    // The Challenge Hub card shows the same rank off the same total, so
-    // the rule lives in one place rather than in each screen (audit H16).
-    final level = OnyxLevel(points);
-
-    return Container(
-      margin: const EdgeInsets.all(20),
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.grey[900]!, Colors.black],
-        ),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.white10),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.neon.withValues(alpha: 0.1),
-            blurRadius: 30,
-            spreadRadius: 10,
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.dark_mode_rounded,
-              color: AppColors.neon,
-              size: 40,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            points.toString(),
-            style: const TextStyle(
-              fontSize: 64,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              letterSpacing: -2,
-            ),
-          ),
-          const Text(
-            "TOTAL ONYX EARNED",
-            style: TextStyle(
-              color: Colors.white38,
-              fontSize: 12,
-              letterSpacing: 2,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 24),
-          _buildProgressBar(level.progress),
-          const SizedBox(height: 12),
-          Text(
-            'LVL ${level.number}: ${level.name}',
-            style: const TextStyle(
-              color: AppColors.neon,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProgressBar(double progress) {
-    return Stack(
-      children: [
-        Container(
-          height: 8,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white12,
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        FractionallySizedBox(
-          widthFactor: progress.clamp(0.0, 1.0),
-          child: Container(
-            height: 8,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.neon, AppColors.neonSoft],
-              ),
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.neon.withValues(alpha: 0.5),
-                  blurRadius: 10,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEarningStats(int challenges, int streak) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          _buildStatBox(
-            "Challenges",
-            challenges.toString(),
-            Icons.emoji_events_rounded,
-          ),
-          const SizedBox(width: 12),
-          _buildStatBox("Logging", "$streak Days", Icons.history_toggle_off),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatBox(String label, String value, IconData icon) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white10),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: AppColors.neon, size: 20),
-            const SizedBox(height: 10),
-            Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              label,
-              style: const TextStyle(color: Colors.white38, fontSize: 10),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 40, 24, 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const Text(
-            "VIEW ALL",
-            style: TextStyle(
-              color: AppColors.neon,
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRewardsGrid() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        children: [
-          _buildRewardItem(
-            "Onyx Cashback",
-            "Convert to 5,000 PKR",
-            Icons.account_balance_wallet,
-            "2,000 Onyx",
-          ),
-          const SizedBox(height: 12),
-          _buildRewardItem(
-            "Premium Tee",
-            "Limited Edition Fynx Merch",
-            Icons.monetization_on,
-            "1,500 Onyx",
-          ),
-          const SizedBox(height: 12),
-          _buildRewardItem(
-            "Glass Theme",
-            "Unlock Ultra-Premium UI",
-            Icons.auto_awesome,
-            "500 Onyx",
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRewardItem(
-    String title,
-    String subtitle,
-    IconData icon,
-    String price,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.neon.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(icon, color: AppColors.neon),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(color: Colors.white38, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.neon.withValues(alpha: 0.5)),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              price,
-              style: const TextStyle(
-                color: AppColors.neon,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
