@@ -38,30 +38,38 @@ class SettingSection extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          decoration: BoxDecoration(
+        // A Material, not a Container with a background colour. A ListTile
+        // paints its ink splash on the nearest Material ancestor, so a
+        // coloured Container between the two hid every ripple: tapping a
+        // settings row gave no feedback at all, and Flutter asserts about
+        // it in debug.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: Material(
             color: theme.cardSurface,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: theme.dividerColor),
-          ),
-          child: Column(
-            children: List.generate(children.length, (index) {
-              return Column(
-                children: [
-                  children[index],
-                  if (index < children.length - 1)
-                    Divider(
-                      height: 1,
-                      indent: 70,
-                      endIndent: AppSpacing.lg,
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : AppColors.lightSurface2,
-                    ),
-                ],
-              );
-            }),
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              side: BorderSide(color: theme.dividerColor),
+            ),
+            child: Column(
+              children: List.generate(children.length, (index) {
+                return Column(
+                  children: [
+                    children[index],
+                    if (index < children.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 70,
+                        endIndent: AppSpacing.lg,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : AppColors.lightSurface2,
+                      ),
+                  ],
+                );
+              }),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.xl),

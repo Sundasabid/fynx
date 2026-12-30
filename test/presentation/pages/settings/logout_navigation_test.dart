@@ -1,23 +1,20 @@
 // Audit reference: SECURITY_AUDIT.md — Section 3 (Logout), "back button after
 // logout" check.
 //
-// Both lib/presentation/pages/settings/settings_page.dart and
-// lib/presentation/pages/profile/profile_page.dart now clear the entire
-// navigation stack on logout via:
-//   navigatorKey.currentState?.pushAndRemoveUntil(
-//     MaterialPageRoute(builder: (_) => const LoginScreen()),
-//     (route) => false,
-//   );
-// (profile_page.dart previously only popped its confirmation dialog and
-// relied on the root BlocBuilder in main.dart to swap `home` — which does
-// NOT remove routes already pushed on top of the stack, leaving a
-// back-button path to the previously-authenticated screen. See git history
-// of this file for the test that reproduced that gap.)
+// What this guards has moved. Both screens used to clear the stack by hand
+// with `navigatorKey.currentState?.pushAndRemoveUntil(...)`; they now call
+// `context.go(Routes.login)`, and go_router replaces the stack itself (audit
+// M3). The original fault was in profile_page.dart, which only popped its
+// confirmation dialog and relied on the root BlocBuilder in main.dart to swap
+// `home` — which does NOT remove routes already pushed on top, leaving a
+// back-button path to the previously authenticated screen.
 //
-// These tests exercise both patterns against a local Navigator (not the full
-// app) to keep them fast/isolated, and are now regression guards confirming
-// neither logout path leaves an authenticated screen reachable via back
-// navigation.
+// These tests exercise the two navigation patterns against a local Navigator
+// rather than the full app, so they stay fast and isolated. They are kept as
+// a statement of the property both paths must have: after a logout, nothing
+// authenticated may be reachable by going back. The screens' own behaviour is
+// covered in settings_page_test.dart, which asserts the route Settings lands
+// on.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

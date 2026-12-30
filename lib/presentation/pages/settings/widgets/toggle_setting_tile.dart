@@ -24,6 +24,10 @@ class ToggleSettingTile extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return ListTile(
+      // The whole row, not the switch alone. A 40-pixel switch at the far
+      // edge was the only target on a row with a label and a subtitle
+      // explaining what it does (CLAUDE.md §11).
+      onTap: () => onChanged(!value),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.xs,
