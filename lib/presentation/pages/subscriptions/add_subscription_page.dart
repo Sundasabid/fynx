@@ -1,19 +1,22 @@
-import 'dart:ui';
+// Audit reference: AUDIT_REPORT.md — H22 (a form that refused itself with one
+// vague word, popped before it knew whether the save worked, and wrote to its
+// own state from `build`), M9 (456-line screen) and H8 (no widget test).
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
-import 'package:intl/intl.dart';
 
-import '../../../../config/themes/app_colors.dart';
-import '../../../../core/utils/currency_helper.dart';
-import '../../../../core/widgets/feedback/app_toast.dart';
-import '../../../../core/widgets/penny_icon_button.dart';
-import '../../../../domain/entities/subscription.dart';
-import '../../bloc/auth/auth_bloc.dart';
+import '../../../core/money/money.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../domain/entities/subscription.dart';
 import '../../bloc/category/category_bloc.dart';
 import '../../bloc/subscription/subscription_bloc.dart';
 import '../../bloc/subscription/subscription_event.dart';
-import 'package:penny/core/money/money.dart';
+import '../../bloc/subscription/subscription_state.dart';
+import 'widgets/activate_radar_button.dart';
+import 'widgets/ambient_glow.dart';
+import 'widgets/radar_app_bar.dart';
+import 'widgets/subscription_amount_field.dart';
+import 'widgets/subscription_form_card.dart';
 
 class AddSubscriptionPage extends StatefulWidget {
   const AddSubscriptionPage({super.key});
@@ -23,433 +26,147 @@ class AddSubscriptionPage extends StatefulWidget {
 }
 
 class _AddSubscriptionPageState extends State<AddSubscriptionPage> {
-  final _nameCtrl = TextEditingController();
-  final _amountCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _amountController = TextEditingController();
 
-  DateTime _selectedDate = DateTime.now();
-  BillingCycle _selectedCycle = BillingCycle.monthly;
-  String? _selectedCategory; // Nullable so we can set it dynamically if empty
+  DateTime _dueDate = DateTime.now();
+  BillingCycle _cycle = BillingCycle.monthly;
+
+  /// The category the person picked, if they picked one.
+  ///
+  /// Null until then, and never written from `build`: the old page assigned
+  /// to this field inside its own `build` method whenever the list did not
+  /// hold the current value, which is a write during layout and the sort of
+  /// thing that shows up later as a frame that renders twice (CLAUDE.md §1).
+  String? _chosenCategory;
+
+  bool _saving = false;
+
+  /// What to fall back to when the account has no categories yet.
+  static const String _defaultCategory = 'Utilities';
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _amountCtrl.dispose();
+    _nameController.dispose();
+    _amountController.dispose();
     super.dispose();
   }
 
-  void _submit(String fallbackCategory) {
-    final name = _nameCtrl.text.trim();
-    final amountMinor = Money.tryParse(_amountCtrl.text) ?? 0;
-
-    if (name.isEmpty || amountMinor <= 0) {
-      AppToast.warning(context, 'Please enter valid details!');
-      return;
-    }
-
-    final sub = SubscriptionEntity(
-      id: const Uuid().v4(),
-      name: name,
-      amountMinor: amountMinor,
-      nextDueDate: _selectedDate,
-      cycle: _selectedCycle,
-      category: _selectedCategory ?? fallbackCategory,
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dueDate,
+      // A month back, so a bill already overdue can be entered as it stands.
+      firstDate: DateTime(now.year, now.month, now.day - 30),
+      lastDate: DateTime(now.year + 5, now.month, now.day),
     );
+    if (picked != null && mounted) setState(() => _dueDate = picked);
+  }
 
-    context.read<SubscriptionBloc>().add(AddSubscriptionRequested(sub));
-    Navigator.of(context).pop();
+  void _submit(String category) {
+    // Validate first: a blank name, a blank amount and an amount of nothing
+    // used to end in the same five words, "Please enter valid details!",
+    // beside no field in particular (CLAUDE.md §9).
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final amountMinor = Money.tryParse(_amountController.text);
+    // The old page fell through `Money.tryParse(...) ?? 0` and would have
+    // saved a subscription that bills nothing.
+    if (amountMinor == null || amountMinor <= 0) return;
+
+    setState(() => _saving = true);
+    context.read<SubscriptionBloc>().add(
+      AddSubscriptionRequested(
+        SubscriptionEntity(
+          id: const Uuid().v4(),
+          name: _nameController.text.trim(),
+          amountMinor: amountMinor,
+          nextDueDate: _dueDate,
+          cycle: _cycle,
+          category: category,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final user = context.watch<AuthBloc>().state.user;
-    final symbol = CurrencyHelper.getSymbol(user.currency);
+    final names = context
+        .watch<CategoryBloc>()
+        .state
+        .categories
+        .map((category) => category.name)
+        .toList(growable: false);
+    final categories = names.isEmpty ? const [_defaultCategory] : names;
+    final category = categories.contains(_chosenCategory)
+        ? _chosenCategory!
+        : categories.first;
 
-    final categoryState = context.watch<CategoryBloc>().state;
-    List<String> dynamicCategories = categoryState.categories
-        .map((c) => c.name)
-        .toList();
-    if (dynamicCategories.isEmpty) {
-      dynamicCategories.add('Utilities'); // Fallback
-    }
-
-    if (_selectedCategory == null ||
-        !dynamicCategories.contains(_selectedCategory)) {
-      _selectedCategory = dynamicCategories.first;
-    }
-
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: const PennyBackButton(),
-        title: Text(
-          'NEW RADAR ITEM',
-          style: TextStyle(
-            letterSpacing: 2,
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.6,
-            ),
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: Stack(
-        children: [
-          // Background ambient glows
-          Positioned(
-            top: -50,
-            left: -50,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.neon.withValues(alpha: 0.15),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -100,
-            right: -50,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.purpleAccent.withValues(alpha: 0.1),
-              ),
-            ),
-          ),
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
-            child: Container(color: Colors.transparent),
-          ),
-
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-
-                  // Massive Amount Input
-                  Center(
-                    child: Column(
-                      children: [
-                        Text(
-                          'AMOUNT',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2,
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.4),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        IntrinsicWidth(
-                          child: TextField(
-                            controller: _amountCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 56,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.neon,
-                              letterSpacing: -2,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '0.00',
-                              hintStyle: TextStyle(
-                                color: AppColors.neon.withValues(alpha: 0.3),
-                              ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              filled: false,
-                              prefixText: '$symbol ',
-                              prefixStyle: TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.neon.withValues(alpha: 0.5),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+    return BlocListener<SubscriptionBloc, SubscriptionState>(
+      listenWhen: (previous, current) =>
+          previous.actionSuccess != current.actionSuccess ||
+          previous.failure != current.failure,
+      listener: (context, state) {
+        if (state.actionSuccess) {
+          Navigator.of(context).pop();
+          return;
+        }
+        final message = state.errorMessage;
+        if (message != null) {
+          // The page used to pop the moment the event was dispatched, so a
+          // save that failed left no subscription and said nothing at all.
+          setState(() => _saving = false);
+          AppToast.error(context, message);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        extendBodyBehindAppBar: true,
+        appBar: const RadarAppBar(title: 'NEW RADAR ITEM'),
+        body: Stack(
+          children: [
+            const AmbientGlow(),
+            SafeArea(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 16,
                   ),
-
-                  const SizedBox(height: 48),
-
-                  // Neumorphic Input Form
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).cardColor.withValues(alpha: isDark ? 0.4 : 1.0),
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(
-                        color: (isDark ? Colors.white : Colors.black)
-                            .withValues(alpha: 0.05),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 20),
+                      SubscriptionAmountField(controller: _amountController),
+                      const SizedBox(height: 48),
+                      SubscriptionFormCard(
+                        nameController: _nameController,
+                        cycle: _cycle,
+                        onCycleChanged: (value) =>
+                            setState(() => _cycle = value),
+                        categories: categories,
+                        category: category,
+                        onCategoryChanged: (value) =>
+                            setState(() => _chosenCategory = value),
+                        dueDate: _dueDate,
+                        onPickDate: _pickDate,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      children: [
-                        _buildCustomField(
-                          icon: Icons.subscriptions_rounded,
-                          label: 'Service Name',
-                          child: TextField(
-                            controller: _nameCtrl,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? Colors.white : Colors.black,
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: 'e.g., Netflix, Spotify',
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              filled: false,
-                              contentPadding: EdgeInsets.zero,
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-
-                        _buildDivider(),
-
-                        _buildCustomField(
-                          icon: Icons.autorenew_rounded,
-                          label: 'Billing Cycle',
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<BillingCycle>(
-                              value: _selectedCycle,
-                              dropdownColor: Theme.of(context).cardColor,
-                              isExpanded: true,
-                              icon: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                              ),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : Colors.black,
-                                fontSize: 16,
-                              ),
-                              items: BillingCycle.values.map((c) {
-                                return DropdownMenuItem(
-                                  value: c,
-                                  child: Text(c.name.toUpperCase()),
-                                );
-                              }).toList(),
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setState(() => _selectedCycle = v);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-
-                        _buildDivider(),
-
-                        _buildCustomField(
-                          icon: Icons.category_rounded,
-                          label: 'Category',
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _selectedCategory,
-                              dropdownColor: Theme.of(context).cardColor,
-                              isExpanded: true,
-                              icon: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                              ),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white : Colors.black,
-                                fontSize: 16,
-                              ),
-                              items: dynamicCategories.map((c) {
-                                return DropdownMenuItem(
-                                  value: c,
-                                  child: Text(c),
-                                );
-                              }).toList(),
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setState(() => _selectedCategory = v);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-
-                        _buildDivider(),
-
-                        GestureDetector(
-                          onTap: () async {
-                            final date = await showDatePicker(
-                              context: context,
-                              initialDate: _selectedDate,
-                              firstDate: DateTime.now().subtract(
-                                const Duration(days: 30),
-                              ),
-                              lastDate: DateTime.now().add(
-                                const Duration(days: 365 * 5),
-                              ),
-                            );
-                            if (date != null) {
-                              setState(() => _selectedDate = date);
-                            }
-                          },
-                          child: Container(
-                            color: Colors
-                                .transparent, // Ensures the whole row is clickable
-                            child: _buildCustomField(
-                              icon: Icons.calendar_month_rounded,
-                              label: 'Next Due Date',
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  DateFormat(
-                                    'MMM dd, yyyy',
-                                  ).format(_selectedDate),
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 16,
-                                    color: isDark ? Colors.white : Colors.black,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  // Glowing Action Button
-                  GestureDetector(
-                    onTap: () => _submit(dynamicCategories.first),
-                    child: Container(
-                      width: double.infinity,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.neon, AppColors.neon],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.neon.withValues(alpha: 0.4),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                      const SizedBox(height: 48),
+                      ActivateRadarButton(
+                        saving: _saving,
+                        onPressed: () => _submit(category),
                       ),
-                      child: const Center(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.radar_rounded, color: Colors.white),
-                            SizedBox(width: 8),
-                            Text(
-                              'ACTIVATE RADAR',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Divider(
-        color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
-        height: 1,
-      ),
-    );
-  }
-
-  Widget _buildCustomField({
-    required IconData icon,
-    required String label,
-    required Widget child,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.neon.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(icon, color: AppColors.neon, size: 20),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    color: (isDark ? Colors.white : Colors.black).withValues(
-                      alpha: 0.4,
-                    ),
+                      const SizedBox(height: 32),
+                    ],
                   ),
                 ),
-                child,
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
