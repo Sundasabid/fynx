@@ -1,4 +1,5 @@
 import 'dart:ui';
+import '../../../core/utils/hex_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -97,7 +98,7 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
               height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: _colorFromHex(_selectedColor).withValues(alpha: 0.15),
+                color: colorFromHex(_selectedColor).withValues(alpha: 0.15),
               ),
             ),
           ),
@@ -137,13 +138,13 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
                             style: TextStyle(
                               fontSize: 56,
                               fontWeight: FontWeight.w900,
-                              color: _colorFromHex(_selectedColor),
+                              color: colorFromHex(_selectedColor),
                               letterSpacing: -2,
                             ),
                             decoration: InputDecoration(
                               hintText: '0.00',
                               hintStyle: TextStyle(
-                                color: _colorFromHex(
+                                color: colorFromHex(
                                   _selectedColor,
                                 ).withValues(alpha: 0.3),
                               ),
@@ -225,7 +226,7 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
                           child: Row(
                             children: _colors.map((c) {
                               final isSelected = c == _selectedColor;
-                              final color = _colorFromHex(c);
+                              final color = colorFromHex(c);
                               return GestureDetector(
                                 onTap: () => setState(() => _selectedColor = c),
                                 child: AnimatedContainer(
@@ -284,12 +285,10 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
                       decoration: BoxDecoration(
                         color: Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: _colorFromHex(_selectedColor),
-                        ),
+                        border: Border.all(color: colorFromHex(_selectedColor)),
                         boxShadow: [
                           BoxShadow(
-                            color: _colorFromHex(
+                            color: colorFromHex(
                               _selectedColor,
                             ).withValues(alpha: 0.2),
                             blurRadius: 20,
@@ -301,7 +300,7 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
                         child: Text(
                           'CONSTRUCT VAULT',
                           style: TextStyle(
-                            color: _colorFromHex(_selectedColor),
+                            color: colorFromHex(_selectedColor),
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.5,
@@ -317,12 +316,5 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
         ],
       ),
     );
-  }
-
-  Color _colorFromHex(String hex) {
-    final buffer = StringBuffer();
-    if (hex.length == 6 || hex.length == 7) buffer.write('ff');
-    buffer.write(hex.replaceFirst('#', ''));
-    return Color(int.parse(buffer.toString(), radix: 16));
   }
 }

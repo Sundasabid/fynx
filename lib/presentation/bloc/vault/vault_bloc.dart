@@ -62,6 +62,9 @@ class VaultBloc extends Bloc<VaultEvent, VaultState> {
       emit(state.copyWith(failure: failure));
       return;
     }
+    // Said before the reload, so a screen waiting on the write can close on
+    // this one emit rather than guessing from the reloaded list (audit H24).
+    emit(state.copyWith(actionSuccess: true));
     add(LoadVaultsRequested());
   }
 }

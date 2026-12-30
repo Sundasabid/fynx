@@ -16,11 +16,19 @@ class VaultState extends Equatable {
   /// In minor units (paise). See [Money].
   final int totalSavedInVaultsMinor;
 
+  /// True on the one emit that follows a write the server accepted.
+  ///
+  /// A screen that moves money needs to know the write landed before it
+  /// closes. Fund Vault used to close on the line after it dispatched, so a
+  /// deposit that failed looked exactly like one that worked (audit H24).
+  final bool actionSuccess;
+
   const VaultState({
     required this.isLoading,
     required this.vaults,
     this.failure,
     required this.totalSavedInVaultsMinor,
+    this.actionSuccess = false,
   });
 
   factory VaultState.initial() => const VaultState(
@@ -34,6 +42,7 @@ class VaultState extends Equatable {
     List<VaultEntity>? vaults,
     Failure? failure,
     int? totalSavedInVaultsMinor,
+    bool? actionSuccess,
   }) {
     return VaultState(
       isLoading: isLoading ?? this.isLoading,
@@ -41,6 +50,9 @@ class VaultState extends Equatable {
       failure: failure,
       totalSavedInVaultsMinor:
           totalSavedInVaultsMinor ?? this.totalSavedInVaultsMinor,
+      // Not `?? this.actionSuccess`: like the failure above, it belongs to
+      // the one write that raised it and must not survive the next emit.
+      actionSuccess: actionSuccess ?? false,
     );
   }
 
@@ -50,5 +62,6 @@ class VaultState extends Equatable {
     vaults,
     failure,
     totalSavedInVaultsMinor,
+    actionSuccess,
   ];
 }

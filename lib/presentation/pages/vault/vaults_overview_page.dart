@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/utils/hex_color.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../domain/entities/vault.dart';
 import '../../../../core/utils/currency_helper.dart';
@@ -138,7 +139,7 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
         ? 0.0
         : (vault.savedAmountMinor / vault.targetAmountMinor).clamp(0.0, 1.0);
     final isFull = vault.savedAmountMinor >= vault.targetAmountMinor;
-    final color = _colorFromHex(vault.colorHex);
+    final color = colorFromHex(vault.colorHex);
 
     return GestureDetector(
       onTap: () {
@@ -287,17 +288,5 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
         ),
       ),
     );
-  }
-
-  Color _colorFromHex(String hex) {
-    if (hex.isEmpty) return Colors.blue;
-    final buffer = StringBuffer();
-    if (hex.length == 6 || hex.length == 7) buffer.write('ff');
-    buffer.write(hex.replaceFirst('#', ''));
-    try {
-      return Color(int.parse(buffer.toString(), radix: 16));
-    } catch (_) {
-      return Colors.blue;
-    }
   }
 }
