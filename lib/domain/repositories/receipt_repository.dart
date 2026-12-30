@@ -25,8 +25,6 @@ abstract class ReceiptRepository {
   /// cancelled, which is not a failure.
   Future<Result<String?>> pickReceiptImage();
 
-  Future<Result<String>> extractTextFromReceipt(String imageRef);
-
   /// Stores the photo and reads the receipt's fields off it.
   ///
   /// One call, because the two halves are useless apart: the extractor reads

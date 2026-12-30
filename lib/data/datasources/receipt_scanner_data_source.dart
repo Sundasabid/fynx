@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/error/failures.dart';
@@ -52,33 +51,6 @@ class ReceiptScannerDataSource {
       return Ok(picked?.path);
     } catch (error) {
       return Err(UnknownFailure(debugDetail: 'pickReceiptImage: $error'));
-    }
-  }
-
-  /// Reads the text off a receipt image, on the device.
-  ///
-  /// On-device rather than a server round trip: it works with no signal, it
-  /// costs nothing per scan, and the image never leaves the phone for this
-  /// step.
-  Future<Result<String>> extractText(String imageRef) async {
-    final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-    try {
-      final recognized = await textRecognizer.processImage(
-        InputImage.fromFilePath(imageRef),
-      );
-      return Ok(recognized.text);
-    } catch (error) {
-      return Err(
-        ServerFailure(
-          message: "We couldn't read that image. Please try another photo.",
-          debugDetail: 'extractTextFromReceipt: $error',
-        ),
-      );
-    } finally {
-      // Closed whichever way it went: the recognizer holds a native handle,
-      // and leaking one per scan is a leak per receipt (never-ignore
-      // rule 12).
-      await textRecognizer.close();
     }
   }
 }

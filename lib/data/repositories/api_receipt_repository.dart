@@ -79,10 +79,6 @@ class ApiReceiptRepository implements ReceiptRepository {
   Future<Result<String?>> pickReceiptImage() => _scanner.pickImage();
 
   @override
-  Future<Result<String>> extractTextFromReceipt(String imageRef) =>
-      _scanner.extractText(imageRef);
-
-  @override
   Future<Result<ScannedReceipt>> scanReceipt(String localImagePath) {
     return DioErrorMapper.guard(() async {
       // Upload first: the extractor reads the stored photo, not an upload of
