@@ -13,19 +13,23 @@ import 'package:mocktail/mocktail.dart';
 import 'package:penny/core/error/failures.dart';
 import 'package:penny/core/error/result.dart';
 import 'package:penny/core/pagination/paginated.dart';
+import 'package:penny/domain/entities/category.dart';
 import 'package:penny/domain/entities/transaction.dart';
 import 'package:penny/domain/entities/user.dart';
 import 'package:penny/domain/repositories/transaction_repository.dart';
 import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
 import 'package:penny/presentation/bloc/auth/auth_event.dart';
 import 'package:penny/presentation/bloc/auth/auth_state.dart';
+import 'package:penny/presentation/bloc/category/category_bloc.dart';
+import 'package:penny/presentation/bloc/category/category_event.dart';
+import 'package:penny/presentation/bloc/category/category_state.dart';
 import 'package:penny/presentation/bloc/transaction_bloc.dart';
 import 'package:penny/presentation/bloc/transaction_event.dart';
 import 'package:penny/presentation/bloc/transaction_state.dart';
 import 'package:penny/core/widgets/transaction_item.dart';
-import 'package:penny/presentation/pages/transaction_history_page.dart';
+import 'package:penny/presentation/pages/history/transaction_history_page.dart';
 
-import '../../support/pump_screen.dart';
+import '../../../support/pump_screen.dart';
 
 /// That text inside a transaction row, rather than anywhere on the screen:
 /// the search field holds whatever was typed into it, so a bare find.text
@@ -39,6 +43,9 @@ class _TransactionBloc extends MockBloc<TransactionEvent, TransactionState>
     implements TransactionBloc {}
 
 class _AuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
+
+class _CategoryBloc extends MockBloc<CategoryEvent, CategoryState>
+    implements CategoryBloc {}
 
 const _user = UserEntity(
   id: 'u1',
@@ -112,12 +119,21 @@ class _FakeRepository implements TransactionRepository {
       throw UnimplementedError('${invocation.memberName} is not used here');
 }
 
+CategoryEntity _category(String name) => CategoryEntity(
+  id: name,
+  name: name,
+  iconCodePoint: '0xe586',
+  colorHex: '0xFF4CAF50',
+  type: CategoryType.expense,
+);
+
 Future<_TransactionBloc> _pump(
   WidgetTester tester,
   _FakeRepository repository, {
   Brightness brightness = Brightness.dark,
   double textScale = 1.0,
   Size size = phone,
+  List<String> categories = const ['Groceries', 'Medical'],
 }) async {
   final transactions = _TransactionBloc();
   whenListen(
@@ -135,6 +151,17 @@ Future<_TransactionBloc> _pump(
   );
   addTearDown(auth.close);
 
+  final categoryBloc = _CategoryBloc();
+  whenListen(
+    categoryBloc,
+    const Stream<CategoryState>.empty(),
+    initialState: CategoryState(
+      status: CategoryStatus.loaded,
+      categories: categories.map(_category).toList(),
+    ),
+  );
+  addTearDown(categoryBloc.close);
+
   await pumpScreen(
     tester,
     const TransactionHistoryPage(),
@@ -145,6 +172,7 @@ Future<_TransactionBloc> _pump(
       providers: [
         BlocProvider<TransactionBloc>.value(value: transactions),
         BlocProvider<AuthBloc>.value(value: auth),
+        BlocProvider<CategoryBloc>.value(value: categoryBloc),
       ],
       child: RepositoryProvider<TransactionRepository>.value(
         value: repository,
@@ -351,6 +379,72 @@ void main() {
         1,
         reason: 'four keystrokes, one request',
       );
+    });
+  });
+
+  group('filtering by category', () {
+    /// The Category chip sits off the right edge of the filter bar on a
+    /// phone, so it has to be scrolled to before it can be tapped.
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets("offers the account's own categories, not a fixed six", (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeRepository(rows: const []),
+        categories: const ['Groceries', 'Medical'],
+      );
+      await tester.pumpAndSettle();
+
+      await openSheet(tester);
+
+      // "Medical" is the person's own; "Dining" was in the hardcoded list
+      // and is not one of theirs (audit H28).
+      expect(find.text('Medical'), findsOneWidget);
+      expect(find.text('Dining'), findsNothing);
+    });
+
+    testWidgets('dismissing the sheet leaves the filter as it was', (
+      tester,
+    ) async {
+      final repository = _FakeRepository(rows: const []);
+      await _pump(tester, repository);
+      await tester.pumpAndSettle();
+
+      await openSheet(tester);
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+      expect(repository.filtersSeen.last.category, 'Groceries');
+
+      // Swiping the sheet away used to come back as null, which the page
+      // read as "all categories" and quietly cleared the filter.
+      await openSheet(tester);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      expect(repository.filtersSeen.last.category, 'Groceries');
+    });
+
+    testWidgets('All Categories does clear it', (tester) async {
+      final repository = _FakeRepository(rows: const []);
+      await _pump(tester, repository);
+      await tester.pumpAndSettle();
+
+      await openSheet(tester);
+      await tester.tap(find.text('Groceries'));
+      await tester.pumpAndSettle();
+
+      await openSheet(tester);
+      await tester.tap(find.text('All Categories'));
+      await tester.pumpAndSettle();
+
+      expect(repository.filtersSeen.last.category, isNull);
     });
   });
 

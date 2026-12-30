@@ -14,7 +14,7 @@ import 'package:penny/presentation/bloc/vault/vault_bloc.dart';
 import 'package:penny/presentation/bloc/vault/vault_event.dart';
 import 'package:penny/presentation/bloc/vault/vault_state.dart';
 import 'package:penny/presentation/pages/export/export_page.dart';
-import 'package:penny/presentation/pages/transaction_history_page.dart';
+import 'package:penny/presentation/pages/history/transaction_history_page.dart';
 import 'package:penny/presentation/pages/vault/create_vault_page.dart';
 
 import '../../fakes/in_memory_transaction_repository.dart';

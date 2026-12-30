@@ -47,7 +47,7 @@ import '../presentation/pages/sms/sms_history_page.dart';
 import '../presentation/pages/splash/app_splash_screen.dart';
 import '../presentation/pages/subscriptions/add_subscription_page.dart';
 import '../presentation/pages/subscriptions/subscription_radar_page.dart';
-import '../presentation/pages/transaction_history_page.dart';
+import '../presentation/pages/history/transaction_history_page.dart';
 import '../presentation/pages/vault/create_vault_page.dart';
 import '../presentation/pages/vault/vaults_overview_page.dart';
 import '../presentation/pages/voice/review_extracted_transaction_screen.dart';
