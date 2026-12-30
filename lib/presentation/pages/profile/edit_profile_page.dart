@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:penny/presentation/bloc/auth/auth_bloc.dart';
-import 'package:penny/presentation/bloc/auth/auth_event.dart';
-import 'package:penny/presentation/bloc/auth/auth_state.dart';
-import 'package:penny/domain/repositories/auth_repository.dart';
-import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/theme_surfaces.dart';
+
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../core/widgets/penny_primary_button.dart';
-import '../../../config/themes/app_dimens.dart';
-import '../../../core/utils/validators.dart';
+import '../../../domain/repositories/auth_repository.dart';
 import '../../bloc/account/account_actions_cubit.dart';
 import '../../bloc/account/account_actions_state.dart';
+import '../../bloc/auth/auth_bloc.dart';
+import '../../bloc/auth/auth_event.dart';
+import '../../bloc/auth/auth_state.dart';
+import 'widgets/change_email_dialog.dart';
+import 'widgets/editable_avatar.dart';
+import 'widgets/email_change_tile.dart';
+import 'widgets/glass_input_field.dart';
 
 class EditProfilePage extends StatelessWidget {
   const EditProfilePage({super.key});
@@ -24,23 +26,27 @@ class EditProfilePage extends StatelessWidget {
     return BlocProvider<AccountActionsCubit>(
       create: (_) =>
           AccountActionsCubit(authRepository: context.read<AuthRepository>()),
-      child: const _EditProfileView(),
+      child: const EditProfileView(),
     );
   }
 }
 
-class _EditProfileView extends StatefulWidget {
-  const _EditProfileView();
+/// The form itself.
+///
+/// Public so a widget test can build it with blocs of its own, without a
+/// route or a DI container (audit H8).
+class EditProfileView extends StatefulWidget {
+  const EditProfileView({super.key});
 
   @override
-  State<_EditProfileView> createState() => _EditProfilePageState();
+  State<EditProfileView> createState() => _EditProfileViewState();
 }
 
-class _EditProfilePageState extends State<_EditProfileView> {
+class _EditProfileViewState extends State<EditProfileView> {
   final _formKey = GlobalKey<FormState>();
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
-  late TextEditingController _bioController;
+  late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _bioController;
   bool _isLoading = false;
 
   @override
@@ -67,7 +73,7 @@ class _EditProfilePageState extends State<_EditProfileView> {
   /// which the read never looked at, so the new name never came back
   /// (audit H3, H11).
   void _saveProfile() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isLoading = true);
     context.read<AuthBloc>().add(
@@ -94,9 +100,9 @@ class _EditProfilePageState extends State<_EditProfileView> {
   }
 
   Future<void> _showChangeEmailDialog() async {
-    final request = await showDialog<({String email, String password})>(
+    final request = await showDialog<EmailChangeRequest>(
       context: context,
-      builder: (_) => const _ChangeEmailDialog(),
+      builder: (_) => const ChangeEmailDialog(),
     );
     // The dialog is a route of its own, so this screen can be gone by the
     // time it answers (CLAUDE.md §9).
@@ -128,14 +134,12 @@ class _EditProfilePageState extends State<_EditProfileView> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text(
           'Edit Profile',
-          style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white),
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
         centerTitle: true,
         backgroundColor: Colors.transparent,
@@ -149,457 +153,73 @@ class _EditProfilePageState extends State<_EditProfileView> {
           builder: (context, state) {
             final user = state.user;
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    // ELITE AVATAR EDIT
-                    _EditableAvatar(
-                      photoUrl: user.photoUrl,
-                      displayName: user.fullName,
-                    ),
-
-                    const SizedBox(height: 40),
-
-                    // IDENTITY CARDS
-                    _GlassInputField(
-                      controller: _nameController,
-                      label: 'Full Name',
-                      icon: Icons.person_outline_rounded,
-                      validator: (v) =>
-                          v!.isEmpty ? 'Name cannot be empty' : null,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    _GlassInputField(
-                      controller: _phoneController,
-                      label: 'Phone Number',
-                      icon: Icons.phone_rounded,
-                      keyboardType: TextInputType.phone,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    _GlassInputField(
-                      controller: _bioController,
-                      label: 'Biogram / Tagline',
-                      icon: Icons.auto_awesome_rounded,
-                      hint: 'Financial Freedom Hunter...',
-                      maxLines: 3,
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // EMAIL CHANGE TILE
-                    _EmailChangeTile(
-                      email: user.email,
-                      onTap: _showChangeEmailDialog,
-                    ),
-
-                    const SizedBox(height: 48),
-
-                    // SAVE BUTTON
-                    PennyPrimaryButton(
-                      text: 'Update Profile',
-                      onPressed: _isLoading ? null : _saveProfile,
-                      isLoading: _isLoading,
-                    ),
-                  ],
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      EditableAvatar(
+                        photoUrl: user.photoUrl,
+                        displayName: user.fullName,
+                        // There is no photo picker yet. The badge says so
+                        // rather than swallowing the tap.
+                        onChangePhoto: () => AppToast.info(
+                          context,
+                          'Changing your photo is not available yet.',
+                        ),
+                      ),
+                      const SizedBox(height: 40),
+                      GlassInputField(
+                        controller: _nameController,
+                        label: 'Full Name',
+                        icon: Icons.person_outline_rounded,
+                        textInputAction: TextInputAction.next,
+                        // Was `v!.isEmpty`, which accepted a name of spaces.
+                        validator: (value) =>
+                            Validators.name(value, label: 'Your name'),
+                      ),
+                      const SizedBox(height: 20),
+                      GlassInputField(
+                        controller: _phoneController,
+                        label: 'Phone Number',
+                        icon: Icons.phone_rounded,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                      ),
+                      const SizedBox(height: 20),
+                      GlassInputField(
+                        controller: _bioController,
+                        label: 'Biogram / Tagline',
+                        icon: Icons.auto_awesome_rounded,
+                        hint: 'Financial Freedom Hunter...',
+                        maxLines: 3,
+                        validator: (value) => Validators.maxLength(
+                          value,
+                          maximum: 160,
+                          label: 'A bio',
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      EmailChangeTile(
+                        email: user.email,
+                        onTap: _showChangeEmailDialog,
+                      ),
+                      const SizedBox(height: 48),
+                      PennyPrimaryButton(
+                        text: 'Update Profile',
+                        onPressed: _isLoading ? null : _saveProfile,
+                        isLoading: _isLoading,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
           },
         ),
       ),
-    );
-  }
-}
-
-/// Collects a new address and the current password, and hands them back.
-///
-/// It performs nothing: what it replaced awaited `updateEmail` straight from
-/// its own onPressed, with `context.read<AuthRepository>()` inside a widget
-/// (never-ignore rules 3 and 4). It also built two TextEditingControllers in
-/// a function and disposed them from the route's whenComplete; owning them
-/// is simpler and does not depend on the route completing.
-class _ChangeEmailDialog extends StatefulWidget {
-  const _ChangeEmailDialog();
-
-  @override
-  State<_ChangeEmailDialog> createState() => _ChangeEmailDialogState();
-}
-
-class _ChangeEmailDialogState extends State<_ChangeEmailDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    Navigator.pop(context, (
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AlertDialog(
-      backgroundColor: theme.cardTheme.color,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Text(
-        'Change Email',
-        style: TextStyle(fontWeight: FontWeight.w900),
-      ),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Enter your new email and current password to verify your '
-              'identity.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            _GlassInputField(
-              controller: _emailController,
-              label: 'New Email',
-              icon: Icons.email_rounded,
-              keyboardType: TextInputType.emailAddress,
-              // Was `v!.isEmpty`, which let "not an address" through to the
-              // server and came back as a failure the user had to read.
-              validator: Validators.email,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _GlassInputField(
-              controller: _passwordController,
-              label: 'Current Password',
-              icon: Icons.lock_outline_rounded,
-              isPassword: true,
-              validator: Validators.passwordGiven,
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        // A real button, not a GestureDetector around a Container: a screen
-        // reader announced the old one as an image (CLAUDE.md §11).
-        FilledButton(
-          onPressed: _submit,
-          child: const Text(
-            'Verify & Send',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EditableAvatar extends StatefulWidget {
-  final String? photoUrl;
-  final String? displayName;
-
-  const _EditableAvatar({this.photoUrl, this.displayName});
-
-  @override
-  State<_EditableAvatar> createState() => _EditableAvatarState();
-}
-
-class _EditableAvatarState extends State<_EditableAvatar>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _glowController;
-
-  @override
-  void initState() {
-    super.initState();
-    _glowController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _glowController.dispose();
-    super.dispose();
-  }
-
-  String _getInitials(String? name) {
-    if (name == null || name.trim().isEmpty) return 'U';
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'U';
-    return parts.take(2).map((e) => e[0].toUpperCase()).join();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Pulsing Shadow Ring
-        AnimatedBuilder(
-          animation: _glowController,
-          builder: (context, child) {
-            return Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.neon.withValues(
-                      alpha: 0.2 + (_glowController.value * 0.2),
-                    ),
-                    blurRadius: 20 + (_glowController.value * 20),
-                    spreadRadius: 2 + (_glowController.value * 4),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-
-        // Avatar Background
-        Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.neon.withValues(alpha: 0.3),
-              width: 2,
-            ),
-          ),
-          child: CircleAvatar(
-            radius: 60,
-            backgroundColor: isDark ? AppColors.darkCard : Colors.grey[200],
-            backgroundImage: widget.photoUrl != null
-                ? NetworkImage(widget.photoUrl!)
-                : null,
-            child: widget.photoUrl == null
-                ? Text(
-                    _getInitials(widget.displayName),
-                    style: const TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.neon,
-                    ),
-                  )
-                : null,
-          ),
-        ),
-
-        // Camera Icon Overlay
-        Positioned(
-          bottom: 5,
-          right: 5,
-          child: GestureDetector(
-            onTap: () {
-              // TODO: Implement Image Picker
-            },
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppColors.neon,
-                shape: BoxShape.circle,
-                border: Border.all(color: theme.cardSurface, width: 3),
-              ),
-              child: const Icon(
-                Icons.camera_alt_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _GlassInputField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final IconData icon;
-  final String? hint;
-  final int maxLines;
-  final TextInputType keyboardType;
-  final bool isPassword;
-  final String? Function(String?)? validator;
-
-  const _GlassInputField({
-    required this.controller,
-    required this.label,
-    required this.icon,
-    this.hint,
-    this.maxLines = 1,
-    this.keyboardType = TextInputType.text,
-    this.isPassword = false,
-    this.validator,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: isDark ? 0.03 : 0.02,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.08,
-              ),
-            ),
-          ),
-          child: TextFormField(
-            controller: controller,
-            maxLines: maxLines,
-            keyboardType: keyboardType,
-            obscureText: isPassword,
-            validator: validator,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : Colors.black87,
-            ),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: TextStyle(
-                color: (isDark ? Colors.white : Colors.black).withValues(
-                  alpha: 0.3,
-                ),
-                fontWeight: FontWeight.w500,
-              ),
-              prefixIcon: Icon(icon, color: AppColors.neon, size: 22),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _EmailChangeTile extends StatelessWidget {
-  final String email;
-  final VoidCallback onTap;
-
-  const _EmailChangeTile({required this.email, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            'Email Address',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
-              letterSpacing: 0.5,
-            ),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: isDark ? 0.03 : 0.02,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.08,
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.email_rounded, color: AppColors.neon, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  email,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: (isDark ? Colors.white : Colors.black87).withValues(
-                      alpha: 0.5,
-                    ),
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: onTap,
-                child: const Text(
-                  'Change',
-                  style: TextStyle(
-                    color: AppColors.neon,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

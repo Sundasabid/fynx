@@ -34,11 +34,14 @@ class PennyPrimaryButton extends StatelessWidget {
     final enabled = onPressed != null && !isLoading;
 
     final button = Container(
-      height: 56,
+      // A minimum, not a fixed height: at a large system font the label is
+      // twice as tall, and a fixed 56 clipped it (CLAUDE.md §11).
+      constraints: const BoxConstraints(minHeight: 56),
       width: fullWidth ? double.infinity : null,
-      padding: fullWidth
-          ? null
-          : const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xxl,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         color: AppColors.neon,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -73,11 +76,16 @@ class PennyPrimaryButton extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                   ],
-                  Text(
-                    text,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
+                  // Flexible, so a long label at a large font wraps instead
+                  // of overflowing the button by a hundred pixels.
+                  Flexible(
+                    child: Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                   if (trailingIcon != null) ...[
