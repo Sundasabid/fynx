@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import '../../bloc/debt/debt_bloc.dart';
 import '../../bloc/debt/debt_event.dart';
 import '../../bloc/debt/debt_state.dart';
@@ -14,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/utils/local_dates.dart';
 
 class DebtOverviewPage extends StatefulWidget {
   const DebtOverviewPage({super.key});
@@ -272,7 +272,7 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
                       ),
                     ),
                     Text(
-                      DateFormat('MMM dd, yyyy').format(debt.dateTime),
+                      LocalDates.format(debt.dateTime, 'MMM dd, yyyy'),
                       style: TextStyle(
                         color: (isDark ? Colors.white : Colors.black)
                             .withValues(alpha: 0.38),

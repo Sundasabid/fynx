@@ -61,8 +61,6 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
     }
   }
 
-  DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -108,8 +106,10 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
 
     // Actual day cells
     for (int day = 1; day <= daysInMonth; day++) {
+      // Local midnight already, and dailySpendForMonthMinor now keys by the
+      // same, so the two line up without a second conversion here.
       final d = DateTime(_selectedMonth.year, _selectedMonth.month, day);
-      final spentMinor = dailySpend[_dateOnly(d)] ?? 0;
+      final spentMinor = dailySpend[d] ?? 0;
 
       // Bands at 1,000 and 2,000 major units, written in minor ones.
       const midBandMinor = 1000 * Money.minorUnitsPerMajor;

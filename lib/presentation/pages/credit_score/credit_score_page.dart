@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
@@ -16,6 +15,7 @@ import '../copilot/widgets/health_score_ring.dart';
 import 'widgets/credit_factor_tile.dart';
 import 'widgets/credit_score_info_sheet.dart';
 import 'widgets/lender_referral_sheet.dart';
+import '../../../core/utils/local_dates.dart';
 
 /// The credit-score screen, which owns its own bloc.
 ///
@@ -126,7 +126,7 @@ class CreditScoreView extends StatelessWidget {
                 const SizedBox(height: 10),
                 Center(
                   child: Text(
-                    'Updated ${DateFormat('MMM d').format(score.calculatedAt)}'
+                    'Updated ${LocalDates.format(score.calculatedAt, 'MMM d')}'
                     '${score.scoreDelta != null ? '  ·  ${_trendLabel(score.scoreDelta!)}' : ''}',
                     style: const TextStyle(
                       fontSize: 12,

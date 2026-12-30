@@ -1,18 +1,16 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
+import '../../../../core/utils/local_dates.dart';
 
 /// Seven days of net cash flow, one bar a day.
 class CashFlowChart extends StatelessWidget {
   const CashFlowChart({super.key, required this.dailyFlowMinor});
 
   final Map<DateTime, int> dailyFlowMinor;
-
-  static final DateFormat _weekday = DateFormat('E');
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +65,7 @@ class CashFlowChart extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.sm),
                     child: Text(
-                      _weekday.format(dates[index])[0],
+                      LocalDates.format(dates[index], 'E')[0],
                       style: TextStyle(
                         color: isDark ? Colors.white38 : Colors.black38,
                         fontSize: 10,

@@ -3,7 +3,6 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:csv/csv.dart' show Csv;
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -12,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../domain/entities/transaction.dart';
 import 'analytics_aggregator.dart';
 import 'package:penny/core/money/money.dart';
+import 'local_dates.dart';
 
 enum ExportDataset { history, analytics }
 
@@ -25,9 +25,13 @@ enum ExportFileFormat { csv, pdf }
 class ExportService {
   ExportService._();
 
-  static final _dateFmt = DateFormat('yyyy-MM-dd');
-  static final _dateTimeFmt = DateFormat('yyyy-MM-dd HH:mm');
-  static final _monthFmt = DateFormat('MMMM yyyy');
+  // Through LocalDates, so an exported row reads as the day the person
+  // spent the money and not as the UTC instant it is stored at. A late
+  // evening entry used to export under the day before (CLAUDE.md §5).
+  static String _date(DateTime when) => LocalDates.format(when, 'yyyy-MM-dd');
+  static String _dateTime(DateTime when) =>
+      LocalDates.format(when, 'yyyy-MM-dd HH:mm');
+  static String _month(DateTime when) => LocalDates.format(when, 'MMMM yyyy');
 
   // ---------------------------------------------------------------------
   // CSV generation — pure string building, safe to unit test directly.
@@ -38,7 +42,7 @@ class ExportService {
       ['Date', 'Merchant', 'Category', 'Type', 'Amount', 'Payment Method'],
       for (final t in transactions)
         [
-          _dateTimeFmt.format(t.dateTime),
+          _dateTime(t.dateTime),
           t.merchant,
           t.category,
           t.isIncome ? 'Income' : 'Expense',
@@ -62,7 +66,7 @@ class ExportService {
       ['Month', 'Income', 'Expense'],
       for (final m in monthlyTotals)
         [
-          _monthFmt.format(m.month),
+          _month(m.month),
           Money.toInput(m.incomeMinor),
           Money.toInput(m.expenseMinor),
         ],
@@ -105,7 +109,7 @@ class ExportService {
             data: [
               for (final t in transactions)
                 [
-                  _dateFmt.format(t.dateTime),
+                  _date(t.dateTime),
                   t.merchant,
                   t.category,
                   t.isIncome ? 'Income' : 'Expense',
@@ -167,7 +171,7 @@ class ExportService {
             data: [
               for (final m in monthlyTotals)
                 [
-                  _monthFmt.format(m.month),
+                  _month(m.month),
                   '${Money.format(m.incomeMinor)} PKR',
                   '${Money.format(m.expenseMinor)} PKR',
                 ],
@@ -195,7 +199,7 @@ class ExportService {
               ),
             ),
             pw.Text(
-              _dateFmt.format(DateTime.now()),
+              _date(DateTime.now()),
               style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
             ),
           ],
@@ -206,7 +210,7 @@ class ExportService {
           style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 16),
         ),
         pw.Text(
-          '${_dateFmt.format(start)} to ${_dateFmt.format(end)}',
+          '${_date(start)} to ${_date(end)}',
           style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey600),
         ),
         pw.Divider(height: 20),
@@ -261,7 +265,7 @@ class ExportService {
       start,
       end,
     );
-    final fileStamp = '${_dateFmt.format(start)}_to_${_dateFmt.format(end)}';
+    final fileStamp = '${_date(start)}_to_${_date(end)}';
     final baseName = dataset == ExportDataset.history
         ? 'fynx_history_$fileStamp'
         : 'fynx_analytics_$fileStamp';

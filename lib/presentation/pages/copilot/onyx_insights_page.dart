@@ -9,6 +9,7 @@ import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_state.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../core/utils/local_dates.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -82,8 +83,11 @@ class _OnyxInsightsView extends StatelessWidget {
   int _calculateStreak(List<TransactionEntity> transactions) {
     if (transactions.isEmpty) return 0;
 
+    // The person's own days, not UTC's: an entry at 2 a.m. local is stored
+    // as the evening before, which used to break a streak that was in fact
+    // unbroken (CLAUDE.md §5).
     final dates = transactions
-        .map((t) => DateTime(t.dateTime.year, t.dateTime.month, t.dateTime.day))
+        .map((t) => LocalDates.startOfLocalDay(t.dateTime))
         .toSet()
         .toList();
 

@@ -1,4 +1,5 @@
 import '../../domain/entities/transaction.dart';
+import 'local_dates.dart';
 
 /// Sums over a list of transactions the screen already holds.
 ///
@@ -12,12 +13,24 @@ import '../../domain/entities/transaction.dart';
 /// ever recorded come from `TransactionRepository.getTotalsBetween`, which
 /// the backend computes.
 
-DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+/// A transaction's day *where the person is*.
+///
+/// Every entity holds its timestamp in UTC, so reading `.year/.month/.day`
+/// straight off one gives the UTC calendar: in Pakistan (UTC+5) a
+/// transaction entered at 2 a.m. is stored as 9 p.m. the day before, and
+/// every figure below used to file it under that earlier day — and, on the
+/// 1st of a month, under the earlier *month* (CLAUDE.md §5).
+DateTime _localDay(DateTime d) => LocalDates.startOfLocalDay(d);
 
+/// Whether [dt] falls in [month], both read as the person's own calendar.
+///
+/// [month] is already a local marker — screens build it with
+/// `DateTime(year, month, 1)` — so only [dt] has to be converted.
 bool _isInMonth(DateTime dt, DateTime month) {
+  final local = dt.toLocal();
   final first = DateTime(month.year, month.month, 1);
   final next = DateTime(month.year, month.month + 1, 1);
-  return !dt.isBefore(first) && dt.isBefore(next);
+  return !local.isBefore(first) && local.isBefore(next);
 }
 
 int monthTotalSpendMinor({
@@ -73,7 +86,7 @@ Map<DateTime, int> dailySpendForMonthMinor({
     if (tx.isIncome) continue;
     if (!_isInMonth(tx.dateTime, month)) continue;
 
-    final key = _dateOnly(tx.dateTime);
+    final key = _localDay(tx.dateTime);
     out[key] = (out[key] ?? 0) + tx.amountMinor;
   }
   return out;
@@ -150,14 +163,17 @@ Map<DateTime, int> getDailyNetCashFlowMinor({
   int days = 7,
 }) {
   final flow = <DateTime, int>{};
-  final now = _dateOnly(DateTime.now());
+  final today = _localDay(DateTime.now());
 
   for (var i = 0; i < days; i++) {
-    flow[now.subtract(Duration(days: i))] = 0;
+    // Built from the calendar fields, not by subtracting a Duration: a day
+    // is 23 or 25 hours where the clocks change, and `subtract` would land
+    // the key an hour either side of midnight and never match a bucket.
+    flow[DateTime(today.year, today.month, today.day - i)] = 0;
   }
 
   for (final tx in transactions) {
-    final txDate = _dateOnly(tx.dateTime);
+    final txDate = _localDay(tx.dateTime);
     if (flow.containsKey(txDate)) {
       flow[txDate] = tx.isIncome
           ? (flow[txDate] ?? 0) + tx.amountMinor

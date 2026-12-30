@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 
 import '../../bloc/receipt/receipt_bloc.dart';
 import '../../bloc/receipt/receipt_state.dart';
@@ -22,6 +21,7 @@ import '../../../domain/repositories/receipt_repository.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
+import '../../../core/utils/local_dates.dart';
 
 class ReceiptsGalleryPage extends StatefulWidget {
   const ReceiptsGalleryPage({super.key});
@@ -235,7 +235,7 @@ class _ReceiptCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      DateFormat('MMM d • h:mm a').format(dt),
+                      LocalDates.format(dt, 'MMM d • h:mm a'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: isDark
                             ? AppColors.textOnDarkMuted

@@ -14,6 +14,7 @@ import '../../bloc/auth/auth_state.dart';
 import '../../bloc/copilot/copilot_bloc.dart';
 import '../../bloc/copilot/copilot_state.dart';
 import '../../bloc/transaction_bloc.dart';
+import '../../../core/utils/local_dates.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -517,7 +518,7 @@ class _ChallengeAnalyticsView extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  DateFormat('MMMM dd, yyyy').format(challenge.weekStart),
+                  LocalDates.format(challenge.weekStart, 'MMMM dd, yyyy'),
                   style: const TextStyle(color: Colors.grey, fontSize: 11),
                 ),
               ],

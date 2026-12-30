@@ -143,11 +143,7 @@ class InsightEngine {
   List<InsightEntity> _calculateSummaryInsight() {
     final analysisMonth = _getEffectiveAnalysisMonth();
     final monthTxs = transactions
-        .where(
-          (t) =>
-              t.dateTime.month == analysisMonth.month &&
-              t.dateTime.year == analysisMonth.year,
-        )
+        .where((t) => _inLocalMonth(t.dateTime, analysisMonth))
         .toList();
 
     if (monthTxs.isEmpty) return [];
@@ -182,7 +178,7 @@ class InsightEngine {
   DateTime _getEffectiveAnalysisMonth() {
     final now = DateTime.now();
     final hasCurrentData = transactions.any(
-      (t) => t.dateTime.month == now.month && t.dateTime.year == now.year,
+      (t) => _inLocalMonth(t.dateTime, now),
     );
 
     if (hasCurrentData) return DateTime(now.year, now.month, 1);
@@ -191,7 +187,8 @@ class InsightEngine {
     final latestTx = transactions.reduce(
       (a, b) => a.dateTime.isAfter(b.dateTime) ? a : b,
     );
-    return DateTime(latestTx.dateTime.year, latestTx.dateTime.month, 1);
+    final latestLocal = latestTx.dateTime.toLocal();
+    return DateTime(latestLocal.year, latestLocal.month, 1);
   }
 
   InsightEntity? _calculateVelocity() {
@@ -233,12 +230,7 @@ class InsightEngine {
   List<InsightEntity> _detectAnomalies(DateTime targetMonth) {
     final List<InsightEntity> anomalies = [];
     final monthTxs = transactions
-        .where(
-          (t) =>
-              !t.isIncome &&
-              t.dateTime.month == targetMonth.month &&
-              t.dateTime.year == targetMonth.year,
-        )
+        .where((t) => !t.isIncome && _inLocalMonth(t.dateTime, targetMonth))
         .toList();
 
     final catHistory = <String, List<int>>{};
@@ -290,23 +282,13 @@ class InsightEngine {
 
     final currentCatTotals = getTopSpendingCategoriesMinor(
       transactions: transactions
-          .where(
-            (t) =>
-                t.dateTime.month == targetMonth.month &&
-                t.dateTime.year == targetMonth.year &&
-                !t.isIncome,
-          )
+          .where((t) => _inLocalMonth(t.dateTime, targetMonth) && !t.isIncome)
           .toList(),
       limit: 10,
     );
     final prevCatTotals = getTopSpendingCategoriesMinor(
       transactions: transactions
-          .where(
-            (t) =>
-                t.dateTime.month == prevMonth.month &&
-                t.dateTime.year == prevMonth.year &&
-                !t.isIncome,
-          )
+          .where((t) => _inLocalMonth(t.dateTime, prevMonth) && !t.isIncome)
           .toList(),
       limit: 10,
     );
@@ -498,12 +480,7 @@ class InsightEngine {
   List<InsightEntity> _detectLargeExpenses(DateTime targetMonth) {
     final List<InsightEntity> large = [];
     final monthTxs = transactions
-        .where(
-          (t) =>
-              !t.isIncome &&
-              t.dateTime.month == targetMonth.month &&
-              t.dateTime.year == targetMonth.year,
-        )
+        .where((t) => !t.isIncome && _inLocalMonth(t.dateTime, targetMonth))
         .toList();
 
     final avgMonthlySpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
@@ -550,4 +527,17 @@ class InsightEngine {
     ];
     return m[date.month - 1];
   }
+}
+
+/// Whether [when] falls in [month] on the person's own calendar.
+///
+/// Entities hold their timestamps in UTC, so reading `.month` straight off
+/// one gives the UTC month: east of UTC a transaction entered in the first
+/// hours of the 1st is stored as the last day of the month before, and every
+/// monthly figure here used to count it in that earlier month
+/// (CLAUDE.md §5). [month] is already a local marker, built by a screen with
+/// `DateTime(year, month, 1)`.
+bool _inLocalMonth(DateTime when, DateTime month) {
+  final local = when.toLocal();
+  return local.month == month.month && local.year == month.year;
 }

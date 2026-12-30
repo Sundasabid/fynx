@@ -1,7 +1,6 @@
 // lib/src/core/widgets/transaction_item.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:penny/core/money/money.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../config/themes/app_colors.dart';
@@ -9,6 +8,7 @@ import '../../config/themes/app_dimens.dart';
 import '../../config/themes/theme_surfaces.dart';
 import '../../presentation/bloc/auth/auth_bloc.dart';
 import '../utils/currency_helper.dart';
+import '../utils/local_dates.dart';
 
 class TransactionItem extends StatelessWidget {
   final TransactionEntity tx;
@@ -110,7 +110,11 @@ class TransactionItem extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${DateFormat('MMM d').format(tx.dateTime)} • ${tx.category} • ${tx.paymentMethod}',
+                  // Local, not UTC: a transaction entered at 2 a.m. in
+                  // Pakistan is held as 9 p.m. the day before, and this row
+                  // used to name that earlier day (CLAUDE.md §5).
+                  '${LocalDates.format(tx.dateTime, 'MMM d')} • '
+                  '${tx.category} • ${tx.paymentMethod}',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: isDark
                         ? AppColors.textOnDarkMuted

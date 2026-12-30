@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/chat_session.dart';
+import '../../../../core/utils/local_dates.dart';
 
 /// One past conversation in the list.
 class SessionCard extends StatelessWidget {
@@ -21,8 +21,6 @@ class SessionCard extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onTogglePin;
   final VoidCallback onDelete;
-
-  static final DateFormat _day = DateFormat('d MMM');
 
   @override
   Widget build(BuildContext context) {
@@ -70,8 +68,8 @@ class SessionCard extends StatelessWidget {
           // Pinned said twice in the title row and again in the icon; once
           // is enough, and the date is what tells two chats apart.
           session.isPinned
-              ? 'Pinned • ${_day.format(session.updatedAt)}'
-              : _day.format(session.updatedAt),
+              ? 'Pinned • ${LocalDates.format(session.updatedAt, 'd MMM')}'
+              : LocalDates.format(session.updatedAt, 'd MMM'),
           style: theme.textTheme.bodySmall,
         ),
         trailing: PopupMenuButton<_SessionAction>(
