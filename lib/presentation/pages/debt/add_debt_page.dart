@@ -2,23 +2,45 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:uuid/uuid.dart';
-import '../../../config/themes/app_colors.dart';
+
+import '../../../core/money/money.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/contact_helper.dart';
 import '../../../core/utils/debouncer.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../domain/entities/debt.dart';
 import '../../bloc/debt/debt_bloc.dart';
 import '../../bloc/debt/debt_event.dart';
 import '../../bloc/debt/debt_state.dart';
-import '../../../domain/entities/debt.dart';
-import 'package:penny/core/money/money.dart';
+import 'widgets/contact_picker.dart';
+import 'widgets/debt_form_parts.dart';
+import 'widgets/debt_type_selector.dart';
 
+/// Records money lent or borrowed.
+///
+/// What it used to do with a form it would not accept was nothing at all:
+/// `_submit` returned on a blank amount, on an unreadable one, on a blank
+/// name and on no contact chosen, each without a word, so SAVE ENTRY did
+/// nothing and said nothing. An amount of "abc" was not refused either — it
+/// fell through `Money.tryParse(...) ?? 0` and **saved a debt of zero**. A
+/// failed save was never shown, and two taps made two entries (audit H19,
+/// CLAUDE.md §9).
 class AddDebtPage extends StatefulWidget {
-  const AddDebtPage({super.key});
+  const AddDebtPage({super.key, this.readContacts = ContactHelper.getContacts});
+
+  /// How the address book is read.
+  ///
+  /// Injected so a test can stand the screen up without the contacts plugin
+  /// and a real permission prompt (CLAUDE.md §2: never reach for a
+  /// dependency from inside a widget).
+  final Future<ContactBook> Function() readContacts;
 
   @override
   State<AddDebtPage> createState() => _AddDebtPageState();
 }
 
 class _AddDebtPageState extends State<AddDebtPage> {
+  final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _searchController = TextEditingController();
   final _manualNameController = TextEditingController();
@@ -27,10 +49,16 @@ class _AddDebtPageState extends State<AddDebtPage> {
 
   DebtType _selectedType = DebtType.lended;
   Contact? _selectedContact;
-  List<Contact> _allContacts = [];
-  List<Contact> _filteredContacts = [];
+  List<Contact> _allContacts = const [];
+  List<Contact> _filteredContacts = const [];
+  ContactsStatus _contactsStatus = ContactsStatus.loading;
   bool _isSearching = false;
   bool _isManualMode = false;
+  bool _saving = false;
+
+  /// Set when the form was submitted with nobody chosen. A contact is not a
+  /// [FormField], so it needs saying somewhere.
+  String? _personError;
 
   @override
   void initState() {
@@ -39,10 +67,27 @@ class _AddDebtPageState extends State<AddDebtPage> {
   }
 
   Future<void> _loadContacts() async {
-    final contacts = await ContactHelper.getContacts();
+    ContactBook book;
+    try {
+      book = await widget.readContacts();
+    } catch (error) {
+      // A platform that cannot answer at all is, to the person, the same as
+      // a refusal: the address book is unavailable and the name has to be
+      // typed. Logged rather than swallowed (CLAUDE.md never-ignore 11).
+      AppLogger.error('debts', 'the address book could not be read', error);
+      book = (granted: false, contacts: const <Contact>[]);
+    }
+    // The read is asynchronous and the person can leave while it runs.
+    if (!mounted) return;
     setState(() {
-      _allContacts = contacts;
-      _filteredContacts = contacts;
+      _allContacts = book.contacts;
+      _filteredContacts = book.contacts;
+      _contactsStatus = book.granted
+          ? ContactsStatus.ready
+          : ContactsStatus.refused;
+      // Nothing to search, so the form opens on the manual fields rather
+      // than on a box that cannot help.
+      if (!book.granted) _isManualMode = true;
     });
   }
 
@@ -67,47 +112,76 @@ class _AddDebtPageState extends State<AddDebtPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (_amountController.text.isEmpty) return;
-
-    String personName;
-    String? phoneNumber;
-
+  /// Who the entry is with, or null when the form does not say yet.
+  ({String name, String? phone})? _person() {
     if (_isManualMode) {
-      if (_manualNameController.text.isEmpty) return;
-      personName = _manualNameController.text;
-      phoneNumber = _manualPhoneController.text.isNotEmpty
-          ? _manualPhoneController.text
-          : null;
-    } else {
-      if (_selectedContact == null) return;
-      personName = _selectedContact!.displayName ?? 'Unknown Contact';
-      phoneNumber = _selectedContact!.phones.isNotEmpty
-          ? _selectedContact!.phones.first.number
-          : null;
+      final name = _manualNameController.text.trim();
+      if (name.isEmpty) return null;
+      final phone = _manualPhoneController.text.trim();
+      return (name: name, phone: phone.isEmpty ? null : phone);
     }
-
-    final debt = DebtEntity(
-      id: const Uuid().v4(),
-      personName: personName,
-      phoneNumber: phoneNumber,
-      amountMinor: Money.tryParse(_amountController.text) ?? 0,
-      dateTime: DateTime.now(),
-      type: _selectedType,
+    final contact = _selectedContact;
+    if (contact == null) return null;
+    return (
+      name: ContactHelper.nameOf(contact),
+      phone: ContactHelper.phoneOf(contact),
     );
+  }
 
-    context.read<DebtBloc>().add(AddDebtRequested(debt));
+  void _submit() {
+    // The save is in flight; a second tap would add the entry twice, with a
+    // second UUID, so the server could not tell them apart (CLAUDE.md §9).
+    if (_saving) return;
+
+    final person = _person();
+    final formOk = _formKey.currentState?.validate() ?? false;
+    setState(() {
+      _personError = person == null
+          ? (_isManualMode ? 'A name is required.' : 'Choose who this is with.')
+          : null;
+    });
+    if (!formOk || person == null) return;
+
+    // Already refused by Validators.amount; read through the same parse so
+    // nothing can slip in as a zero.
+    final amountMinor = Money.tryParse(_amountController.text);
+    if (amountMinor == null || amountMinor <= 0) return;
+
+    setState(() => _saving = true);
+    context.read<DebtBloc>().add(
+      AddDebtRequested(
+        DebtEntity(
+          id: const Uuid().v4(),
+          personName: person.name,
+          phoneNumber: person.phone,
+          amountMinor: amountMinor,
+          dateTime: DateTime.now(),
+          type: _selectedType,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return BlocListener<DebtBloc, DebtState>(
+      listenWhen: (previous, current) =>
+          previous.addSuccess != current.addSuccess ||
+          previous.failure != current.failure,
       listener: (context, state) {
         if (state.addSuccess) {
           Navigator.pop(context);
+          return;
+        }
+        final message = state.errorMessage;
+        if (message != null) {
+          // A failed save used to leave the person on the form with no word
+          // at all, and the button still looking ready (audit H2).
+          setState(() => _saving = false);
+          AppToast.error(context, message);
         }
       },
       child: Scaffold(
@@ -115,8 +189,9 @@ class _AddDebtPageState extends State<AddDebtPage> {
         appBar: AppBar(
           backgroundColor: theme.scaffoldBackgroundColor,
           elevation: 0,
+          centerTitle: true,
           title: Text(
-            "NEW ENTRY",
+            'NEW ENTRY',
             style: TextStyle(
               letterSpacing: 2,
               fontWeight: FontWeight.w900,
@@ -124,7 +199,6 @@ class _AddDebtPageState extends State<AddDebtPage> {
               color: isDark ? Colors.white : Colors.black87,
             ),
           ),
-          centerTitle: true,
           leading: IconButton(
             tooltip: 'Close without saving',
             icon: Icon(
@@ -134,404 +208,71 @@ class _AddDebtPageState extends State<AddDebtPage> {
             onPressed: () => Navigator.pop(context),
           ),
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // AMOUNT INPUT
-              Center(
-                child: Column(
-                  children: [
-                    Text(
-                      "AMOUNT",
-                      style: TextStyle(
-                        color: (isDark ? Colors.white : Colors.black)
-                            .withValues(alpha: 0.38),
-                        fontSize: 12,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    TextField(
-                      controller: _amountController,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 56,
-                        fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: "0.00",
-                        hintStyle: TextStyle(
-                          color: (isDark ? Colors.white : Colors.black)
-                              .withValues(alpha: 0.12),
-                        ),
-                        border: InputBorder.none,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 40),
-
-              // TYPE SELECTOR
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: (isDark ? Colors.white : Colors.black).withValues(
-                    alpha: 0.05,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    _typeButton(
-                      "LENDED",
-                      DebtType.lended,
-                      Colors.greenAccent,
-                      isDark,
-                    ),
-                    _typeButton(
-                      "BORROWED",
-                      DebtType.borrowed,
-                      Colors.orangeAccent,
-                      isDark,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // WHO SECTION HEADER WITH TOGGLE
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        body: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    "WHO?",
-                    style: TextStyle(
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.38,
-                      ),
-                      fontSize: 12,
-                      letterSpacing: 2,
-                    ),
+                  DebtAmountField(controller: _amountController),
+                  const SizedBox(height: 40),
+                  DebtTypeSelector(
+                    selected: _selectedType,
+                    onChanged: (type) => setState(() => _selectedType = type),
                   ),
-                  // A TextButton, not a GestureDetector around ten-point
-                  // text: that was a target about fifteen pixels tall, for
-                  // the control that switches how the whole form works
-                  // (CLAUDE.md §11).
-                  TextButton(
-                    onPressed: () => setState(() {
+                  const SizedBox(height: 32),
+                  DebtWhoHeader(
+                    isManualMode: _isManualMode,
+                    canChooseContact: _contactsStatus != ContactsStatus.refused,
+                    onToggle: () => setState(() {
                       _isManualMode = !_isManualMode;
                       _isSearching = false;
+                      _personError = null;
                     }),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      tapTargetSize: MaterialTapTargetSize.padded,
-                    ),
-                    child: Text(
-                      _isManualMode ? "CHOOSE CONTACT" : "ADD MANUALLY",
-                      style: const TextStyle(
-                        color: AppColors.neon,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
-                      ),
-                    ),
                   ),
+                  const SizedBox(height: 12),
+                  if (_contactsStatus == ContactsStatus.refused) ...[
+                    const ContactsRefusedNotice(),
+                    const SizedBox(height: 12),
+                  ],
+                  if (_isManualMode)
+                    DebtManualFields(
+                      nameController: _manualNameController,
+                      phoneController: _manualPhoneController,
+                      onNameChanged: (_) {
+                        if (_personError != null) {
+                          setState(() => _personError = null);
+                        }
+                      },
+                    )
+                  else
+                    ContactPicker(
+                      status: _contactsStatus,
+                      contacts: _filteredContacts,
+                      selected: _selectedContact,
+                      isSearching: _isSearching,
+                      searchController: _searchController,
+                      onSearch: _onSearch,
+                      onSearchTapped: () => setState(() => _isSearching = true),
+                      onPicked: (contact) => setState(() {
+                        _selectedContact = contact;
+                        _isSearching = false;
+                        _personError = null;
+                        _searchController.clear();
+                        _filteredContacts = _allContacts;
+                      }),
+                      onChangePerson: () => setState(() => _isSearching = true),
+                    ),
+                  if (_personError != null)
+                    DebtPersonError(message: _personError!),
+                  const SizedBox(height: 60),
+                  DebtSaveButton(saving: _saving, onPressed: _submit),
                 ],
               ),
-              const SizedBox(height: 12),
-
-              if (_isManualMode)
-                _buildManualEntryFields(isDark)
-              else if (_selectedContact != null && !_isSearching)
-                _buildSelectedContact(isDark)
-              else
-                _buildContactSearchField(isDark),
-
-              if (!_isManualMode && _isSearching) _buildContactList(isDark),
-
-              const SizedBox(height: 60),
-
-              // SUBMIT BUTTON
-              SizedBox(
-                width: double.infinity,
-                height: 60,
-                child: ElevatedButton(
-                  onPressed: _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.neon,
-                    foregroundColor: Colors.black,
-                  ),
-                  child: const Text(
-                    "SAVE ENTRY",
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildManualEntryFields(bool isDark) {
-    return Column(
-      children: [
-        _buildTextField(
-          _manualNameController,
-          "Person Name",
-          Icons.person_rounded,
-          isDark,
-        ),
-        const SizedBox(height: 12),
-        _buildTextField(
-          _manualPhoneController,
-          "Phone Number (Optional)",
-          Icons.phone_rounded,
-          isDark,
-          keyboardType: TextInputType.phone,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTextField(
-    TextEditingController controller,
-    String hint,
-    IconData icon,
-    bool isDark, {
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.24),
-        ),
-        prefixIcon: Icon(icon, color: AppColors.neon),
-        filled: true,
-        fillColor: (isDark ? Colors.white : Colors.black).withValues(
-          alpha: 0.05,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.05,
             ),
           ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(color: AppColors.neon.withValues(alpha: 0.3)),
-        ),
-      ),
-    );
-  }
-
-  Widget _typeButton(
-    String label,
-    DebtType type,
-    Color activeColor,
-    bool isDark,
-  ) {
-    bool isSelected = _selectedType == type;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedType = type),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? activeColor.withValues(alpha: 0.1)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected
-                  ? activeColor.withValues(alpha: 0.3)
-                  : Colors.transparent,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isSelected
-                    ? activeColor
-                    : (isDark ? Colors.white24 : Colors.black26),
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSelectedContact(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.neon.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.neon.withValues(alpha: 0.1),
-            child: Text(
-              (_selectedContact!.displayName ?? '').isNotEmpty
-                  ? _selectedContact!.displayName![0]
-                  : "?",
-              style: const TextStyle(color: AppColors.neon),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _selectedContact!.displayName ?? 'Unknown',
-                  style: TextStyle(
-                    color: isDark ? Colors.white : Colors.black87,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (_selectedContact!.phones.isNotEmpty)
-                  Text(
-                    _selectedContact!.phones.first.number,
-                    style: TextStyle(
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.38,
-                      ),
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Choose a different person',
-            icon: const Icon(
-              Icons.edit_rounded,
-              color: AppColors.neon,
-              size: 20,
-            ),
-            onPressed: () => setState(() => _isSearching = true),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContactSearchField(bool isDark) {
-    return TextField(
-      controller: _searchController,
-      onChanged: _onSearch,
-      onTap: () => setState(() => _isSearching = true),
-      style: TextStyle(color: isDark ? Colors.white : Colors.black87),
-      decoration: InputDecoration(
-        hintText: "Search phone contacts...",
-        hintStyle: TextStyle(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.24),
-        ),
-        prefixIcon: const Icon(Icons.search, color: AppColors.neon),
-        filled: true,
-        fillColor: (isDark ? Colors.white : Colors.black).withValues(
-          alpha: 0.05,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.05,
-            ),
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
-          borderSide: BorderSide(color: AppColors.neon.withValues(alpha: 0.3)),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContactList(bool isDark) {
-    return Container(
-      height: 300,
-      margin: const EdgeInsets.only(top: 12),
-      decoration: BoxDecoration(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: ListView.builder(
-          itemCount: _filteredContacts.length,
-          itemBuilder: (context, index) {
-            final contact = _filteredContacts[index];
-            return ListTile(
-              leading: CircleAvatar(
-                radius: 18,
-                backgroundColor: (isDark ? Colors.white : Colors.black)
-                    .withValues(alpha: 0.05),
-                child: Text(
-                  (contact.displayName ?? '').isNotEmpty
-                      ? contact.displayName![0]
-                      : "?",
-                  style: TextStyle(
-                    color: isDark ? Colors.white70 : Colors.black54,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              title: Text(
-                contact.displayName ?? 'Unknown',
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 14,
-                ),
-              ),
-              subtitle: Text(
-                contact.phones.isNotEmpty
-                    ? contact.phones.first.number
-                    : "No number",
-                style: TextStyle(
-                  color: (isDark ? Colors.white : Colors.black).withValues(
-                    alpha: 0.38,
-                  ),
-                  fontSize: 11,
-                ),
-              ),
-              onTap: () {
-                setState(() {
-                  _selectedContact = contact;
-                  _isSearching = false;
-                  _searchController.clear();
-                });
-              },
-            );
-          },
         ),
       ),
     );
