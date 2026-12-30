@@ -1,11 +1,31 @@
+// Audit reference: AUDIT_REPORT.md — H33 (four statements about someone's
+// money worked out from a 90-day window and told to them as lifetime fact)
+// and M9 (564-line file).
+
 import 'dart:isolate';
 
-import '../../domain/entities/transaction.dart';
-import '../../domain/entities/insight.dart';
-import 'dashboard_aggregations.dart';
 import 'package:penny/core/money/money.dart';
 
+import '../../domain/entities/insight.dart';
+import '../../domain/entities/transaction.dart';
+import 'dashboard_aggregations.dart';
+
+part 'insights/month_insights.dart';
+part 'insights/window_insights.dart';
+
+/// Reads a window of transactions and writes the sentences the Insights
+/// screen shows.
+///
+/// Pure Dart, and part of it runs on another isolate, so it cannot reach a
+/// bloc: everything it needs is passed in.
 class InsightEngine {
+  InsightEngine({
+    required this.transactions,
+    required this.currentMonth,
+    required this.currencySymbol,
+    required this.windowDays,
+  });
+
   final List<TransactionEntity> transactions;
   final DateTime currentMonth;
 
@@ -13,15 +33,19 @@ class InsightEngine {
   ///
   /// These sentences are read by the person about their own money, and they
   /// used to say `PKR` whatever currency Settings had been set to (audit
-  /// H18). Passed in rather than read here: this is pure Dart and part of it
-  /// runs on another isolate, so it cannot reach a bloc.
+  /// H18).
   final String currencySymbol;
 
-  InsightEngine({
-    required this.transactions,
-    required this.currentMonth,
-    required this.currencySymbol,
-  });
+  /// How far back [transactions] reaches.
+  ///
+  /// The engine is handed a bounded recent window, never the whole history
+  /// (audit C1). It used to say so nowhere, and three of its insights read
+  /// as lifetime claims: a "Lifetime Savings Rate", a run-out date for
+  /// "your funds", and "you've officially saved over 50,000" — all of them
+  /// income minus expenses over ninety days, which is not what anyone has
+  /// saved and not what anyone holds (audit H33). Every sentence that rests
+  /// on the window now says which window it is.
+  final int windowDays;
 
   /// [amountMinor] in the account's currency.
   String _money(int amountMinor, {bool showDecimals = true}) => Money.format(
@@ -47,6 +71,7 @@ class InsightEngine {
     required List<TransactionEntity> transactions,
     required DateTime currentMonth,
     required String currencySymbol,
+    required int windowDays,
   }) {
     // Nothing to send and nothing to do. Worth the check: an isolate for an
     // empty list is pure overhead, and this is the state a new account is in.
@@ -59,143 +84,57 @@ class InsightEngine {
         transactions: transactions,
         currentMonth: currentMonth,
         currencySymbol: currencySymbol,
+        windowDays: windowDays,
       ).generateInsights(),
     );
   }
 
   List<InsightEntity> generateInsights() {
-    if (transactions.isEmpty) return [];
+    if (transactions.isEmpty) return const [];
 
-    final List<InsightEntity> insights = [];
-
-    // 0. WELCOME / SYSTEM CHECK
-    insights.add(
-      InsightEntity(
-        id: 'system_ready',
-        title: 'Fynx is Analysis Ready',
-        description:
-            'I\'ve analyzed your ${transactions.length} historical transactions to find patterns for you.',
-        type: InsightType.tip,
-        impact: InsightImpact.neutral,
-        priority: InsightPriority.low,
-        createdAt: DateTime.now(),
-      ),
-    );
-
-    // 1. SUMMARY
-    insights.addAll(_calculateSummaryInsight());
-
-    // 1.5 PROJECTIONS (New)
-    final projection = _calculateProjections();
-    if (projection != null) insights.add(projection);
-
-    // Determine the month to analyze
     final analysisMonth = _getEffectiveAnalysisMonth();
-
-    // 2. Velocity Insight
-    final velocityInsight = _calculateVelocity();
-    if (velocityInsight != null) insights.add(velocityInsight);
-
-    // 3. Anomaly Insights
-    insights.addAll(_detectAnomalies(analysisMonth));
-
-    // 4. Trend Insights
-    insights.addAll(_calculateTrends(analysisMonth));
-
-    // 5. GLOBAL / ALL-TIME Insights
-    insights.addAll(_calculateGlobalInsights());
-
-    // 6. RUNWAY & MILESTONES (New)
-    final runway = _calculateRunway();
-    if (runway != null) insights.add(runway);
-
-    insights.addAll(_checkMilestones());
-    insights.addAll(_detectLargeExpenses(analysisMonth));
-
-    return insights;
-  }
-
-  InsightEntity? _calculateProjections() {
-    final now = DateTime.now();
-    final spendThisMonthMinor = monthTotalSpendMinor(
-      month: currentMonth,
-      transactions: transactions,
-    );
-    if (spendThisMonthMinor <= 0 || now.month != currentMonth.month) {
-      return null;
-    }
-
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final elapsedDays = now.day;
-
-    if (elapsedDays < 5) {
-      return null; // Wait for at least 5 days for data sanity
-    }
-
-    final projectedTotalMinor =
-        (spendThisMonthMinor ~/ elapsedDays) * daysInMonth;
-    final avgMonthlySpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
-
-    if (avgMonthlySpendMinor > 0) {
-      final diffMinor = projectedTotalMinor - avgMonthlySpendMinor;
-      // Worth telling the user about once the gap passes 1,000 major units.
-      if (diffMinor > 1000 * Money.minorUnitsPerMajor) {
-        return InsightEntity(
-          id: 'projection_high',
-          title: 'Month-End Projection',
-          description:
-              'At your current pace, you\'ll spend '
-              '${_money(projectedTotalMinor)} by month-end, which '
-              'is ${_money(diffMinor)} above your average.',
-          type: InsightType.projection,
-          impact: InsightImpact.warning,
-          priority: InsightPriority.medium,
-          createdAt: DateTime.now(),
-          metadata: {
-            'projected_minor': projectedTotalMinor,
-            'diff_minor': diffMinor,
-          },
-        );
-      }
-    }
-    return null;
-  }
-
-  List<InsightEntity> _calculateSummaryInsight() {
-    final analysisMonth = _getEffectiveAnalysisMonth();
-    final monthTxs = transactions
-        .where((t) => _inLocalMonth(t.dateTime, analysisMonth))
-        .toList();
-
-    if (monthTxs.isEmpty) return [];
-
-    final totalOutMinor = monthTxs
-        .where((t) => !t.isIncome)
-        .fold(0, (total, t) => total + t.amountMinor);
-    final totalInMinor = monthTxs
-        .where((t) => t.isIncome)
-        .fold(0, (total, t) => total + t.amountMinor);
 
     return [
-      InsightEntity(
-        id: 'summary_overview',
-        title: 'Activity Overview',
-        description:
-            'In ${_monthName(analysisMonth)}, you tracked '
-            '${_money(totalOutMinor)} in expenses and '
-            '${_money(totalInMinor)} in income.',
-        type: InsightType.tip,
-        impact: InsightImpact.positive,
-        priority: InsightPriority.low,
-        createdAt: DateTime.now(),
-        metadata: {
-          'total_out_minor': totalOutMinor,
-          'total_in_minor': totalInMinor,
-        },
-      ),
+      _readyNotice(),
+      ..._calculateSummaryInsight(),
+      ?_calculateProjections(),
+      ?_calculateVelocity(),
+      ..._detectAnomalies(analysisMonth),
+      ..._calculateTrends(analysisMonth),
+      ..._calculateSavingsRate(),
+      ?_calculateRunway(),
+      ..._checkMilestones(),
+      ..._detectLargeExpenses(analysisMonth),
     ];
   }
 
+  /// "I have read your last ninety days."
+  ///
+  /// It used to say "I've analyzed your N historical transactions", where N
+  /// was the count in the window: someone with two years of records was told
+  /// the app had read all of it (audit H33, same fault as H17).
+  InsightEntity _readyNotice() {
+    final count = transactions.length;
+
+    return InsightEntity(
+      id: 'system_ready',
+      title: 'Fynx is Analysis Ready',
+      description:
+          'I have looked at the $count '
+          '${count == 1 ? 'transaction' : 'transactions'} in $_windowPhrase '
+          'to find patterns for you.',
+      type: InsightType.tip,
+      impact: InsightImpact.neutral,
+      priority: InsightPriority.low,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  /// "the last 90 days", for the sentences that rest on the window.
+  String get _windowPhrase => 'your last $windowDays days';
+
+  /// The month the insights are about: this one if anything has been
+  /// recorded in it, otherwise the month of the latest record.
   DateTime _getEffectiveAnalysisMonth() {
     final now = DateTime.now();
     final hasCurrentData = transactions.any(
@@ -210,173 +149,6 @@ class InsightEngine {
     );
     final latestLocal = latestTx.dateTime.toLocal();
     return DateTime(latestLocal.year, latestLocal.month, 1);
-  }
-
-  InsightEntity? _calculateVelocity() {
-    final now = DateTime.now();
-    if (currentMonth.month != now.month || currentMonth.year != now.year) {
-      return null;
-    }
-
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final elapsedDays = now.day;
-    final timeRatio = elapsedDays / daysInMonth;
-
-    final totalSpendMinor = monthTotalSpendMinor(
-      month: currentMonth,
-      transactions: transactions,
-    );
-    final avgSpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
-
-    if (avgSpendMinor <= 0 || totalSpendMinor <= 0) return null;
-    final spendRatio = totalSpendMinor / avgSpendMinor;
-
-    if (spendRatio > timeRatio + 0.1) {
-      return InsightEntity(
-        id: 'velocity_${currentMonth.month}',
-        title: 'Spending Velocity Alert',
-        description:
-            'You\'ve used ${(spendRatio * 100).toStringAsFixed(0)}% of your typical budget in only ${(timeRatio * 100).toStringAsFixed(0)}% of the month.',
-        type: InsightType.velocity,
-        impact: InsightImpact.warning,
-        priority: InsightPriority.high, // Alerts!
-        actionType: InsightActionType.setBudget,
-        createdAt: DateTime.now(),
-        metadata: {'spend_ratio': spendRatio, 'time_ratio': timeRatio},
-      );
-    }
-    return null;
-  }
-
-  List<InsightEntity> _detectAnomalies(DateTime targetMonth) {
-    final List<InsightEntity> anomalies = [];
-    final monthTxs = transactions
-        .where((t) => !t.isIncome && _inLocalMonth(t.dateTime, targetMonth))
-        .toList();
-
-    final catHistory = <String, List<int>>{};
-    for (final tx in transactions) {
-      if (tx.isIncome) continue;
-      catHistory.putIfAbsent(tx.category, () => []).add(tx.amountMinor);
-    }
-
-    for (final tx in monthTxs) {
-      final history = catHistory[tx.category] ?? [];
-      if (history.length < 2) continue;
-      final avgMinor = history.reduce((a, b) => a + b) ~/ history.length;
-
-      // 30% above the category's own average, compared without leaving
-      // whole minor units: 13/10 rather than 1.3.
-      if (tx.amountMinor > (avgMinor * 13) ~/ 10) {
-        anomalies.add(
-          InsightEntity(
-            id: 'anomaly_${tx.id}',
-            title: 'Spending Anomaly Detected',
-            description:
-                'Your payment at ${tx.merchant} is significantly higher than your typical ${tx.category} spending.',
-            type: InsightType.anomaly,
-            impact: InsightImpact.warning,
-            priority: InsightPriority.high, // Alerts!
-            actionType: InsightActionType.viewHistory,
-            category: tx.category,
-            createdAt: DateTime.now(),
-            metadata: {
-              'amount_minor': tx.amountMinor,
-              'average_minor': avgMinor,
-              'merchant': tx.merchant,
-            },
-          ),
-        );
-      }
-    }
-    anomalies.sort(
-      (a, b) => (b.metadata['amount_minor'] as int).compareTo(
-        a.metadata['amount_minor'] as int,
-      ),
-    );
-    return anomalies.take(3).toList();
-  }
-
-  List<InsightEntity> _calculateTrends(DateTime targetMonth) {
-    final List<InsightEntity> trends = [];
-    final prevMonth = DateTime(targetMonth.year, targetMonth.month - 1, 1);
-
-    final currentCatTotals = getTopSpendingCategoriesMinor(
-      transactions: transactions
-          .where((t) => _inLocalMonth(t.dateTime, targetMonth) && !t.isIncome)
-          .toList(),
-      limit: 10,
-    );
-    final prevCatTotals = getTopSpendingCategoriesMinor(
-      transactions: transactions
-          .where((t) => _inLocalMonth(t.dateTime, prevMonth) && !t.isIncome)
-          .toList(),
-      limit: 10,
-    );
-
-    for (final entry in currentCatTotals.entries) {
-      final cat = entry.key;
-      final currentAmountMinor = entry.value;
-      final prevAmountMinor = prevCatTotals[cat] ?? 0;
-
-      if (prevAmountMinor > 0) {
-        final growth =
-            ((currentAmountMinor - prevAmountMinor) / prevAmountMinor) * 100;
-        if (growth > 15) {
-          trends.add(
-            InsightEntity(
-              id: 'trend_$cat',
-              title: '$cat spend is rising',
-              description:
-                  'Your $cat expenses have grown by ${growth.round()}% compared to last month.',
-              type: InsightType.trend,
-              impact: InsightImpact.neutral,
-              priority: InsightPriority.medium,
-              actionType: InsightActionType.setBudget,
-              category: cat,
-              createdAt: DateTime.now(),
-              metadata: {'growth': growth, 'amount_minor': currentAmountMinor},
-            ),
-          );
-        }
-      }
-    }
-    return trends;
-  }
-
-  List<InsightEntity> _calculateGlobalInsights() {
-    final List<InsightEntity> globals = [];
-    final expenses = transactions.where((t) => !t.isIncome).toList();
-    final income = transactions.where((t) => t.isIncome).toList();
-
-    if (expenses.isNotEmpty && income.isNotEmpty) {
-      final totalOutMinor = expenses.fold(
-        0,
-        (total, t) => total + t.amountMinor,
-      );
-      final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
-      final savingsRate = totalInMinor > 0
-          ? ((totalInMinor - totalOutMinor) / totalInMinor * 100).clamp(
-              0.0,
-              100.0,
-            )
-          : 0.0;
-
-      globals.add(
-        InsightEntity(
-          id: 'global_savings_rate',
-          title: 'Lifetime Savings Rate',
-          description:
-              'You\'ve saved ${savingsRate.toStringAsFixed(1)}% of all income tracked in Fynx.',
-          type: InsightType.tip,
-          impact: InsightImpact.positive,
-          priority: InsightPriority.low,
-          createdAt: DateTime.now(),
-          metadata: {'rate': savingsRate},
-        ),
-      );
-    }
-    return globals;
   }
 
   /// Mean spend over the last [lastMonths] months that had any, in minor
@@ -400,139 +172,8 @@ class InsightEngine {
     return count > 0 ? total ~/ count : 0;
   }
 
-  InsightEntity? _calculateRunway() {
-    final expenses = transactions.where((t) => !t.isIncome).toList();
-    final income = transactions.where((t) => t.isIncome).toList();
-    if (expenses.isEmpty || income.isEmpty) return null;
-
-    final totalOutMinor = expenses.fold(0, (total, t) => total + t.amountMinor);
-    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
-    final balanceMinor = totalInMinor - totalOutMinor;
-
-    if (balanceMinor <= 0) return null;
-
-    // Calculate daily average spend from last 30 days
-    final now = DateTime.now();
-    final thirtyDaysAgo = now.subtract(const Duration(days: 30));
-    final recentExpenses = expenses
-        .where((t) => t.dateTime.isAfter(thirtyDaysAgo))
-        .toList();
-
-    if (recentExpenses.isEmpty) return null;
-
-    final recentTotalMinor = recentExpenses.fold(
-      0,
-      (total, t) => total + t.amountMinor,
-    );
-    final dailyAvgMinor = recentTotalMinor ~/ 30;
-
-    if (dailyAvgMinor <= 0) return null;
-
-    final daysRemaining = balanceMinor ~/ dailyAvgMinor;
-    final runoutDate = now.add(Duration(days: daysRemaining));
-
-    if (daysRemaining < 60) {
-      // Only show if runway is less than 2 months
-      return InsightEntity(
-        id: 'runway_prediction',
-        title: 'Financial Runway Alert',
-        description:
-            'At your current spending rate of '
-            '${_money(dailyAvgMinor)}/day, your funds will last '
-            'until ${runoutDate.day} ${_monthName(runoutDate)}'
-            '${now.year != runoutDate.year ? " ${runoutDate.year}" : ""}.',
-        type: InsightType.projection,
-        impact: daysRemaining < 15
-            ? InsightImpact.warning
-            : InsightImpact.neutral,
-        priority: daysRemaining < 15
-            ? InsightPriority.high
-            : InsightPriority.medium,
-        createdAt: DateTime.now(),
-        metadata: {'days': daysRemaining, 'date': runoutDate.toIso8601String()},
-      );
-    }
-    return null;
-  }
-
-  List<InsightEntity> _checkMilestones() {
-    final List<InsightEntity> milestones = [];
-    final expenses = transactions.where((t) => !t.isIncome).toList();
-    final income = transactions.where((t) => t.isIncome).toList();
-
-    final totalOutMinor = expenses.fold(0, (total, t) => total + t.amountMinor);
-    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
-    final balanceMinor = totalInMinor - totalOutMinor;
-
-    // Savings milestones, in minor units: 5k, 10k, 25k, 50k, 100k.
-    const targetsMinor = [
-      5000 * Money.minorUnitsPerMajor,
-      10000 * Money.minorUnitsPerMajor,
-      25000 * Money.minorUnitsPerMajor,
-      50000 * Money.minorUnitsPerMajor,
-      100000 * Money.minorUnitsPerMajor,
-    ];
-    const windowMinor = 5000 * Money.minorUnitsPerMajor;
-
-    for (final targetMinor in targetsMinor) {
-      if (balanceMinor >= targetMinor &&
-          balanceMinor < targetMinor + windowMinor) {
-        // Show when just reached
-        milestones.add(
-          InsightEntity(
-            id: 'milestone_${targetMinor ~/ Money.minorUnitsPerMajor}',
-            title: 'Savings Milestone Reached!',
-            description:
-                'Congratulations! You\'ve officially saved over '
-                '${_money(targetMinor, showDecimals: false)}. '
-                'You\'re building a solid financial future.',
-            type: InsightType.tip,
-            impact: InsightImpact.positive,
-            priority: InsightPriority.high,
-            createdAt: DateTime.now(),
-            metadata: {'target_minor': targetMinor},
-          ),
-        );
-      }
-    }
-    return milestones;
-  }
-
-  List<InsightEntity> _detectLargeExpenses(DateTime targetMonth) {
-    final List<InsightEntity> large = [];
-    final monthTxs = transactions
-        .where((t) => !t.isIncome && _inLocalMonth(t.dateTime, targetMonth))
-        .toList();
-
-    final avgMonthlySpendMinor = _getAverageMonthlySpendMinor(lastMonths: 3);
-    if (avgMonthlySpendMinor <= 0) return [];
-
-    for (final tx in monthTxs) {
-      if (tx.amountMinor > avgMonthlySpendMinor ~/ 4) {
-        // Single expense > 25% of avg monthly
-        large.add(
-          InsightEntity(
-            id: 'large_expense_${tx.id}',
-            title: 'Significant Single Expense',
-            description:
-                'Your payment of ${_money(tx.amountMinor)} at '
-                '${tx.merchant} represents a large portion of your typical '
-                'monthly spending.',
-            type: InsightType.anomaly,
-            impact: InsightImpact.neutral,
-            priority: InsightPriority.medium,
-            createdAt: DateTime.now(),
-            category: tx.category,
-            metadata: {'amount_minor': tx.amountMinor, 'merchant': tx.merchant},
-          ),
-        );
-      }
-    }
-    return large;
-  }
-
   String _monthName(DateTime date) {
-    const m = [
+    const months = [
       'Jan',
       'Feb',
       'Mar',
@@ -546,7 +187,7 @@ class InsightEngine {
       'Nov',
       'Dec',
     ];
-    return m[date.month - 1];
+    return months[date.month - 1];
   }
 }
 

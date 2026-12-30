@@ -124,6 +124,9 @@ class InsightBloc extends Bloc<InsightEvent, InsightState> {
         transactions: transactions,
         currentMonth: event.month,
         currencySymbol: _currencySymbol,
+        // The engine is told how far back the window it was handed reaches,
+        // so the sentences that rest on it can say so (audit H33).
+        windowDays: transactionBloc.state.windowDays,
       );
     } catch (error) {
       AppLogger.error('insights', 'the engine failed', error);

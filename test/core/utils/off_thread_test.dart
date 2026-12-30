@@ -60,6 +60,7 @@ void main() {
         transactions: txns(60),
         currentMonth: DateTime.now(),
         currencySymbol: r'$',
+        windowDays: 90,
       );
 
       expect(insights, isNotEmpty);
@@ -73,11 +74,13 @@ void main() {
         transactions: sample,
         currentMonth: month,
         currencySymbol: r'$',
+        windowDays: 90,
       );
       final onThread = InsightEngine(
         transactions: sample,
         currentMonth: month,
         currencySymbol: r'$',
+        windowDays: 90,
       ).generateInsights();
 
       expect(offThread.map((i) => i.id), onThread.map((i) => i.id));
@@ -90,6 +93,7 @@ void main() {
         transactions: const [],
         currentMonth: DateTime.now(),
         currencySymbol: r'$',
+        windowDays: 90,
       );
 
       expect(insights, isEmpty);
