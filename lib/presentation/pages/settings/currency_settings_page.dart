@@ -1,13 +1,28 @@
 // lib/presentation/pages/settings/currency_settings_page.dart
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../../core/utils/currency_helper.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
+import '../../bloc/auth/auth_state.dart';
+import 'widgets/confirm_dialogs.dart';
+import 'widgets/currency_option_card.dart';
+import 'widgets/currency_search_field.dart';
 
+/// Picks the currency every amount in the app is shown in.
+///
+/// The screen used to dispatch the change and pop on the next line, so a
+/// refused save looked exactly like an accepted one on the setting that
+/// relabels every figure in Fynx. It now waits for the write, says so if it
+/// fails, and asks first — because the change relabels past amounts without
+/// converting them (audit H30).
 class CurrencySettingsPage extends StatefulWidget {
   const CurrencySettingsPage({super.key});
 
@@ -17,15 +32,14 @@ class CurrencySettingsPage extends StatefulWidget {
 
 class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
   final TextEditingController _searchCtrl = TextEditingController();
-  String _query = '';
 
-  @override
-  void initState() {
-    super.initState();
-    _searchCtrl.addListener(() {
-      setState(() => _query = _searchCtrl.text.toLowerCase());
-    });
-  }
+  /// The visible list, recomputed when the query changes rather than on every
+  /// rebuild: `build()` is not the place to filter (CLAUDE.md §1).
+  List<String> _matches = CurrencyHelper.getSupportedCurrencies();
+
+  /// The code being written, from the tap until the save answers. Also the
+  /// guard that stops a second row being tapped meanwhile.
+  String? _saving;
 
   @override
   void dispose() {
@@ -33,274 +47,191 @@ class _CurrencySettingsPageState extends State<CurrencySettingsPage> {
     super.dispose();
   }
 
+  void _search(String raw) {
+    final query = raw.trim().toLowerCase();
+    final all = CurrencyHelper.getSupportedCurrencies();
+
+    setState(() {
+      _matches = query.isEmpty
+          ? all
+          : [
+              for (final code in all)
+                if (code.toLowerCase().contains(query) ||
+                    CurrencyHelper.getName(code).toLowerCase().contains(query))
+                  code,
+            ];
+    });
+  }
+
+  Future<void> _choose(String code, String current) async {
+    if (_saving != null) return;
+    if (code == current) {
+      Navigator.pop(context);
+      return;
+    }
+
+    final confirmed = await SettingsConfirmations.switchCurrency(
+      context,
+      code: code,
+      name: CurrencyHelper.getName(code),
+      symbol: CurrencyHelper.getSymbol(code),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = code);
+    context.read<AuthBloc>().add(AuthFinancialProfileUpdated(currency: code));
+  }
+
+  void _onAuthState(BuildContext context, AuthState state) {
+    final pending = _saving;
+    if (pending == null) return;
+
+    if (state.status == AuthStatus.error) {
+      setState(() => _saving = null);
+      AppToast.error(
+        context,
+        state.errorMessage ?? 'That currency could not be saved.',
+      );
+      return;
+    }
+
+    // The bloc re-emits the profile the moment the write lands; only then is
+    // the screen done with.
+    if (state.user.currency == pending) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final allCurrencies = CurrencyHelper.getSupportedCurrencies();
-
-    final filtered = allCurrencies.where((c) {
-      final name = CurrencyHelper.getName(c).toLowerCase();
-      final code = c.toLowerCase();
-      return name.contains(_query) || code.contains(_query);
-    }).toList();
-
     final userCurrency = context.select(
       (AuthBloc bloc) => bloc.state.user.currency ?? 'PKR',
     );
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: Stack(
-        children: [
-          // Subtle Ambient Glow
-          Positioned(
-            top: -100,
-            right: -50,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.neon.withValues(alpha: 0.04),
-              ),
+      body: BlocListener<AuthBloc, AuthState>(
+        listener: _onAuthState,
+        child: Stack(
+          children: [
+            const _AmbientGlow(),
+            CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                const _CurrencyAppBar(),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl,
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: CurrencySearchField(
+                      controller: _searchCtrl,
+                      onChanged: _search,
+                    ),
+                  ),
+                ),
+                if (_matches.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: true,
+                    child: AppEmptyView(
+                      icon: Icons.search_off_rounded,
+                      title: 'No currency matches that',
+                      message: 'Try the three-letter code, such as PKR or USD.',
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      AppSpacing.sm,
+                      AppSpacing.xl,
+                      50,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: _matches.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.sm),
+                      itemBuilder: (context, index) {
+                        final code = _matches[index];
+                        return CurrencyOptionCard(
+                          key: ValueKey<String>(code),
+                          code: code,
+                          selected: code == userCurrency,
+                          saving: code == _saving,
+                          onTap: () => _choose(code, userCurrency),
+                        );
+                      },
+                    ),
+                  ),
+              ],
             ),
-          ),
-
-          CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              SliverAppBar(
-                expandedHeight: 120,
-                floating: true,
-                pinned: true,
-                backgroundColor: theme.scaffoldBackgroundColor.withValues(
-                  alpha: 0.7,
-                ),
-                elevation: 0,
-                flexibleSpace: ClipRRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: FlexibleSpaceBar(
-                      centerTitle: true,
-                      title: Text(
-                        'CURRENCY',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 3,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                leading: IconButton(
-                  tooltip: 'Close',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ),
-
-              // Search Bar - Sleek & Compact
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                    vertical: 10,
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                      child: TextField(
-                        controller: _searchCtrl,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Search currencies...',
-                          hintStyle: TextStyle(
-                            color: isDark ? Colors.white38 : Colors.black38,
-                          ),
-                          prefixIcon: const Icon(
-                            Icons.search_rounded,
-                            color: AppColors.neon,
-                            size: AppIconSize.sm,
-                          ),
-                          filled: true,
-                          fillColor: isDark
-                              ? Colors.white.withValues(alpha: 0.03)
-                              : Colors.black.withValues(alpha: 0.03),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 0,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            borderSide: BorderSide(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.05)
-                                  : Colors.black.withValues(alpha: 0.05),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            borderSide: BorderSide(
-                              color: AppColors.neon.withValues(alpha: 0.5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              filtered.isEmpty
-                  ? const SliverFillRemaining(
-                      child: Center(
-                        child: Text(
-                          "No matches found",
-                          style: TextStyle(color: Colors.grey, fontSize: 13),
-                        ),
-                      ),
-                    )
-                  : SliverPadding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xl,
-                        vertical: 10,
-                      ),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final code = filtered[index];
-                          final isSelected = code == userCurrency;
-
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
-                            ),
-                            child: _UltraSlimCurrencyCard(
-                              code: code,
-                              isSelected: isSelected,
-                              onTap: () {
-                                context.read<AuthBloc>().add(
-                                  AuthFinancialProfileUpdated(currency: code),
-                                );
-                                Navigator.pop(context);
-                              },
-                            ),
-                          );
-                        }, childCount: filtered.length),
-                      ),
-                    ),
-              const SliverToBoxAdapter(child: SizedBox(height: 50)),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _UltraSlimCurrencyCard extends StatelessWidget {
-  final String code;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _UltraSlimCurrencyCard({
-    required this.code,
-    required this.isSelected,
-    required this.onTap,
-  });
+/// The pinned header. Its blur is the only one left on the screen, because
+/// the list really does scroll under it; a RepaintBoundary keeps the rest of
+/// the screen from being re-rasterised with it on every keystroke.
+class _CurrencyAppBar extends StatelessWidget {
+  const _CurrencyAppBar();
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final symbol = CurrencyHelper.getSymbol(code);
-    final name = CurrencyHelper.getName(code);
+    final theme = Theme.of(context);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          color: isSelected
-              ? AppColors.neon.withValues(alpha: 0.08)
-              : (isDark
-                    ? Colors.white.withValues(alpha: 0.02)
-                    : Colors.black.withValues(alpha: 0.02)),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.neon.withValues(alpha: 0.6)
-                : Colors.transparent,
-            width: 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.neon
-                    : (isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.05)),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Center(
-                child: Text(
-                  symbol,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? Colors.white70 : Colors.black87),
-                  ),
+    return SliverAppBar(
+      expandedHeight: 120,
+      floating: true,
+      pinned: true,
+      backgroundColor: theme.scaffoldBackgroundColor.withValues(alpha: 0.7),
+      elevation: 0,
+      flexibleSpace: RepaintBoundary(
+        child: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: FlexibleSpaceBar(
+              centerTitle: true,
+              title: Text(
+                'CURRENCY',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 3,
+                  fontSize: 14,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    code,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : AppColors.textOnLight,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  Text(
-                    name.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white38 : Colors.black38,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelected)
-              const Icon(
-                Icons.circle,
-                color: AppColors.neon,
-                size: AppIconSize.dense,
-              ),
-          ],
+          ),
+        ),
+      ),
+      leading: IconButton(
+        tooltip: 'Close',
+        icon: const Icon(Icons.close_rounded),
+        onPressed: () => Navigator.pop(context),
+      ),
+    );
+  }
+}
+
+/// The faint neon wash behind the top-right corner.
+class _AmbientGlow extends StatelessWidget {
+  const _AmbientGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: -100,
+      right: -50,
+      child: RepaintBoundary(
+        child: Container(
+          width: 300,
+          height: 300,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.neon.withValues(alpha: 0.04),
+          ),
         ),
       ),
     );

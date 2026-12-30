@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/widgets/penny_primary_button.dart';
 
-/// The three confirmations the Settings screen asks for.
+/// The confirmations the Settings screens ask for.
 ///
 /// Each one collects a yes and nothing else, and hands it back. Carrying out
 /// the answer is the screen's job, through its cubit: a dialog button that
@@ -60,6 +60,52 @@ abstract final class SettingsConfirmations {
             text: 'Send Reset Link',
             fullWidth: false,
             onPressed: () => Navigator.pop(dialogContext, true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "Your records keep their numbers; Fynx does not convert them."
+  ///
+  /// Switching currency relabels every amount already saved — a 2,500 entry
+  /// reads as 2,500 in the new currency, not its converted value. The app has
+  /// no exchange rates and claims none, so the person is told plainly before
+  /// the change, rather than discovering it on the dashboard (audit H30,
+  /// CLAUDE.md §9).
+  static Future<bool?> switchCurrency(
+    BuildContext context, {
+    required String code,
+    required String name,
+    required String symbol,
+  }) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Theme.of(dialogContext).cardTheme.color,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(
+          'Switch to $name?',
+          style: const TextStyle(fontWeight: FontWeight.w900),
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            'Everything you have already saved keeps its number and will be '
+            'shown in $code: an amount saved as 2,500 reads as '
+            '$symbol 2,500. Fynx does not convert past amounts.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Switch',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
           ),
         ],
       ),
