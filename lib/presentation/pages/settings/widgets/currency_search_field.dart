@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// The filter box over the currency list.
 ///
@@ -23,9 +24,7 @@ class CurrencySearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final faint = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.black.withValues(alpha: 0.05);
+    final faint = theme.ink.withValues(alpha: isDark ? 0.05 : 0.05);
 
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),
@@ -39,7 +38,7 @@ class CurrencySearchField extends StatelessWidget {
       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       decoration: InputDecoration(
         hintText: 'Search currencies...',
-        hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38),
+        hintStyle: TextStyle(color: theme.inkFaint),
         prefixIcon: const Icon(
           Icons.search_rounded,
           color: AppColors.neon,
@@ -61,9 +60,7 @@ class CurrencySearchField extends StatelessWidget {
                 ),
         ),
         filled: true,
-        fillColor: isDark
-            ? Colors.white.withValues(alpha: 0.03)
-            : Colors.black.withValues(alpha: 0.03),
+        fillColor: theme.ink.withValues(alpha: isDark ? 0.03 : 0.03),
         contentPadding: const EdgeInsets.symmetric(vertical: 0),
         border: border(Colors.transparent),
         enabledBorder: border(faint),

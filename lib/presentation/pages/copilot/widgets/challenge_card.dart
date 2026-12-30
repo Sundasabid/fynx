@@ -24,7 +24,6 @@ class ChallengeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     if (isLoading) {
       return _buildShell(
@@ -59,7 +58,7 @@ class ChallengeCard extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
-                  color: isDark ? Colors.white : AppColors.textOnLight,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 8),
@@ -109,7 +108,7 @@ class ChallengeCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : AppColors.textOnLight,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -143,9 +142,7 @@ class ChallengeCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       height: 1.4,
-                      color: isDark
-                          ? AppColors.textOnDarkMuted
-                          : AppColors.textOnLightMuted,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),

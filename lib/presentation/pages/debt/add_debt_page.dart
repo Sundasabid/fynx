@@ -165,7 +165,6 @@ class _AddDebtPageState extends State<AddDebtPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return BlocListener<DebtBloc, DebtState>(
       listenWhen: (previous, current) =>
@@ -196,15 +195,12 @@ class _AddDebtPageState extends State<AddDebtPage> {
               letterSpacing: 2,
               fontWeight: FontWeight.w900,
               fontSize: 14,
-              color: isDark ? Colors.white : Colors.black87,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           leading: IconButton(
             tooltip: 'Close without saving',
-            icon: Icon(
-              Icons.close,
-              color: isDark ? Colors.white70 : Colors.black54,
-            ),
+            icon: Icon(Icons.close, color: theme.colorScheme.onSurfaceVariant),
             onPressed: () => Navigator.pop(context),
           ),
         ),

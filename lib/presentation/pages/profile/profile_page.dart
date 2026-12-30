@@ -7,6 +7,7 @@ import 'package:penny/presentation/pages/profile/widgets/profile_menu_tile.dart'
 import '../../../config/themes/app_colors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -14,7 +15,6 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -44,9 +44,7 @@ class ProfilePage extends StatelessWidget {
                         ),
                         child: CircleAvatar(
                           radius: 60,
-                          backgroundColor: isDark
-                              ? AppColors.darkCard
-                              : AppColors.neonTint,
+                          backgroundColor: theme.selectedSurface,
                           backgroundImage: user.photoUrl != null
                               ? NetworkImage(user.photoUrl!)
                               : null,
@@ -77,9 +75,7 @@ class ProfilePage extends StatelessWidget {
                       Text(
                         user.phoneNumber ?? user.email,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: isDark
-                              ? AppColors.textOnDarkMuted
-                              : AppColors.textOnLightMuted,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],

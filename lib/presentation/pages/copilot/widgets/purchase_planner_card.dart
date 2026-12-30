@@ -69,7 +69,7 @@ class PurchasePlannerCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : AppColors.textOnLight,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -109,7 +109,7 @@ class PurchasePlannerCard extends StatelessWidget {
 
           // ACTION AREA
           if (purchase.isAiLoading)
-            _buildLoadingIndicator(isDark)
+            _buildLoadingIndicator(theme)
           else
             Row(
               children: [
@@ -168,10 +168,10 @@ class PurchasePlannerCard extends StatelessWidget {
     );
   }
 
-  Widget _buildLoadingIndicator(bool isDark) {
+  Widget _buildLoadingIndicator(ThemeData theme) {
     return Shimmer.fromColors(
-      baseColor: isDark ? Colors.white10 : Colors.black12,
-      highlightColor: isDark ? Colors.white24 : Colors.black26,
+      baseColor: theme.shimmerBase,
+      highlightColor: theme.shimmerHighlight,
       child: Container(
         height: 44,
         width: double.infinity,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
+import '../../config/themes/theme_surfaces.dart';
 
 class HistoryFilterBar extends StatelessWidget {
   final DateTimeRange? selectedRange;
@@ -109,12 +110,10 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = theme.brightness == Brightness.dark;
-    final bg = selected
-        ? AppColors.neon
-        : (isDark ? AppColors.darkSurface : Colors.white);
-    final fg = selected
-        ? Colors.white
-        : (isDark ? AppColors.textOnDarkMuted : AppColors.textOnDarkMuted);
+    final bg = selected ? AppColors.neon : theme.fieldSurface;
+    // Both arms of this used to read AppColors.textOnDarkMuted, so an
+    // unselected chip on a light theme wore the dark theme's grey (audit L4).
+    final fg = selected ? Colors.white : theme.colorScheme.onSurfaceVariant;
     final borderColor = outlined
         ? (isDark
               ? AppColors.darkBorder

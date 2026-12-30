@@ -77,7 +77,6 @@ class _EditableAvatarState extends State<EditableAvatar>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final url = widget.photoUrl;
     final showPhoto = url != null && url.isNotEmpty && !_photoFailed;
 
@@ -118,7 +117,7 @@ class _EditableAvatarState extends State<EditableAvatar>
           ),
           child: CircleAvatar(
             radius: 60,
-            backgroundColor: isDark ? AppColors.darkCard : Colors.grey[200],
+            backgroundColor: Theme.of(context).panelSurface,
             // Decoded at the size it is drawn at, not at whatever the server
             // stored: a 2000-px photo in a 120-px circle is the same picture
             // and about 250 times the memory (CLAUDE.md §1).

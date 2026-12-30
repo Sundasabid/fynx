@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 /// The look of a field on Fynx's own forms: a filled box with a tinted
 /// square holding its icon.
@@ -8,11 +9,9 @@ import '../../../config/themes/app_colors.dart';
 /// One decoration for what was the same forty-four lines in Add Expense and
 /// Add Income, byte for byte (CLAUDE.md DRY).
 InputDecoration fynxFieldDecoration(ThemeData theme, {required IconData icon}) {
-  final isDark = theme.brightness == Brightness.dark;
-
   return InputDecoration(
     filled: true,
-    fillColor: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
+    fillColor: theme.fieldSurface,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
     prefixIcon: Container(
       margin: const EdgeInsets.only(left: 12, right: 10),
@@ -48,13 +47,12 @@ class FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Text(
       text,
       style: theme.textTheme.bodyMedium?.copyWith(
         fontWeight: FontWeight.w700,
-        color: isDark ? AppColors.textOnDarkMuted : AppColors.textOnLightMuted,
+        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// A labelled text field in the profile screen's style.
 ///
@@ -36,7 +37,7 @@ class GlassInputField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final ink = isDark ? Colors.white : Colors.black;
+    final ink = theme.ink;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,9 +49,7 @@ class GlassInputField extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
+              color: theme.colorScheme.onSurfaceVariant,
               letterSpacing: 0.5,
             ),
           ),
@@ -72,7 +71,7 @@ class GlassInputField extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : Colors.black87,
+              color: theme.colorScheme.onSurface,
             ),
             decoration: InputDecoration(
               hintText: hint,

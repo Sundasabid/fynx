@@ -49,7 +49,7 @@ class CreditFactorTile extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: isDark ? Colors.white : AppColors.textOnLight,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -79,9 +79,9 @@ class CreditFactorTile extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: score / 100,
                 minHeight: 8,
-                backgroundColor: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.06),
+                backgroundColor: theme.ink.withValues(
+                  alpha: isDark ? 0.08 : 0.06,
+                ),
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
@@ -91,9 +91,7 @@ class CreditFactorTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.3,
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

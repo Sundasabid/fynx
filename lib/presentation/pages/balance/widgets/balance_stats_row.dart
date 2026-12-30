@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Income and expense for the chosen window, side by side.
 class BalanceStatsRow extends StatelessWidget {
@@ -67,12 +68,11 @@ class StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.dividerColor),
       ),

@@ -42,7 +42,6 @@ class _PreviewCardBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return BlocBuilder<CreditScoreBloc, CreditScoreState>(
       builder: (context, state) {
@@ -95,7 +94,7 @@ class _PreviewCardBody extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14,
-                          color: isDark ? Colors.white : AppColors.textOnLight,
+                          color: theme.colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 2),

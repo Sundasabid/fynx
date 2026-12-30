@@ -147,9 +147,7 @@ class _HealthScoreRingState extends State<HealthScoreRing>
                             style: TextStyle(
                               fontSize: 42,
                               fontWeight: FontWeight.w900,
-                              color: isDark
-                                  ? Colors.white
-                                  : AppColors.textOnLight,
+                              color: theme.colorScheme.onSurface,
                             ),
                           ),
                           Text(

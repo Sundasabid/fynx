@@ -126,7 +126,6 @@ class ExportRangeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return MergeSemantics(
       child: Semantics(
@@ -140,13 +139,9 @@ class ExportRangeField extends StatelessWidget {
             onTap: onTap,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: isDark
-                    ? AppColors.darkSurface2
-                    : AppColors.lightSurface2,
+                color: theme.panelSurface,
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
+                border: Border.all(color: theme.dividerColor),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),

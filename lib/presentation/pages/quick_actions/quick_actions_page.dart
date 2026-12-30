@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/routes.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 /// One tile on the all-tools grid.
 typedef _QuickAction = ({
@@ -94,7 +95,7 @@ class QuickActionsPage extends StatelessWidget {
             letterSpacing: 4,
             fontWeight: FontWeight.w900,
             fontSize: 16,
-            color: isDark ? Colors.white : Colors.black87,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         centerTitle: true,
@@ -102,7 +103,7 @@ class QuickActionsPage extends StatelessWidget {
           tooltip: 'Close',
           icon: Icon(
             Icons.close_rounded,
-            color: isDark ? Colors.white : Colors.black87,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
           onPressed: () => Navigator.pop(context),
         ),
@@ -118,19 +119,22 @@ class QuickActionsPage extends StatelessWidget {
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 2,
-                color: (isDark ? Colors.white : Colors.black).withValues(
-                  alpha: 0.3,
-                ),
+                color: Theme.of(context).ink.withValues(alpha: 0.3),
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
             Expanded(
               child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
+                // By extent, not by a fixed ratio and column count: two
+                // columns of 0.85 left the tile half a pixel short of its
+                // own content at the default font, and nothing at all at a
+                // large one. A tablet gets more columns for free (audit
+                // H8, CLAUDE.md §11).
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 240,
                   crossAxisSpacing: AppSpacing.lg,
                   mainAxisSpacing: AppSpacing.lg,
-                  childAspectRatio: 0.85,
+                  mainAxisExtent: 190,
                 ),
                 itemCount: _actions.length,
                 itemBuilder: (context, index) {
@@ -178,7 +182,7 @@ class _GridActionCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
+          color: Theme.of(context).ink.withValues(alpha: 0.04),
           // 32: intentional larger "hero" tile radius for this feature grid,
           // deliberately bigger than the standard AppRadius.lg surfaces.
           borderRadius: BorderRadius.circular(32),
@@ -207,9 +211,10 @@ class _GridActionCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.xxl),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.md),
@@ -221,23 +226,29 @@ class _GridActionCard extends StatelessWidget {
                     child: Icon(icon, color: color, size: AppIconSize.lg),
                   ),
                   const Spacer(),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : Colors.black87,
-                      letterSpacing: -0.5,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: Theme.of(context).colorScheme.onSurface,
+                        letterSpacing: -0.5,
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    desc,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.4,
+                  Flexible(
+                    child: Text(
+                      desc,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).ink.withValues(alpha: 0.4),
                       ),
                     ),
                   ),

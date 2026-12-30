@@ -19,6 +19,7 @@ import '../../bloc/vault/vault_state.dart';
 import 'widgets/construct_vault_button.dart';
 import 'widgets/vault_colour_picker.dart';
 import 'widgets/vault_form_fields.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 /// Creates a savings vault: a goal amount, a name and a colour.
 class CreateVaultPage extends StatefulWidget {
@@ -90,7 +91,6 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final color = colorFromHex(_colorHex);
 
     return Scaffold(
@@ -107,9 +107,7 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
             letterSpacing: 2,
             fontSize: 14,
             fontWeight: FontWeight.w900,
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.6,
-            ),
+            color: theme.ink.withValues(alpha: 0.6),
           ),
         ),
       ),
@@ -186,9 +184,7 @@ class _DetailsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.cardColor.withValues(alpha: isDark ? 0.4 : 1.0),
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
-        ),
+        border: Border.all(color: theme.ink.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

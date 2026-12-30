@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// The filled, rounded field this form uses throughout.
 class DebtTextField extends StatelessWidget {
@@ -29,10 +30,7 @@ class DebtTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final faint = (isDark ? Colors.white : Colors.black).withValues(
-      alpha: 0.05,
-    );
+    final faint = theme.ink.withValues(alpha: 0.05);
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(20),
       borderSide: BorderSide(color: color),
@@ -47,7 +45,7 @@ class DebtTextField extends StatelessWidget {
       // A refusal is shown as the person fixes it, not only on submit.
       autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: validator,
-      style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+      style: TextStyle(color: theme.colorScheme.onSurface),
       decoration: InputDecoration(
         // A label, not just a hint: a hint disappears the moment there is
         // text, leaving an unlabelled box for a screen reader to read out.

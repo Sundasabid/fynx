@@ -51,7 +51,6 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     final symbol = context.currencySymbol;
 
@@ -188,9 +187,7 @@ class _IncomeOverviewPageState extends State<IncomeOverviewPage> {
                               Text(
                                 'No income recorded yet.',
                                 style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: isDark
-                                      ? AppColors.textOnDarkMuted
-                                      : AppColors.textOnLightMuted,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],

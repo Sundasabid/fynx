@@ -4,6 +4,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
 import '../../../../domain/entities/transaction.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Two read-outs on how the window went.
 class FinancialHighlights extends StatelessWidget {
@@ -69,13 +70,12 @@ class HighlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       width: 160,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.dividerColor),
       ),

@@ -21,9 +21,7 @@ class PennySegmentedControl extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final bg = isDark
-        ? AppColors.darkSurface2
-        : theme.colorScheme.surfaceContainerHighest;
+    final bg = theme.panelSurface;
     final border = theme.dividerColor;
 
     Widget chip(String label) {

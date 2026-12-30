@@ -51,7 +51,7 @@ class ToggleSettingTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : AppColors.textOnLight,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           if (subtitle != null) ...[
@@ -60,9 +60,7 @@ class ToggleSettingTile extends StatelessWidget {
               subtitle!,
               style: TextStyle(
                 fontSize: 12,
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
+                color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
             ),

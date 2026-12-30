@@ -61,9 +61,7 @@ class VelocityMeter extends StatelessWidget {
                 height: 12,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.black.withValues(alpha: 0.05),
+                  color: theme.ink.withValues(alpha: isDark ? 0.05 : 0.05),
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
@@ -79,10 +77,7 @@ class VelocityMeter extends StatelessWidget {
                     height: 12,
                     decoration: BoxDecoration(
                       border: Border(
-                        right: BorderSide(
-                          color: isDark ? Colors.white38 : Colors.black38,
-                          width: 2,
-                        ),
+                        right: BorderSide(color: theme.inkFaint, width: 2),
                       ),
                     ),
                   ),

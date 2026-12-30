@@ -201,7 +201,7 @@ class _AppToastBannerState extends State<_AppToastBanner>
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
-                          color: isDark ? Colors.white : AppColors.textOnLight,
+                          color: theme.colorScheme.onSurface,
                         ),
                       ),
                     ),

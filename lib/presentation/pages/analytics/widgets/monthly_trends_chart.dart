@@ -45,10 +45,16 @@ class MonthlyTrendsChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // A Wrap, not a Row: the title and the two legends together are
+          // wider than the card, and a Row can only overflow (audit H8).
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.sm,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(
                     Icons.bar_chart_rounded,
@@ -68,6 +74,7 @@ class MonthlyTrendsChart extends StatelessWidget {
                 ],
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   _legendDot(AppColors.neon, 'Income'),
                   const SizedBox(width: AppSpacing.md),

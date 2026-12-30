@@ -90,9 +90,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w900,
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -133,7 +131,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: theme.fieldSurface,
           borderRadius: BorderRadius.circular(32),
           border: Border.all(color: theme.dividerColor),
           boxShadow: [
@@ -163,7 +161,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : AppColors.textOnLight,
+                    color: theme.colorScheme.onSurface,
                     letterSpacing: -0.5,
                   ),
                 ),
@@ -228,9 +226,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: theme.colorScheme.onSurfaceVariant,
                     letterSpacing: 1.0,
                   ),
                 ),
@@ -248,9 +244,7 @@ class _SpendingHeatmapState extends State<SpendingHeatmap> {
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: theme.colorScheme.onSurfaceVariant,
                     letterSpacing: 1.0,
                   ),
                 ),
@@ -306,9 +300,7 @@ class _HeatCell extends StatelessWidget {
         boxShadow: shadows,
         border: intensity == 0
             ? Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.04)
-                    : Colors.black.withValues(alpha: 0.04),
+                color: theme.ink.withValues(alpha: isDark ? 0.04 : 0.04),
               )
             : null,
       ),

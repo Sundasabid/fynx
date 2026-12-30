@@ -19,6 +19,7 @@ import 'widgets/financial_highlights.dart';
 import 'widgets/safe_to_spend_card.dart';
 import 'widgets/top_spending_list.dart';
 import '../../widgets/account_currency.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 /// What the user has, what is spoken for, and what is left.
 class BalancePage extends StatefulWidget {
@@ -173,7 +174,6 @@ class _NothingSpent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Center(
       child: Column(
@@ -183,7 +183,7 @@ class _NothingSpent extends StatelessWidget {
           Text(
             'No spending recorded',
             style: TextStyle(
-              color: isDark ? Colors.white38 : Colors.black38,
+              color: theme.inkFaint,
               fontWeight: FontWeight.w600,
             ),
           ),

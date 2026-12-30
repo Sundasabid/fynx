@@ -6,6 +6,7 @@ import '../../../../core/utils/local_dates.dart';
 import '../../../../core/widgets/penny_outline_button.dart';
 import '../../../../domain/entities/debt.dart';
 import '../../../widgets/account_currency.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// One debt, with what can be done about it.
 class DebtRow extends StatelessWidget {
@@ -25,10 +26,9 @@ class DebtRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLended = debt.type == DebtType.lended;
     final color = isLended ? AppColors.neon : Colors.orangeAccent;
-    final ink = isDark ? Colors.white : Colors.black;
+    final ink = Theme.of(context).ink;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -53,7 +53,7 @@ class DebtRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: isDark ? Colors.white : Colors.black87,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w900,
                         fontSize: 15,
                       ),
@@ -108,7 +108,7 @@ class DebtRow extends StatelessWidget {
                 fullWidth: false,
                 leading: Icon(
                   Icons.check_circle_outline_rounded,
-                  color: isDark ? Colors.white70 : Colors.black54,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   size: AppIconSize.dense,
                 ),
               ),

@@ -62,6 +62,12 @@ class AppTheme {
       primary: AppColors.neon,
       secondary: AppColors.neonSoft,
       surface: AppColors.lightSurface,
+      // Spelled out, because the Material defaults are plain black and a
+      // grey of their own: widgets that read the scheme rather than ask
+      // `isDark ?` have to find the app's own text colours here (audit L4).
+      onSurface: AppColors.textOnLight,
+      onSurfaceVariant: AppColors.textOnLightMuted,
+      outline: AppColors.lightBorder,
       error: AppColors.danger,
     ),
     dividerColor: AppColors.lightBorder,
@@ -115,6 +121,7 @@ class AppTheme {
       secondary: AppColors.neonSoft,
       surface: AppColors.darkSurface,
       onSurface: AppColors.textOnDark,
+      onSurfaceVariant: AppColors.textOnDarkMuted,
       error: AppColors.danger,
       outline: AppColors.darkBorder,
     ),

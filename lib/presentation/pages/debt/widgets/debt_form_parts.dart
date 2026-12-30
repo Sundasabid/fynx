@@ -5,6 +5,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../widgets/account_currency.dart';
 import 'debt_text_field.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 class DebtAmountField extends StatelessWidget {
   const DebtAmountField({required this.controller, super.key});
@@ -13,10 +14,7 @@ class DebtAmountField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final faint = (isDark ? Colors.white : Colors.black).withValues(
-      alpha: 0.38,
-    );
+    final faint = Theme.of(context).ink.withValues(alpha: 0.38);
 
     return Column(
       children: [
@@ -39,14 +37,12 @@ class DebtAmountField extends StatelessWidget {
           style: TextStyle(
             fontSize: 56,
             fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : Colors.black87,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
           decoration: InputDecoration(
             hintText: '0.00',
             hintStyle: TextStyle(
-              color: (isDark ? Colors.white : Colors.black).withValues(
-                alpha: 0.12,
-              ),
+              color: Theme.of(context).ink.withValues(alpha: 0.12),
             ),
             border: InputBorder.none,
             // Centred, because the field is: left-aligned under a 56-point
@@ -75,8 +71,6 @@ class DebtWhoHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -85,9 +79,7 @@ class DebtWhoHeader extends StatelessWidget {
         Text(
           'WHO?',
           style: TextStyle(
-            color: (isDark ? Colors.white : Colors.black).withValues(
-              alpha: 0.38,
-            ),
+            color: Theme.of(context).ink.withValues(alpha: 0.38),
             fontSize: 12,
             letterSpacing: 2,
           ),

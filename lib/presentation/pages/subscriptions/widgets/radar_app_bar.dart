@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/widgets/penny_icon_button.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// The transparent bar over the Radar forms.
 class RadarAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -13,8 +14,6 @@ class RadarAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return AppBar(
       backgroundColor: Colors.transparent,
       elevation: 0,
@@ -25,7 +24,7 @@ class RadarAppBar extends StatelessWidget implements PreferredSizeWidget {
           letterSpacing: 2,
           fontSize: 14,
           fontWeight: FontWeight.w900,
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.6),
+          color: Theme.of(context).ink.withValues(alpha: 0.6),
         ),
       ),
       centerTitle: true,

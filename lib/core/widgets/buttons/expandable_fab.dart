@@ -262,7 +262,6 @@ class _ActionCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: onTap,
@@ -272,15 +271,9 @@ class _ActionCircle extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: (isDark ? Colors.black : Colors.white).withValues(
-                alpha: 0.8,
-              ),
+              color: theme.inkInverse.withValues(alpha: 0.8),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: (isDark ? Colors.white : Colors.black).withValues(
-                  alpha: 0.1,
-                ),
-              ),
+              border: Border.all(color: theme.ink.withValues(alpha: 0.1)),
             ),
             child: Text(
               label,
@@ -288,7 +281,7 @@ class _ActionCircle extends StatelessWidget {
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.5,
-                color: isDark ? Colors.white : Colors.black87,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),

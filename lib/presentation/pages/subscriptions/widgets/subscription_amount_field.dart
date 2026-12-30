@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../widgets/account_currency.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// The large amount at the top of the Radar form.
 ///
@@ -16,8 +17,7 @@ class SubscriptionAmountField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final faint = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.4);
+    final faint = Theme.of(context).ink.withValues(alpha: 0.4);
 
     return Column(
       children: [

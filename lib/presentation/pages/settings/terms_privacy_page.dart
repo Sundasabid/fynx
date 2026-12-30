@@ -8,7 +8,6 @@ class TermsAndPrivacyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return DefaultTabController(
       length: 2,
@@ -29,7 +28,7 @@ class TermsAndPrivacyPage extends StatelessWidget {
           bottom: TabBar(
             indicatorColor: AppColors.neon,
             labelColor: AppColors.neon,
-            unselectedLabelColor: isDark ? Colors.grey : Colors.grey.shade600,
+            unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
             dividerColor: Colors.transparent,
             labelStyle: const TextStyle(
               fontWeight: FontWeight.w800,
@@ -153,7 +152,6 @@ Widget _buildHeroHeader(
   required String title,
   required String subtitle,
 }) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -175,9 +173,7 @@ Widget _buildHeroHeader(
         subtitle,
         style: TextStyle(
           fontSize: 16,
-          color: isDark
-              ? AppColors.textOnDarkMuted
-              : AppColors.textOnLightMuted,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontWeight: FontWeight.w500,
         ),
       ),
@@ -186,7 +182,7 @@ Widget _buildHeroHeader(
 }
 
 Widget _buildSection(BuildContext context, String title, String body) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final theme = Theme.of(context);
   return Padding(
     padding: const EdgeInsets.only(bottom: 24),
     child: Column(
@@ -206,7 +202,7 @@ Widget _buildSection(BuildContext context, String title, String body) {
           style: TextStyle(
             fontSize: 15,
             height: 1.5,
-            color: isDark ? Colors.white70 : Colors.black87,
+            color: theme.colorScheme.onSurface,
           ),
         ),
       ],

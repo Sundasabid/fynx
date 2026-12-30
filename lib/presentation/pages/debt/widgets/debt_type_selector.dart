@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../domain/entities/debt.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Lent or borrowed: which way the money went.
 ///
@@ -20,12 +21,10 @@ class DebtTypeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        color: Theme.of(context).ink.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -71,8 +70,6 @@ class _TypeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Semantics(
       label: semanticLabel,
       button: true,
@@ -110,7 +107,7 @@ class _TypeButton extends StatelessWidget {
                         ? accent
                         // Not white24: a label nobody can read is not a
                         // choice anybody can make (CLAUDE.md §11 contrast).
-                        : (isDark ? Colors.white70 : Colors.black54),
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),

@@ -225,7 +225,7 @@ class CreditScoreView extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
-                    color: isDark ? Colors.white : AppColors.textOnLight,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -238,9 +238,7 @@ class CreditScoreView extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               height: 1.4,
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 14),

@@ -15,6 +15,8 @@ import 'widgets/peak_spending_indicator.dart';
 import 'widgets/spending_comparison.dart';
 import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
+import '../../../config/themes/theme_surfaces.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 
 /// How many months the trends chart shows.
 const int _trendMonths = 6;
@@ -123,9 +125,7 @@ class _AnalyticsViewState extends State<_AnalyticsView> {
       ),
       body: SafeArea(
         child: rangeState.isLoading && loaded.isEmpty
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.neon),
-              )
+            ? const AppLoadingView(label: 'Loading analytics')
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                 children: [
@@ -212,40 +212,52 @@ class _RangeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final formatter = DateFormat('MMM d, yyyy');
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface2 : AppColors.lightSurface2,
+    return Semantics(
+      container: true,
+      button: true,
+      label:
+          'Date range, ${formatter.format(start)} to ${formatter.format(end)}',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: theme.dividerColor),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.calendar_today_rounded,
-              size: AppIconSize.sm,
-              color: AppColors.neon,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                '${formatter.format(start)} — ${formatter.format(end)}',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+            decoration: BoxDecoration(
+              color: theme.panelSurface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: theme.dividerColor),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_rounded,
+                  size: AppIconSize.sm,
+                  color: AppColors.neon,
                 ),
-              ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    '${formatter.format(start)} — ${formatter.format(end)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: AppIconSize.sm,
+                ),
+              ],
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: AppIconSize.sm),
-          ],
+          ),
         ),
       ),
     );

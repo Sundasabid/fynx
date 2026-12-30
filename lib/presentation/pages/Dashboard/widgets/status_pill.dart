@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// One of the small rounded chips beside the greeting: an icon, a figure and
 /// a tap that goes somewhere.
@@ -54,9 +54,7 @@ class StatusPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               gradient: gradient,
-              color: gradient != null
-                  ? null
-                  : (isDark ? AppColors.darkSurface2 : Colors.white),
+              color: gradient != null ? null : Theme.of(context).panelSurface,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: accent.withValues(alpha: isDark ? 0.4 : 0.2),
@@ -79,7 +77,7 @@ class StatusPill extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : AppColors.textOnLight,
+                        color: Theme.of(context).colorScheme.onSurface,
                         letterSpacing: 0.5,
                       ),
                     ),

@@ -4,6 +4,7 @@ import '../../../../core/utils/local_dates.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../domain/entities/subscription.dart';
 import 'subscription_field_row.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Name, billing cycle, category and next due date.
 class SubscriptionFormCard extends StatelessWidget {
@@ -34,7 +35,7 @@ class SubscriptionFormCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final valueStyle = TextStyle(
       fontWeight: FontWeight.w600,
-      color: isDark ? Colors.white : Colors.black,
+      color: theme.ink,
       fontSize: 16,
     );
 
@@ -42,9 +43,7 @@ class SubscriptionFormCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.cardColor.withValues(alpha: isDark ? 0.4 : 1.0),
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
-        ),
+        border: Border.all(color: theme.ink.withValues(alpha: 0.05)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),

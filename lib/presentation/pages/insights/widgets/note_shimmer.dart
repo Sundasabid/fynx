@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Two grey bars where a line of model-written text will go.
 ///
@@ -13,11 +14,9 @@ class NoteShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Shimmer.fromColors(
-      baseColor: isDark ? Colors.white10 : Colors.black12,
-      highlightColor: isDark ? Colors.white24 : Colors.black26,
+      baseColor: Theme.of(context).shimmerBase,
+      highlightColor: Theme.of(context).shimmerHighlight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

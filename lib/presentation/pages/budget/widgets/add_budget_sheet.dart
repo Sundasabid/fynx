@@ -9,8 +9,8 @@ import '../../../bloc/budget/budget_bloc.dart';
 import '../../../bloc/budget/budget_event.dart';
 import '../../../bloc/category/category_bloc.dart';
 import '../../../bloc/category/category_state.dart';
-import '../../../../config/themes/app_colors.dart';
 import '../../../widgets/account_currency.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Set a monthly ceiling for one category.
 ///
@@ -72,7 +72,6 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
@@ -104,7 +103,7 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white10 : Colors.black12,
+                      color: theme.shimmerBase,
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
@@ -145,7 +144,7 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
                         setState(() => _selectedCategory = value),
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: isDark ? AppColors.darkSurface : Colors.white,
+                      fillColor: theme.fieldSurface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -171,7 +170,7 @@ class _AddBudgetSheetState extends State<AddBudgetSheet> {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: isDark ? AppColors.darkSurface : Colors.white,
+                    fillColor: theme.fieldSurface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),

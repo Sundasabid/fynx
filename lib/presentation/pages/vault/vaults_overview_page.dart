@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import 'package:penny/app/routes.dart';
 import 'package:penny/core/money/money.dart';
 import '../../../config/themes/app_colors.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 class VaultsOverviewPage extends StatefulWidget {
   const VaultsOverviewPage({super.key});
@@ -115,13 +116,13 @@ class _VaultsOverviewPageState extends State<VaultsOverviewPage>
         onPressed: () {
           context.push(Routes.createVault);
         },
-        backgroundColor: (isDark ? Colors.white : Colors.black),
+        backgroundColor: Theme.of(context).ink,
         elevation: 10,
-        icon: Icon(Icons.add, color: isDark ? Colors.black : Colors.white),
+        icon: Icon(Icons.add, color: Theme.of(context).inkInverse),
         label: Text(
           'NEW VAULT',
           style: TextStyle(
-            color: isDark ? Colors.black : Colors.white,
+            color: Theme.of(context).inkInverse,
             fontWeight: FontWeight.bold,
             letterSpacing: 1,
           ),

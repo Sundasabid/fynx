@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/utils/category_icons.dart';
 import '../../../../domain/entities/category.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Where the money went, biggest first.
 class TopSpendingList extends StatelessWidget {
@@ -58,7 +58,6 @@ class _CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final hex = category?.colorHex;
     final colour = hex == null
         ? Colors.grey
@@ -68,7 +67,7 @@ class _CategoryRow extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: theme.dividerColor),
       ),

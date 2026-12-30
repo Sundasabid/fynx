@@ -8,6 +8,7 @@ import '../../../bloc/auth/auth_bloc.dart';
 import '../../../bloc/vault/vault_bloc.dart';
 import 'alerts_button.dart';
 import 'status_pill.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// The greeting, the two status pills and the alerts bell.
 ///
@@ -56,9 +57,7 @@ class DashboardHeader extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.4,
-                      ),
+                      color: theme.ink.withValues(alpha: 0.4),
                       letterSpacing: 0.8,
                     ),
                   ),
@@ -140,7 +139,7 @@ class _AvatarRing extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isDark ? AppColors.darkSurface2 : Colors.white,
+          color: Theme.of(context).panelSurface,
           border: Border.all(color: AppColors.neon.withValues(alpha: 0.05)),
           boxShadow: isDark
               ? null

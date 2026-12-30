@@ -53,8 +53,7 @@ class _ReceiptsGalleryPageState extends State<ReceiptsGalleryPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final onSurface = isDark ? Colors.white : AppColors.textOnLight;
+    final onSurface = theme.colorScheme.onSurface;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,

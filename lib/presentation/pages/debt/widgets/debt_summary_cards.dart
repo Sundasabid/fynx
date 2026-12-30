@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../widgets/account_currency.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// What is owed to the person, and what they owe.
 class DebtSummaryCards extends StatelessWidget {
@@ -57,7 +58,6 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     // The currency was missing entirely here: a figure on a screen about
     // money owed, with nothing to say what it is in (audit H18).
     final shown = context.money(amountMinor, showDecimals: false);
@@ -86,7 +86,7 @@ class _SummaryCard extends StatelessWidget {
             Text(
               shown,
               style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 24,
                 fontWeight: FontWeight.w900,
               ),
@@ -106,8 +106,7 @@ class DebtSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ink = isDark ? Colors.white : Colors.black;
+    final ink = Theme.of(context).ink;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),

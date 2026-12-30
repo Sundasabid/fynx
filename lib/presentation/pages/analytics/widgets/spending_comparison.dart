@@ -41,13 +41,17 @@ class SpendingComparison extends StatelessWidget {
                 size: AppIconSize.dense,
               ),
               const SizedBox(width: AppSpacing.sm),
-              const Text(
-                'SPENDING COMPARISON',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.5,
-                  color: AppColors.neon,
+              // Flexible, or a large system font pushes the heading past
+              // the card's own edge (audit H8).
+              const Flexible(
+                child: Text(
+                  'SPENDING COMPARISON',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.5,
+                    color: AppColors.neon,
+                  ),
                 ),
               ),
             ],

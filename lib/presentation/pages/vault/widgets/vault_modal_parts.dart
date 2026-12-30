@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import '../../../../config/themes/app_colors.dart';
 import '../../../../core/money/money.dart';
 
 /// The grab handle at the top of the sheet.
@@ -57,7 +56,7 @@ class VaultModalHeader extends StatelessWidget {
             fontSize: 28,
             fontWeight: FontWeight.w900,
             letterSpacing: -0.5,
-            color: isDark ? Colors.white : AppColors.textOnLight,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
@@ -80,8 +79,6 @@ class VaultRemainingNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     if (remainingMinor <= 0) {
       return Wrap(
         alignment: WrapAlignment.center,
@@ -106,7 +103,7 @@ class VaultRemainingNote extends StatelessWidget {
       '${Money.format(remainingMinor, showDecimals: false)}',
       textAlign: TextAlign.center,
       style: TextStyle(
-        color: isDark ? Colors.grey : AppColors.textOnLightMuted,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 14,
         fontWeight: FontWeight.w700,
       ),

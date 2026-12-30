@@ -5,6 +5,7 @@ import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
 import '../../money/money.dart';
 import '../feedback/app_toast.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 /// Asks for an amount, and hands back minor units — or null if the user
 /// backed out.
@@ -77,9 +78,7 @@ class _AmountSheetState extends State<_AmountSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final muted = isDark
-        ? AppColors.textOnDarkMuted
-        : AppColors.textOnLightMuted;
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -95,9 +94,7 @@ class _AmountSheetState extends State<_AmountSheet> {
             width: 44,
             height: 5,
             decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : Colors.black.withValues(alpha: 0.1),
+              color: theme.ink.withValues(alpha: isDark ? 0.1 : 0.1),
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
           ),
@@ -128,7 +125,7 @@ class _AmountSheetState extends State<_AmountSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
+              color: theme.fieldSurface,
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(color: AppColors.neon.withValues(alpha: 0.25)),
             ),

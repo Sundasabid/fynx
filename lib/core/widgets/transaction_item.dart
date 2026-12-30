@@ -23,13 +23,13 @@ class TransactionItem extends StatelessWidget {
     final isIncome = tx.isIncome;
     final amountPrefix = isIncome ? '+' : '-';
     final amountColor = isIncome
-        ? (isDark ? AppColors.neonSoft : AppColors.neonDark)
-        : (isDark ? Colors.white : AppColors.textOnLight);
+        ? theme.accentInk
+        : theme.colorScheme.onSurface;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.dividerColor),
         boxShadow: [
@@ -49,15 +49,13 @@ class TransactionItem extends StatelessWidget {
               color: theme.cardSurface,
               shape: BoxShape.circle,
               border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.05),
+                color: theme.ink.withValues(alpha: isDark ? 0.05 : 0.05),
               ),
             ),
             child: Icon(
               _iconForCategory(tx.category),
               size: 20,
-              color: isDark ? AppColors.neon : AppColors.neonDark,
+              color: theme.accentInk,
             ),
           ),
           const SizedBox(width: 12),
@@ -111,9 +109,7 @@ class TransactionItem extends StatelessWidget {
                   '${LocalDates.format(tx.dateTime, 'MMM d')} • '
                   '${tx.category} • ${tx.paymentMethod}',
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

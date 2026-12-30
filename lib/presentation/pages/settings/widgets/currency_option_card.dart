@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/currency_helper.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// One currency in the single-choice list on the currency screen.
 ///
@@ -61,9 +62,7 @@ class CurrencyOptionCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 color: selected
                     ? AppColors.neon.withValues(alpha: 0.08)
-                    : (isDark
-                          ? Colors.white.withValues(alpha: 0.02)
-                          : Colors.black.withValues(alpha: 0.02)),
+                    : (theme.ink.withValues(alpha: isDark ? 0.02 : 0.02)),
                 border: Border.all(
                   color: selected
                       ? AppColors.neon.withValues(alpha: 0.6)
@@ -83,9 +82,7 @@ class CurrencyOptionCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
-                            color: isDark
-                                ? Colors.white
-                                : AppColors.textOnLight,
+                            color: theme.colorScheme.onSurface,
                             letterSpacing: 0.5,
                           ),
                         ),
@@ -98,7 +95,7 @@ class CurrencyOptionCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white38 : Colors.black38,
+                            color: theme.inkFaint,
                             letterSpacing: 1,
                           ),
                         ),
@@ -139,8 +136,6 @@ class _SymbolTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Container(
       width: 32,
       height: 32,
@@ -148,9 +143,7 @@ class _SymbolTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected
             ? AppColors.neon
-            : (isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.black.withValues(alpha: 0.05)),
+            : Theme.of(context).ink.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(
@@ -162,7 +155,7 @@ class _SymbolTile extends StatelessWidget {
           fontWeight: FontWeight.w900,
           color: selected
               ? Colors.white
-              : (isDark ? Colors.white70 : Colors.black87),
+              : Theme.of(context).colorScheme.onSurface,
         ),
       ),
     );

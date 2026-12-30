@@ -31,9 +31,7 @@ class SettingSection extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              color: isDark
-                  ? AppColors.textOnDarkMuted
-                  : AppColors.textOnLightMuted,
+              color: theme.colorScheme.onSurfaceVariant,
               letterSpacing: 1.2,
             ),
           ),

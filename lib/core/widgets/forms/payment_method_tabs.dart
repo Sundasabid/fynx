@@ -24,12 +24,11 @@ class PaymentMethodTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : theme.colorScheme.surface,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: theme.dividerColor),
       ),
@@ -104,9 +103,7 @@ class _Tab extends StatelessWidget {
                     ? (isDark
                           ? AppColors.neon
                           : theme.textTheme.bodyLarge?.color)
-                    : (isDark
-                          ? AppColors.textOnDarkMuted
-                          : AppColors.textOnLightMuted),
+                    : theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),

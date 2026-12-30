@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../config/themes/app_colors.dart';
 import '../../../config/themes/app_dimens.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
@@ -16,7 +17,6 @@ class AppBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
@@ -26,11 +26,9 @@ class AppBottomNav extends StatelessWidget {
         currentIndex: currentIndex,
         onTap: onTap,
         type: BottomNavigationBarType.fixed,
-        backgroundColor: isDark ? AppColors.darkBg : Colors.white,
+        backgroundColor: theme.navSurface,
         selectedItemColor: AppColors.neon,
-        unselectedItemColor: isDark
-            ? AppColors.textOnDarkMuted
-            : AppColors.textOnLightMuted,
+        unselectedItemColor: theme.colorScheme.onSurfaceVariant,
         selectedIconTheme: const IconThemeData(size: AppIconSize.md),
         unselectedIconTheme: const IconThemeData(size: AppIconSize.md),
         elevation: 0,

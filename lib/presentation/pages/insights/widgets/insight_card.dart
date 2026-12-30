@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../domain/entities/insight.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 class InsightCard extends StatelessWidget {
   final InsightEntity insight;
@@ -22,7 +23,7 @@ class InsightCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkBorder : Colors.white,
+        color: Theme.of(context).cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: insight.priority == InsightPriority.high
@@ -76,9 +77,7 @@ class InsightCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white
-                                  : AppColors.textOnLight,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           if (insight.category != null)
@@ -101,9 +100,7 @@ class InsightCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
 

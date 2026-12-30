@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../config/themes/app_colors.dart';
 import '../../config/themes/app_dimens.dart';
 import 'penny_pressable.dart';
+import '../../config/themes/theme_surfaces.dart';
 
 /// Circular icon button — the one shape used for back buttons, close
 /// buttons, and any standalone icon action floating on a card/appbar.
@@ -23,8 +23,7 @@ class PennyIconCircleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final bg = isDark ? AppColors.darkSurface : Colors.white;
+    final bg = theme.fieldSurface;
     final border = theme.dividerColor;
 
     return PennyPressable(

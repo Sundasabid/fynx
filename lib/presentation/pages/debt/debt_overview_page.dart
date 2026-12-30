@@ -83,7 +83,6 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return BlocListener<DebtBloc, DebtState>(
       listenWhen: (previous, current) => previous.failure != current.failure,
@@ -107,7 +106,7 @@ class _DebtOverviewPageState extends State<DebtOverviewPage> {
               letterSpacing: 2,
               fontWeight: FontWeight.w900,
               fontSize: 14,
-              color: isDark ? Colors.white : Colors.black87,
+              color: theme.colorScheme.onSurface,
             ),
           ),
           centerTitle: true,

@@ -136,7 +136,7 @@ class _SubscriptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final onSurface = isDark ? Colors.white : AppColors.textOnLight;
+    final onSurface = theme.colorScheme.onSurface;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

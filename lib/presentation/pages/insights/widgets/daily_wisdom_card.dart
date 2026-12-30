@@ -27,7 +27,6 @@ class DailyWisdomCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,
@@ -86,7 +85,7 @@ class DailyWisdomCard extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontStyle: FontStyle.italic,
                 height: 1.5,
-                color: isDark ? Colors.white : AppColors.textOnLight,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           const SizedBox(height: AppSpacing.md),

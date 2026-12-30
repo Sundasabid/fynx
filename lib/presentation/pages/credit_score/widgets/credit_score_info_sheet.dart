@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Explains the methodology in one place instead of cluttering the main
 /// page — tap-to-reveal keeps the primary view calm and scannable.
@@ -37,7 +38,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     return Container(
       padding: EdgeInsets.only(
@@ -47,7 +48,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
         bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xxl,
       ),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: Theme.of(context).fieldSurface,
         // 28: intentional larger "hero" sheet radius, matches other bottom
         // sheets across the app (e.g. budget_planner_page, add_purchase_sheet).
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -79,20 +80,18 @@ class CreditScoreInfoSheet extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            for (final row in _rows) _methodRow(isDark, row.$1, row.$2, row.$3),
+            for (final row in _rows) _methodRow(theme, row.$1, row.$2, row.$3),
           ],
         ),
       ),
     );
   }
 
-  Widget _methodRow(bool isDark, String title, String weight, String desc) {
+  Widget _methodRow(ThemeData theme, String title, String weight, String desc) {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
       child: Row(
@@ -119,7 +118,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
-                    color: isDark ? Colors.white : AppColors.textOnLight,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -128,9 +127,7 @@ class CreditScoreInfoSheet extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.3,
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

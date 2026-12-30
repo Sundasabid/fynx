@@ -77,7 +77,7 @@ class AlertsButton extends StatelessWidget {
                     : Icons.notifications_none_rounded,
                 color: hasAlerts
                     ? AppColors.danger
-                    : (isDark ? Colors.white : AppColors.textOnLight),
+                    : theme.colorScheme.onSurface,
               ),
               onPressed: () => context.push(Routes.insights),
             ),

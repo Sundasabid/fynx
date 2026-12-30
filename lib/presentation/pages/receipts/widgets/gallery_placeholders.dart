@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import 'receipt_card.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Shown when the account has no receipts at all.
 ///
@@ -19,7 +20,6 @@ class GalleryEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Center(
       child: Padding(
@@ -57,9 +57,7 @@ class GalleryEmpty extends StatelessWidget {
               'physical receipts.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 24),
@@ -90,13 +88,12 @@ class GalleryLoadingGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     // The same shape the real tiles will have, so the grid does not jump
     // when the receipts arrive.
     final ratio = ReceiptCard.tileAspectRatio(context);
     final tile = DecoratedBox(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: Theme.of(context).fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
     );

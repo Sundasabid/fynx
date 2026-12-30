@@ -5,6 +5,7 @@ import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
 import '../../../../domain/entities/budget.dart';
 import '../../../widgets/account_currency.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// One category's budget: how much of it is gone, and a way to remove it.
 ///
@@ -28,15 +29,13 @@ class BudgetCategoryCard extends StatelessWidget {
         ? AppColors.danger
         : (budget.isApproaching ? AppColors.warning : AppColors.neon);
 
-    final muted = isDark
-        ? AppColors.textOnDarkMuted
-        : AppColors.textOnLightMuted;
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: theme.dividerColor),
       ),
@@ -95,7 +94,7 @@ class BudgetCategoryCard extends StatelessWidget {
                     TextSpan(
                       text: '${context.money(budget.spentMinor)} ',
                       style: TextStyle(
-                        color: isDark ? Colors.white : AppColors.textOnLight,
+                        color: theme.colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// A small all-caps caption over one field of the new-vault form.
 class VaultFieldLabel extends StatelessWidget {
@@ -11,15 +12,13 @@ class VaultFieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Text(
       text,
       style: TextStyle(
         fontSize: 10,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.2,
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.4),
+        color: Theme.of(context).ink.withValues(alpha: 0.4),
       ),
     );
   }
@@ -82,8 +81,6 @@ class VaultNameField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return TextFormField(
       controller: controller,
       textCapitalization: TextCapitalization.words,
@@ -94,7 +91,7 @@ class VaultNameField extends StatelessWidget {
       style: TextStyle(
         fontWeight: FontWeight.bold,
         fontSize: 18,
-        color: isDark ? Colors.white : Colors.black,
+        color: Theme.of(context).ink,
       ),
       validator: (value) => Validators.name(value, label: 'A vault name'),
       decoration: const InputDecoration(

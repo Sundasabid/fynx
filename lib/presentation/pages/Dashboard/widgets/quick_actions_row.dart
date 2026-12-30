@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes.dart';
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// The horizontal strip of shortcuts under the spend card.
 ///
@@ -110,9 +111,7 @@ class _QuickActionTileState extends State<QuickActionTile> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark
-        ? AppColors.textOnDarkMuted
-        : AppColors.textOnLightMuted;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
@@ -134,12 +133,10 @@ class _QuickActionTileState extends State<QuickActionTile> {
                   width: 68,
                   height: 68,
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : Colors.white,
+                    color: Theme.of(context).fieldSurface,
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: isDark
-                          ? AppColors.darkBorder
-                          : AppColors.lightBorder,
+                      color: Theme.of(context).dividerColor,
                       width: isDark ? 1 : 1.5,
                     ),
                     boxShadow: [

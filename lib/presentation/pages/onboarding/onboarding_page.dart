@@ -136,9 +136,7 @@ class _OnboardingPageState extends State<OnboardingPage>
                       'Your personal finance co-pilot, built for how you actually spend.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: isDark
-                            ? AppColors.textOnDarkMuted
-                            : AppColors.textOnLightMuted,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -182,7 +180,6 @@ class _HighlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -217,9 +214,7 @@ class _HighlightCard extends StatelessWidget {
                 Text(
                   description,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../config/themes/app_colors.dart';
 import '../../../../core/utils/contact_helper.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// How the address book read went.
 enum ContactsStatus { loading, ready, refused }
@@ -72,10 +73,7 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final faint = (isDark ? Colors.white : Colors.black).withValues(
-      alpha: 0.05,
-    );
+    final faint = Theme.of(context).ink.withValues(alpha: 0.05);
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(20),
       borderSide: BorderSide(color: color),
@@ -85,7 +83,7 @@ class _SearchField extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       onTap: onTap,
-      style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
       decoration: InputDecoration(
         labelText: 'Search phone contacts',
         prefixIcon: const Icon(Icons.search, color: AppColors.neon),
@@ -112,8 +110,6 @@ class _ContactResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     // A Material, not a coloured Container: a ListTile paints its ripple on
     // the nearest Material ancestor, so a background in between hides it —
     // and tapping a contact is the whole point of this list. Flutter says so
@@ -122,7 +118,7 @@ class _ContactResults extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Material(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+        color: Theme.of(context).ink.withValues(alpha: 0.03),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
@@ -154,12 +150,13 @@ class _ContactResults extends StatelessWidget {
                 return ListTile(
                   leading: CircleAvatar(
                     radius: 18,
-                    backgroundColor: (isDark ? Colors.white : Colors.black)
-                        .withValues(alpha: 0.05),
+                    backgroundColor: Theme.of(
+                      context,
+                    ).ink.withValues(alpha: 0.05),
                     child: Text(
                       ContactHelper.initialOf(contact),
                       style: TextStyle(
-                        color: isDark ? Colors.white70 : Colors.black54,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),
@@ -167,16 +164,14 @@ class _ContactResults extends StatelessWidget {
                   title: Text(
                     ContactHelper.nameOf(contact),
                     style: TextStyle(
-                      color: isDark ? Colors.white : Colors.black87,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 14,
                     ),
                   ),
                   subtitle: Text(
                     ContactHelper.phoneOf(contact) ?? 'No number',
                     style: TextStyle(
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.38,
-                      ),
+                      color: Theme.of(context).ink.withValues(alpha: 0.38),
                       fontSize: 11,
                     ),
                   ),
@@ -199,13 +194,12 @@ class _SelectedContact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final phone = ContactHelper.phoneOf(contact);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        color: Theme.of(context).ink.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.neon.withValues(alpha: 0.2)),
       ),
@@ -226,7 +220,7 @@ class _SelectedContact extends StatelessWidget {
                 Text(
                   ContactHelper.nameOf(contact),
                   style: TextStyle(
-                    color: isDark ? Colors.white : Colors.black87,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -234,9 +228,7 @@ class _SelectedContact extends StatelessWidget {
                   Text(
                     phone,
                     style: TextStyle(
-                      color: (isDark ? Colors.white : Colors.black).withValues(
-                        alpha: 0.38,
-                      ),
+                      color: Theme.of(context).ink.withValues(alpha: 0.38),
                       fontSize: 12,
                     ),
                   ),
@@ -270,13 +262,12 @@ class ContactsRefusedNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        color: theme.ink.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(

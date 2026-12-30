@@ -60,8 +60,7 @@ class SettingTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color:
-                  textColor ?? (isDark ? Colors.white : AppColors.textOnLight),
+              color: textColor ?? theme.colorScheme.onSurface,
             ),
           ),
           if (subtitle != null) ...[
@@ -70,9 +69,7 @@ class SettingTile extends StatelessWidget {
               subtitle!,
               style: TextStyle(
                 fontSize: 12,
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
+                color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
               ),
             ),

@@ -8,6 +8,7 @@ import '../../../../core/widgets/penny_primary_button.dart';
 import '../../../bloc/credit_score/credit_score_bloc.dart';
 import '../../../bloc/credit_score/credit_score_event.dart';
 import '../../../bloc/credit_score/credit_score_state.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Explicit, opt-in consent step before anything is shared with a lending
 /// partner. Nothing leaves the device until the user ticks the box and taps
@@ -55,7 +56,7 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
             bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xxl,
           ),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
+            color: Theme.of(context).fieldSurface,
             // 28: intentional larger "hero" sheet radius, matches other bottom
             // sheets across the app (e.g. budget_planner_page, add_purchase_sheet).
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -87,9 +88,7 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.4,
-                    color: isDark
-                        ? AppColors.textOnDarkMuted
-                        : AppColors.textOnLightMuted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -129,9 +128,7 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
                               'I agree to share the above with a Penny lending partner for a loan offer.',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: isDark
-                                    ? Colors.white
-                                    : AppColors.textOnLight,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                           ),
@@ -182,9 +179,7 @@ class _LenderReferralSheetState extends State<LenderReferralSheet> {
               text,
               style: TextStyle(
                 fontSize: 13,
-                color: isDark
-                    ? AppColors.textOnDarkMuted
-                    : AppColors.textOnLightMuted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

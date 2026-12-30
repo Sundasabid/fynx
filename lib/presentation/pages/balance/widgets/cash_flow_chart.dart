@@ -5,6 +5,7 @@ import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../core/money/money.dart';
 import '../../../../core/utils/local_dates.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// Seven days of net cash flow, one bar a day.
 class CashFlowChart extends StatelessWidget {
@@ -15,7 +16,6 @@ class CashFlowChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final dates = dailyFlowMinor.keys.toList()..sort();
 
     final bars = <BarChartGroupData>[
@@ -24,7 +24,7 @@ class CashFlowChart extends StatelessWidget {
           x: index,
           barRods: [
             // The bar's height is a measurement, not an amount: major units.
-            _rod((dailyFlowMinor[date] ?? 0).asMajorDouble, isDark: isDark),
+            _rod((dailyFlowMinor[date] ?? 0).asMajorDouble, theme: theme),
           ],
         ),
     ];
@@ -38,7 +38,7 @@ class CashFlowChart extends StatelessWidget {
       height: 200,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.dividerColor),
       ),
@@ -67,7 +67,7 @@ class CashFlowChart extends StatelessWidget {
                     child: Text(
                       LocalDates.format(dates[index], 'E')[0],
                       style: TextStyle(
-                        color: isDark ? Colors.white38 : Colors.black38,
+                        color: theme.inkFaint,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -82,7 +82,7 @@ class CashFlowChart extends StatelessWidget {
     );
   }
 
-  BarChartRodData _rod(double amount, {required bool isDark}) {
+  BarChartRodData _rod(double amount, {required ThemeData theme}) {
     return BarChartRodData(
       toY: amount,
       color: amount >= 0 ? AppColors.neon : Colors.redAccent,
@@ -91,9 +91,7 @@ class CashFlowChart extends StatelessWidget {
       backDrawRodData: BackgroundBarChartRodData(
         show: true,
         toY: amount.abs() * 1.2,
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.black.withValues(alpha: 0.05),
+        color: theme.ink.withValues(alpha: 0.05),
       ),
     );
   }

@@ -8,6 +8,8 @@ import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/category_icons.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import 'package:uuid/uuid.dart';
+import '../../../config/themes/theme_surfaces.dart';
+import '../../../core/widgets/feedback/screen_state_views.dart';
 
 class CategoryManagementPage extends StatelessWidget {
   final CategoryType type;
@@ -21,7 +23,6 @@ class CategoryManagementPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -43,7 +44,7 @@ class CategoryManagementPage extends StatelessWidget {
                 IconButton(
                   icon: Icon(
                     Icons.restart_alt_rounded,
-                    color: isDark ? Colors.white : AppColors.textOnLight,
+                    color: theme.colorScheme.onSurface,
                   ),
                   tooltip: 'Reset to Defaults',
                   onPressed: () {
@@ -83,11 +84,16 @@ class CategoryManagementPage extends StatelessWidget {
       body: BlocBuilder<CategoryBloc, CategoryState>(
         builder: (context, state) {
           if (state.status == CategoryStatus.loading) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoadingView(label: 'Loading categories');
           }
           if (state.status == CategoryStatus.error) {
-            return Center(
-              child: Text(state.errorMessage ?? 'Something went wrong.'),
+            // A failed load used to be a line of text with no way out of
+            // it: no Retry, and nothing a screen reader called an error
+            // (audit H8).
+            return AppErrorView(
+              message: state.errorMessage ?? 'Something went wrong.',
+              onRetry: () =>
+                  context.read<CategoryBloc>().add(LoadCategoriesRequested()),
             );
           }
 
@@ -96,11 +102,10 @@ class CategoryManagementPage extends StatelessWidget {
               .toList();
 
           if (categories.isEmpty) {
-            return Center(
-              child: Text(
-                "No categories found.",
-                style: theme.textTheme.bodyLarge,
-              ),
+            return const AppEmptyView(
+              icon: Icons.category_outlined,
+              title: 'No categories found.',
+              message: 'Add one and it will be offered on every new entry.',
             );
           }
 
@@ -120,13 +125,9 @@ class CategoryManagementPage extends StatelessWidget {
 
               return Container(
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : Colors.white,
+                  color: theme.fieldSurface,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : AppColors.lightBorder,
-                  ),
+                  border: Border.all(color: theme.dividerColor),
                 ),
                 child: ListTile(
                   leading: Container(
@@ -204,51 +205,88 @@ class CategoryManagementPage extends StatelessWidget {
     );
   }
 
-  void _showAddCategoryDialog(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    showDialog(
+  Future<void> _showAddCategoryDialog(BuildContext context) async {
+    final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("New Category"),
-        content: TextField(
-          controller: nameCtrl,
-          decoration: const InputDecoration(
-            labelText: "Category Name",
-            hintText: "e.g. Gym, Pets, Subscriptions",
-          ),
-          autofocus: true,
+      builder: (ctx) => const _AddCategoryDialog(),
+    );
+    if (name == null || !context.mounted) return;
+
+    context.read<CategoryBloc>().add(
+      AddCategoryRequested(
+        CategoryEntity(
+          // A device-side UUID, so an id made offline can never collide
+          // with another device's (audit M5).
+          id: const Uuid().v4(),
+          name: name,
+          iconCodePoint: '0xe5cd',
+          // Blue for an expense, green for income.
+          colorHex: type == CategoryType.expense ? '0xFF2196F3' : '0xFF4CAF50',
+          type: type,
+          isDefault: false,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = nameCtrl.text.trim();
-              if (name.isNotEmpty) {
-                final newCat = CategoryEntity(
-                  // A device-side UUID, so an id made offline can never
-                  // collide with another device's (audit M5).
-                  id: const Uuid().v4(),
-                  name: name,
-                  iconCodePoint: '0xe5cd', // Specific icon or default
-                  colorHex: type == CategoryType.expense
-                      ? '0xFF2196F3'
-                      : '0xFF4CAF50', // blue for expense, green for income
-                  type: type,
-                  isDefault: false,
-                );
-                context.read<CategoryBloc>().add(AddCategoryRequested(newCat));
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text("Add"),
-          ),
-        ],
       ),
-      // The controller outlives the dialog's own widget, so it is disposed
-      // when the route closes rather than leaking (audit M2).
-    ).whenComplete(nameCtrl.dispose);
+    );
+  }
+}
+
+/// Asks for the new category's name.
+///
+/// A widget of its own because the field's controller has to outlive the
+/// builder and be disposed with the route: disposing it from the dialog's
+/// `whenComplete` tore it down while the exit animation was still reading
+/// it (audit M2, H8).
+class _AddCategoryDialog extends StatefulWidget {
+  const _AddCategoryDialog();
+
+  @override
+  State<_AddCategoryDialog> createState() => _AddCategoryDialogState();
+}
+
+class _AddCategoryDialogState extends State<_AddCategoryDialog> {
+  final TextEditingController _nameCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New Category'),
+      content: TextField(
+        controller: _nameCtrl,
+        decoration: const InputDecoration(
+          labelText: 'Category Name',
+          hintText: 'e.g. Gym, Pets, Subscriptions',
+        ),
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        // Dead while the name is empty, rather than silently doing
+        // nothing when tapped.
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _nameCtrl,
+          builder: (_, value, _) => ElevatedButton(
+            onPressed: value.text.trim().isEmpty ? null : _submit,
+            child: const Text('Add'),
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -114,6 +114,7 @@ class _SmsHistoryPageState extends State<SmsHistoryPage> {
       floatingActionButton: FloatingActionButton(
         onPressed: _openAddPage,
         backgroundColor: AppColors.neon,
+        tooltip: 'Paste a bank SMS',
         child: const Icon(Icons.add, color: Colors.white),
       ),
       body: SafeArea(

@@ -144,7 +144,6 @@ class PreferencesSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return SettingSection(
       title: 'PREFERENCES',
@@ -169,7 +168,7 @@ class PreferencesSection extends StatelessWidget {
           trailing: Text(
             currency,
             style: TextStyle(
-              color: isDark ? AppColors.neon : theme.primaryColor,
+              color: theme.colorScheme.primary,
               fontWeight: FontWeight.bold,
             ),
           ),

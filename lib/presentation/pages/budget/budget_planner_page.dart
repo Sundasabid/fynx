@@ -16,6 +16,7 @@ import 'widgets/add_budget_button.dart';
 import 'widgets/add_budget_sheet.dart';
 import 'widgets/budget_category_card.dart';
 import 'widgets/budget_summary_card.dart';
+import '../../../config/themes/theme_surfaces.dart';
 
 class BudgetPlannerPage extends StatefulWidget {
   const BudgetPlannerPage({super.key});
@@ -157,7 +158,7 @@ class _MonthChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : AppColors.neonTint,
+        color: Theme.of(context).selectedSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isDark
@@ -168,7 +169,7 @@ class _MonthChip extends StatelessWidget {
       child: Text(
         _months[DateTime.now().month - 1],
         style: TextStyle(
-          color: isDark ? AppColors.textOnDark : AppColors.textOnLight,
+          color: Theme.of(context).colorScheme.onSurface,
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),

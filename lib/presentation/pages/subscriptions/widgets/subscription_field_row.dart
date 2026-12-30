@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../config/themes/app_colors.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// One labelled row of the Radar form: icon, label above, control below.
 ///
@@ -20,8 +21,6 @@ class SubscriptionFieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -47,9 +46,7 @@ class SubscriptionFieldRow extends StatelessWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
-                    color: (isDark ? Colors.white : Colors.black).withValues(
-                      alpha: 0.4,
-                    ),
+                    color: Theme.of(context).ink.withValues(alpha: 0.4),
                   ),
                 ),
                 child,

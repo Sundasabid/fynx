@@ -8,6 +8,7 @@ import '../../../../core/utils/local_dates.dart';
 import '../../../../domain/entities/receipt.dart';
 import '../../../widgets/receipts/receipt_photo.dart';
 import '../../../widgets/account_currency.dart';
+import '../../../../config/themes/theme_surfaces.dart';
 
 /// One receipt in the gallery grid: its photo, who it was with, and what it
 /// came to.
@@ -33,11 +34,10 @@ class ReceiptCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: theme.dividerColor),
       ),
@@ -96,9 +96,7 @@ class ReceiptCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? AppColors.textOnDarkMuted
-                            : AppColors.textOnLightMuted,
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

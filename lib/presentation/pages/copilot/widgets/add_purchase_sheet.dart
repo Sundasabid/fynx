@@ -40,7 +40,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: theme.fieldSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SingleChildScrollView(
@@ -127,11 +127,7 @@ class _AddPurchaseSheetState extends State<AddPurchaseSheet> {
                 decoration: BoxDecoration(
                   color: theme.cardSurface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.darkBorder
-                        : AppColors.lightBorder,
-                  ),
+                  border: Border.all(color: theme.dividerColor),
                 ),
                 child: Row(
                   children: [
