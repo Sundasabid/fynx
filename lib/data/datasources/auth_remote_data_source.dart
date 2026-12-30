@@ -13,10 +13,23 @@ import '../models/user_dto.dart';
 /// the pair and pushes the profile, sign-out clears it and pushes null, and
 /// every `/me` write pushes the profile the endpoint returned.
 class AuthRemoteDataSource {
-  AuthRemoteDataSource({required this._client, required this._tokens});
+  AuthRemoteDataSource({
+    required this._client,
+    required this._tokens,
+    this.onSignedOut,
+  });
 
   final ApiClient _client;
   final TokenStore _tokens;
+
+  /// Run whenever the session ends, by any route: sign-out, "log out of all
+  /// devices", or a refresh the server refused.
+  ///
+  /// It is here rather than in three call sites because [_push] is already
+  /// the one place that decides the session is over. What it does is wired
+  /// in `di.dart`: cached personal data has to go with the account it
+  /// belongs to (CLAUDE.md §4).
+  final void Function()? onSignedOut;
 
   /// Null means signed out. Broadcast, because the router, the settings
   /// screen and the dashboard all watch it.
@@ -206,9 +219,13 @@ class AuthRemoteDataSource {
       _client.get<UserDto>('/me', fromData: _profile);
 
   UserDto? _push(UserDto? dto) {
+    final wasSignedIn = _latest != null;
     _latest = dto;
     _hasEmitted = true;
     if (!_profiles.isClosed) _profiles.add(dto);
+    // Only on the way out, not on the null pushed at launch when there was
+    // no stored session.
+    if (dto == null && wasSignedIn) onSignedOut?.call();
     return dto;
   }
 

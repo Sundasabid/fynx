@@ -31,11 +31,20 @@ void main() {
   late AuthRemoteDataSource remote;
   late AuthRepository repository;
 
+  /// How many times the data source said the session had ended. `di.dart`
+  /// hangs the clearing of cached personal data off this.
+  late int signedOutCalls;
+
   void serve(ApiReply Function(RequestOptions options) reply) {
     server = FakeApiServer(reply);
     storage = _MemoryStore();
     tokens = TokenStore(storage: storage);
-    remote = AuthRemoteDataSource(client: server.client, tokens: tokens);
+    signedOutCalls = 0;
+    remote = AuthRemoteDataSource(
+      client: server.client,
+      tokens: tokens,
+      onSignedOut: () => signedOutCalls += 1,
+    );
     repository = ApiAuthRepository(remote);
   }
 
@@ -259,6 +268,60 @@ void main() {
 
       expect(storage.values, isEmpty);
       expect(tokens.hasSession, isFalse);
+    });
+
+    test('says the session ended, whichever way it ended', () async {
+      serveSignIn();
+      await repository.signIn(email: 'someone@example.com', password: 'pw');
+      expect(signedOutCalls, 0);
+
+      await repository.signOut();
+
+      // One hook, so cached personal data — receipt photos, among others —
+      // goes with the account (CLAUDE.md §4).
+      expect(signedOutCalls, 1);
+    });
+
+    test('and says it for revoke-all too', () async {
+      serveSignIn();
+      await repository.signIn(email: 'someone@example.com', password: 'pw');
+
+      await repository.revokeAllSessions();
+
+      expect(signedOutCalls, 1);
+    });
+
+    test('and for a refresh the server refused', () async {
+      serveSignIn();
+      await repository.signIn(email: 'someone@example.com', password: 'pw');
+
+      // What the auth interceptor calls when a refresh comes back refused.
+      remote.markSignedOut();
+
+      expect(signedOutCalls, 1);
+    });
+
+    test('once, not on every later push of the same nothing', () async {
+      serveSignIn();
+      await repository.signIn(email: 'someone@example.com', password: 'pw');
+
+      await repository.signOut();
+      remote.markSignedOut();
+      remote.markSignedOut();
+
+      // Only the way out fires it. A signed-out session pushed again is not
+      // a second sign-out.
+      expect(signedOutCalls, 1);
+    });
+
+    test('not for the null pushed at launch with no stored session', () async {
+      serve((_) => FakeApiServer.ok(profile()));
+
+      await remote.restoreSession();
+
+      // Nothing to clear, and nobody signed out: an app opened fresh would
+      // otherwise run the logout work on every cold start.
+      expect(signedOutCalls, 0);
     });
   });
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:penny/core/error/failures.dart';
 import 'package:penny/core/error/result.dart';
 import 'package:penny/core/pagination/paginated.dart';
+import 'package:penny/data/datasources/receipt_image_cache.dart';
 import 'package:penny/data/datasources/receipt_remote_data_source.dart';
 import 'package:penny/data/repositories/api_receipt_repository.dart';
 import 'package:penny/domain/entities/receipt.dart';
@@ -154,6 +155,60 @@ void main() {
       );
 
       expect(failure, isA<NotFoundFailure>());
+    });
+
+    test('is fetched once, however many screens ask for it', () async {
+      // One reply, two reads. The gallery's thumbnail and the detail
+      // screen's hero image are the same picture; the second used to be a
+      // second download because the cache lived in the widget, so each
+      // screen's own ReceiptPhoto state started empty (audit H11).
+      final r = repo([
+        FakeApiServer.bytes(const [1, 2, 3, 4]),
+      ]);
+
+      final first = _value(await r.readReceiptImage('receipts/images/a.jpg'));
+      final second = _value(await r.readReceiptImage('receipts/images/a.jpg'));
+
+      expect(first, [1, 2, 3, 4]);
+      expect(second, [1, 2, 3, 4]);
+      expect(server.calls, hasLength(1));
+    });
+
+    test('a failed read is not remembered as an answer', () async {
+      final r = repo([
+        FakeApiServer.fail(503),
+        FakeApiServer.bytes(const [9, 9]),
+      ]);
+
+      expect(
+        _failure(await r.readReceiptImage('receipts/images/a.jpg')),
+        isA<ServerFailure>(),
+      );
+      // Pulling down to refresh after the server came back has to try again,
+      // so only bytes are cached, never a failure.
+      expect(_value(await r.readReceiptImage('receipts/images/a.jpg')), [9, 9]);
+      expect(server.calls, hasLength(2));
+    });
+
+    test('one account\'s photos are not served to the next', () async {
+      final cache = ReceiptImageCache();
+      server = FakeApiServer.replying([
+        FakeApiServer.bytes(const [1, 2, 3, 4]),
+        FakeApiServer.bytes(const [5, 6, 7, 8]),
+      ]);
+      final r = ApiReceiptRepository(
+        ReceiptRemoteDataSource(server.client),
+        images: cache,
+      );
+
+      _value(await r.readReceiptImage('receipts/images/a.jpg'));
+      // What di.dart does when the session ends: a receipt photo is a record
+      // of what someone bought (CLAUDE.md §4).
+      cache.clear();
+      final after = _value(await r.readReceiptImage('receipts/images/a.jpg'));
+
+      expect(after, [5, 6, 7, 8]);
+      expect(server.calls, hasLength(2));
     });
   });
 

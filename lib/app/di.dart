@@ -11,6 +11,7 @@ import '../data/datasources/chat_remote_data_source.dart';
 import '../data/datasources/copilot_remote_data_source.dart';
 import '../data/datasources/credit_score_remote_data_source.dart';
 import '../data/datasources/forwarded_sms_remote_data_source.dart';
+import '../data/datasources/receipt_image_cache.dart';
 import '../data/datasources/receipt_remote_data_source.dart';
 import '../data/datasources/transaction_remote_data_source.dart';
 import '../data/repositories/api_auth_repository.dart';
@@ -95,8 +96,14 @@ void registerDependencies({
 
   // ---- Data sources -----------------------------------------------------
   di.registerLazySingleton<AuthRemoteDataSource>(
-    () =>
-        AuthRemoteDataSource(client: di<ApiClient>(), tokens: di<TokenStore>()),
+    () => AuthRemoteDataSource(
+      client: di<ApiClient>(),
+      tokens: di<TokenStore>(),
+      // Whichever way the session ends, the photos of what this person
+      // bought must not be left in memory for the next account to open on
+      // the same phone (CLAUDE.md §4).
+      onSignedOut: () => di<ReceiptImageCache>().clear(),
+    ),
   );
   di.registerLazySingleton<TransactionRemoteDataSource>(
     () => TransactionRemoteDataSource(di<ApiClient>()),
@@ -110,6 +117,10 @@ void registerDependencies({
   di.registerLazySingleton<ReceiptRemoteDataSource>(
     () => ReceiptRemoteDataSource(di<ApiClient>()),
   );
+  // One cache for every screen that shows a receipt photo. A singleton
+  // because that is the whole point: the gallery fetches a thumbnail and the
+  // detail screen reuses it.
+  di.registerLazySingleton<ReceiptImageCache>(() => ReceiptImageCache());
   di.registerLazySingleton<ForwardedSmsRemoteDataSource>(
     () => ForwardedSmsRemoteDataSource(di<ApiClient>()),
   );
@@ -137,7 +148,10 @@ void registerDependencies({
     () => ApiCategoryRepository(di<CategoryRemoteDataSource>()),
   );
   di.registerLazySingleton<ReceiptRepository>(
-    () => ApiReceiptRepository(di<ReceiptRemoteDataSource>()),
+    () => ApiReceiptRepository(
+      di<ReceiptRemoteDataSource>(),
+      images: di<ReceiptImageCache>(),
+    ),
   );
   di.registerLazySingleton<ForwardedSmsRepository>(
     () => ApiForwardedSmsRepository(di<ForwardedSmsRemoteDataSource>()),
