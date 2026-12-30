@@ -41,6 +41,42 @@ class InsightLoaded extends InsightState {
   List<InsightEntity> get visibleInsights =>
       insights.where((i) => !dismissedIds.contains(i.id)).toList();
 
+  /// The velocity reading, which the screen draws as a meter of its own
+  /// rather than as a card in the feed.
+  InsightEntity? get velocity {
+    for (final insight in visibleInsights) {
+      if (insight.type == InsightType.velocity) return insight;
+    }
+    return null;
+  }
+
+  /// The feed, worst first: alerts above everything, then newest.
+  ///
+  /// A getter on the state rather than a sort inside `build`, which ran
+  /// again every time any budget changed (audit H36, CLAUDE.md §1).
+  List<InsightEntity> get feed {
+    final ordered = [
+      for (final insight in visibleInsights)
+        if (insight.type != InsightType.velocity) insight,
+    ];
+
+    ordered.sort((a, b) {
+      final aIsAlert = a.priority == InsightPriority.high;
+      final bIsAlert = b.priority == InsightPriority.high;
+      if (aIsAlert != bIsAlert) return aIsAlert ? -1 : 1;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return ordered;
+  }
+
+  /// Whether anything in the feed needs attention now.
+  bool get hasAlerts {
+    for (final insight in visibleInsights) {
+      if (insight.priority == InsightPriority.high) return true;
+    }
+    return false;
+  }
+
   @override
   List<Object?> get props => [
     insights,

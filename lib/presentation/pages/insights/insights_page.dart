@@ -7,20 +7,14 @@ import '../../../core/widgets/feedback/screen_state_views.dart';
 import '../../../core/widgets/penny_icon_button.dart';
 import '../../../domain/entities/insight.dart';
 import '../../../domain/entities/transaction.dart';
-import '../../bloc/budget/budget_bloc.dart';
 import '../../bloc/insight/insight_bloc.dart';
 import '../../bloc/insight/insight_event.dart';
 import '../../bloc/insight/insight_state.dart';
 import '../../bloc/transaction_bloc.dart';
 import '../../bloc/transaction_event.dart';
 import '../../bloc/transaction_state.dart';
-import 'widgets/coach_note_card.dart';
-import 'widgets/daily_wisdom_card.dart';
 import 'widgets/insight_card.dart';
-import 'widgets/prediction_card.dart';
-import 'widgets/safe_to_spend_widget.dart';
-import 'widgets/spending_pulse.dart';
-import 'widgets/velocity_meter.dart';
+import 'widgets/insight_feed_header.dart';
 
 class InsightsPage extends StatefulWidget {
   const InsightsPage({super.key});
@@ -138,122 +132,34 @@ class _InsightFeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final budgets = context.watch<BudgetBloc>().state.budgets;
-    final allInsights = state.visibleInsights;
-
-    final velocity = allInsights
-        .where((i) => i.type == InsightType.velocity)
-        .firstOrNull;
-
-    // One list of everything but the velocity meter, worst first.
-    final displayInsights =
-        allInsights.where((i) => i.type != InsightType.velocity).toList()
-          ..sort((a, b) {
-            if (a.priority == InsightPriority.high &&
-                b.priority != InsightPriority.high) {
-              return -1;
-            }
-            if (a.priority != InsightPriority.high &&
-                b.priority == InsightPriority.high) {
-              return 1;
-            }
-            return b.createdAt.compareTo(a.createdAt);
-          });
-
-    final hasAlerts = displayInsights.any(
-      (i) => i.priority == InsightPriority.high,
-    );
-
     // Header cards plus a built feed, so insight cards are created as they
-    // scroll into view (audit H6).
+    // scroll into view (audit H6). The ordering is a getter on the state,
+    // not a sort in here.
+    final feed = state.feed;
+
     return CustomScrollView(
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
           sliver: SliverToBoxAdapter(
-            child: Column(
-              // ListView stretched its children; a Column must be told to.
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (state.dailyTip != null || state.isAiLoading) ...[
-                  DailyWisdomCard(
-                    tip: state.dailyTip,
-                    isLoading: state.isAiLoading,
-                  ),
-                  const SizedBox(height: 24),
-                ],
-                // Expanded and Flexible rather than spaceBetween: at a
-                // large system font the status words and the button together
-                // are wider than the screen, and each needs a ceiling before
-                // its own text will wrap (audit M12).
-                Row(
-                  children: [
-                    Expanded(child: SpendingPulse(needsAttention: hasAlerts)),
-                    if (hasAlerts)
-                      Flexible(
-                        child: TextButton(
-                          onPressed: () => context.read<InsightBloc>().add(
-                            const ClearAllAlertsRequested(),
-                          ),
-                          style: TextButton.styleFrom(
-                            // A tap target of its own, at least 48 high
-                            // (CLAUDE.md §11).
-                            minimumSize: const Size(48, 48),
-                          ),
-                          child: Text(
-                            'Clear Alerts',
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                              color: theme.colorScheme.error,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                CoachNoteCard(
-                  note: state.aiCoachNote,
-                  isLoading: state.isAiLoading,
-                ),
-                const SizedBox(height: 32),
-                if (velocity != null) ...[
-                  VelocityMeter(
-                    timeRatio:
-                        velocity.metadata['time_ratio'] as double? ?? 0.5,
-                    spendRatio:
-                        velocity.metadata['spend_ratio'] as double? ?? 0.5,
-                  ),
-                  const SizedBox(height: 32),
-                ],
-                PredictionCard(transactions: transactions),
-                const SizedBox(height: 16),
-                SafeToSpendWidget(budgets: budgets),
-                const SizedBox(height: 32),
-                Text(
-                  'SMART ANALYSIS FEED',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                    color: Colors.grey,
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+            child: InsightFeedHeader(
+              dailyTip: state.dailyTip,
+              coachNote: state.aiCoachNote,
+              isAiLoading: state.isAiLoading,
+              hasAlerts: state.hasAlerts,
+              velocity: state.velocity,
+              transactions: transactions,
             ),
           ),
         ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
-          sliver: displayInsights.isEmpty
+          sliver: feed.isEmpty
               ? const SliverToBoxAdapter(child: _NothingToFlag())
               : SliverList.builder(
-                  itemCount: displayInsights.length,
+                  itemCount: feed.length,
                   itemBuilder: (context, index) {
-                    final insight = displayInsights[index];
+                    final insight = feed[index];
                     return KeyedSubtree(
                       key: ValueKey<String>(insight.id),
                       child: InsightCard(
