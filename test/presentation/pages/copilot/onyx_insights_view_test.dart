@@ -180,6 +180,31 @@ void main() {
       expect(find.text('Premium Tee'), findsOneWidget);
       expect(find.text('Glass Theme'), findsOneWidget);
     });
+
+    testWidgets('promises no rupee figure it cannot pay (audit H21)', (
+      tester,
+    ) async {
+      await pump(tester, size: const Size(390, 2000));
+
+      // The old subtitle read "Convert to 5,000 PKR" under a neon pill, with
+      // no redemption anywhere in the app or the backend.
+      expect(find.textContaining('PKR'), findsNothing);
+      expect(find.textContaining('5,000'), findsNothing);
+    });
+
+    testWidgets('says plainly that redeeming is not open yet (audit H21)', (
+      tester,
+    ) async {
+      await pump(tester, size: const Size(390, 2000));
+
+      expect(
+        find.text(
+          'Redeeming is not open yet. Your Onyx keeps adding up until it is.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('SOON'), findsNWidgets(3));
+    });
   });
 
   group('the layout', () {
