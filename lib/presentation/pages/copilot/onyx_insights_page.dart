@@ -10,6 +10,7 @@ import '../../bloc/transaction_state.dart';
 import '../../../domain/entities/transaction.dart';
 import '../../../config/themes/app_colors.dart';
 import '../../../core/utils/local_dates.dart';
+import '../../../domain/entities/onyx_level.dart';
 
 /// Builds a [CopilotBloc] for one screen.
 ///
@@ -139,13 +140,9 @@ class _OnyxInsightsView extends StatelessWidget {
   }
 
   Widget _buildBalanceCard(int points) {
-    final level = (points / 500).floor() + 1;
-    final progress = (points % 500) / 500;
-    final String levelName = level >= 10
-        ? "FINANCIAL LEGEND"
-        : level >= 5
-        ? "VISIONARY"
-        : "STRATEGIST";
+    // The Challenge Hub card shows the same rank off the same total, so
+    // the rule lives in one place rather than in each screen (audit H16).
+    final level = OnyxLevel(points);
 
     return Container(
       margin: const EdgeInsets.all(20),
@@ -200,10 +197,10 @@ class _OnyxInsightsView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          _buildProgressBar(progress),
+          _buildProgressBar(level.progress),
           const SizedBox(height: 12),
           Text(
-            "LVL $level: $levelName",
+            'LVL ${level.number}: ${level.name}',
             style: const TextStyle(
               color: AppColors.neon,
               fontSize: 10,
