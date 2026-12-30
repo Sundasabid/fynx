@@ -24,6 +24,8 @@ import '../data/repositories/api_credit_score_repository.dart';
 import '../data/repositories/api_debt_repository.dart';
 import '../data/repositories/api_forwarded_sms_repository.dart';
 import '../data/services/sms_approval_service.dart';
+import '../data/datasources/voice_remote_data_source.dart';
+import '../data/services/voice_extraction_service.dart';
 import '../data/services/sms_capture_switch.dart';
 import '../data/repositories/api_receipt_repository.dart';
 import '../data/repositories/api_subscription_repository.dart';
@@ -170,6 +172,11 @@ void registerDependencies({
   // Carries out the Approve and Delete answers tapped on a capture
   // notification. The tap itself lands in a background isolate that has no
   // session, so it only queues the answer; this applies it (audit M14).
+  // Built here rather than in the voice screen's State, which is where it
+  // used to be constructed, API client and all (audit H20, CLAUDE.md §2).
+  di.registerLazySingleton<VoiceExtractionService>(
+    () => VoiceExtractionService(VoiceRemoteDataSource(di<ApiClient>())),
+  );
   di.registerLazySingleton<SmsApprovalService>(
     () => SmsApprovalService(
       smsRepository: di<ForwardedSmsRepository>(),

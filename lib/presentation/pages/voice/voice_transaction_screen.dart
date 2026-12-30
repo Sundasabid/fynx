@@ -2,106 +2,157 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
-import 'package:go_router/go_router.dart';
 import '../../../app/di.dart';
-import '../../../config/themes/app_colors.dart';
-import '../../../config/themes/theme_surfaces.dart';
 import '../../../core/error/result.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
-import '../../../data/datasources/voice_remote_data_source.dart';
 import '../../../data/services/voice_extraction_service.dart';
+import 'widgets/record_button.dart';
+import 'widgets/voice_instructions.dart';
+import 'widgets/voice_stage.dart';
+import 'widgets/voice_status.dart';
 
-enum _VoiceStage { idle, recording, processing, error }
-
+/// Records a transaction by voice and sends it for extraction.
+///
+/// Nothing is written from a recording without the review screen: speech
+/// recognition is wrong often enough, in more than one language here, that
+/// writing straight from it would be putting guesses in someone's ledger.
 class VoiceTransactionScreen extends StatefulWidget {
-  const VoiceTransactionScreen({super.key});
+  const VoiceTransactionScreen({
+    super.key,
+    this.recorder,
+    this.extraction,
+    this.requestMicPermission,
+    this.temporaryDirectory,
+  });
+
+  /// The four things this screen talks to outside itself.
+  ///
+  /// Injected so the recording flow can be tested at all: the microphone
+  /// permission and the temporary directory are platform channels, and a
+  /// widget test has neither (CLAUDE.md §12 — every state the screen can be
+  /// in has to be checkable).
+  final AudioRecorder? recorder;
+  final VoiceExtractionService? extraction;
+  final Future<bool> Function()? requestMicPermission;
+  final Future<Directory> Function()? temporaryDirectory;
 
   @override
   State<VoiceTransactionScreen> createState() => _VoiceTransactionScreenState();
 }
 
-class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
-    with TickerProviderStateMixin {
-  final _recorder = AudioRecorder();
-  final _extractionService = VoiceExtractionService(
-    VoiceRemoteDataSource(di<ApiClient>()),
-  );
+class _VoiceTransactionScreenState extends State<VoiceTransactionScreen> {
+  late final AudioRecorder _recorder = widget.recorder ?? AudioRecorder();
+  late final VoiceExtractionService _extraction =
+      widget.extraction ?? di<VoiceExtractionService>();
 
-  _VoiceStage _stage = _VoiceStage.idle;
+  VoiceStage _stage = VoiceStage.idle;
   String? _errorMessage;
   Timer? _timer;
   int _secondsElapsed = 0;
   String _pendingMimeType = 'audio/aac';
-  static const int _maxSeconds =
-      120; // 2 min max, keeps well under upload limits
 
-  late final AnimationController _pulseController;
-  // Drives the outward-expanding "radar ping" rings around the mic button.
-  late final AnimationController _rippleController;
-  // Drives the blinking red REC dot next to the timer.
-  late final AnimationController _blinkController;
+  /// True from the first tap until the recorder is actually running.
+  ///
+  /// Asking for the microphone can sit on a system dialog for seconds, and
+  /// the stage stays `idle` the whole time, so without this a second tap
+  /// started a second recording and left the first `Timer.periodic` running
+  /// for the life of the screen (CLAUDE.md §12 — the user taps twice).
+  bool _starting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _rippleController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    );
-    _blinkController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-  }
+  /// Two minutes, which keeps a recording well under the upload limit.
+  static const int maxSeconds = 120;
 
   @override
   void dispose() {
     _timer?.cancel();
-    _pulseController.dispose();
-    _rippleController.dispose();
-    _blinkController.dispose();
     _recorder.dispose();
     super.dispose();
   }
 
-  /// The mic button is a single toggle: tap once to start, tap again (same
-  /// button) to stop and begin extraction.
+  /// The mic button is a single toggle: tap once to start, tap again to stop
+  /// and begin extraction.
   void _handleMicTap() {
     switch (_stage) {
-      case _VoiceStage.idle:
-      case _VoiceStage.error:
+      case VoiceStage.idle:
+      case VoiceStage.error:
+        if (_starting) return;
         _startRecording();
-        break;
-      case _VoiceStage.recording:
+      case VoiceStage.recording:
         _stopRecording();
-        break;
-      case _VoiceStage.processing:
-        break; // no-op while extracting
+      case VoiceStage.processing:
+        break; // nothing to do while extracting
     }
   }
 
+  void _fail(String message) {
+    if (!mounted) return;
+    setState(() {
+      _stage = VoiceStage.error;
+      _errorMessage = message;
+    });
+  }
+
+  Future<bool> _micAllowed() async {
+    final ask = widget.requestMicPermission;
+    if (ask != null) return ask();
+    return (await Permission.microphone.request()).isGranted;
+  }
+
   Future<void> _startRecording() async {
-    final status = await Permission.microphone.request();
-    if (!status.isGranted) {
-      if (!mounted) return;
+    _starting = true;
+    try {
+      await _start();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _start() async {
+    final allowed = await _micAllowed();
+    if (!mounted) return;
+    if (!allowed) {
       AppToast.warning(context, 'Microphone permission is needed to record.');
       return;
     }
 
-    final dir = await getTemporaryDirectory();
+    final dir = await (widget.temporaryDirectory ?? getTemporaryDirectory)();
+    if (!mounted) return;
     final path = '${dir.path}/txn_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
-    var mimeType = 'audio/aac';
+    final mimeType = await _startEncoder(path);
+    // The recorder would not start at all. Without this the screen sat on
+    // "Tap to start recording" as though nothing had been tapped, and a
+    // second failure threw out of an async callback with nobody to catch it
+    // (audit H20).
+    if (mimeType == null) {
+      _fail('This phone could not start recording. Try typing it instead.');
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _stage = VoiceStage.recording;
+      _secondsElapsed = 0;
+      _pendingMimeType = mimeType;
+    });
+
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _secondsElapsed++);
+      if (_secondsElapsed >= maxSeconds) _stopRecording();
+    });
+  }
+
+  /// Starts the recorder, falling back to Opus, and reports the MIME type it
+  /// settled on — or null if neither encoder would start.
+  Future<String?> _startEncoder(String path) async {
     try {
       await _recorder.start(
         const RecordConfig(
@@ -111,9 +162,15 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
         ),
         path: path,
       );
-    } catch (_) {
-      // Fallback for platforms without AAC support (e.g. some web browsers).
-      mimeType = 'audio/ogg';
+      return 'audio/aac';
+    } catch (error) {
+      // Logged rather than swallowed: which encoder a phone refuses is the
+      // first thing worth knowing when recording fails on one model and not
+      // another (CLAUDE.md never-ignore 11).
+      AppLogger.error('voice', 'AAC would not start; trying Opus', error);
+    }
+
+    try {
       await _recorder.start(
         const RecordConfig(
           encoder: AudioEncoder.opus,
@@ -122,37 +179,31 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
         ),
         path: path,
       );
+      return 'audio/ogg';
+    } catch (error) {
+      AppLogger.error('voice', 'no encoder would start', error);
+      return null;
     }
-
-    if (!mounted) return;
-    setState(() {
-      _stage = _VoiceStage.recording;
-      _secondsElapsed = 0;
-      _pendingMimeType = mimeType;
-    });
-    _rippleController.repeat();
-    _blinkController.repeat(reverse: true);
-
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _secondsElapsed++);
-      if (_secondsElapsed >= _maxSeconds) _stopRecording();
-    });
   }
 
   Future<void> _stopRecording() async {
+    // The two-minute timer and a tap can land on the same frame. Moving to
+    // processing first makes the second call a no-op, and it is the truth:
+    // stopping the recorder is itself work the person is waiting on.
+    if (_stage != VoiceStage.recording) return;
     _timer?.cancel();
-    _rippleController.stop();
-    _blinkController.stop();
-    final path = await _recorder.stop();
+    setState(() => _stage = VoiceStage.processing);
+
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (error) {
+      AppLogger.error('voice', 'the recorder would not stop', error);
+    }
     if (!mounted) return;
-    setState(() => _stage = _VoiceStage.processing);
 
     if (path == null) {
-      setState(() {
-        _stage = _VoiceStage.error;
-        _errorMessage = "Recording didn't save. Please try again.";
-      });
+      _fail("Recording didn't save. Please try again.");
       return;
     }
 
@@ -162,11 +213,10 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
   Future<void> _processRecording(String path, String mimeType) async {
     try {
       final bytes = await File(path).readAsBytes();
-      final result = await _extractionService.extractFromAudio(
+      final result = await _extraction.extractFromAudio(
         audioBytes: bytes,
         mimeType: mimeType,
       );
-
       if (!mounted) return;
 
       switch (result) {
@@ -175,13 +225,17 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
           // as `extra` rather than in the path.
           context.pushReplacement('/voice-review', extra: value);
         case Err(:final failure):
-          setState(() {
-            _stage = _VoiceStage.error;
-            // The app's own wording, never the server's: a 500's body names
-            // models and routes (never-ignore rule 11).
-            _errorMessage = failure.userMessage;
-          });
+          // The app's own wording, never the server's: a 500's body names
+          // models and routes (never-ignore rule 11).
+          _fail(failure.userMessage);
       }
+    } catch (error) {
+      // Reading the file can fail on its own — a full disk, a file the OS
+      // has already cleared. The `try` here used to have only a `finally`,
+      // so a throw left the screen spinning for ever with no way out
+      // (CLAUDE.md §3).
+      AppLogger.error('voice', 'the recording could not be read', error);
+      _fail('That recording could not be read. Please try again.');
     } finally {
       // The recording is the person's own voice and has served its purpose.
       // It is not kept, whether the call worked or not.
@@ -203,16 +257,9 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
     }
   }
 
-  String _formatDuration(int seconds) {
-    final m = (seconds ~/ 60).toString().padLeft(2, '0');
-    final s = (seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -226,265 +273,32 @@ class _VoiceTransactionScreenState extends State<VoiceTransactionScreen>
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              // Hints stay visible through recording too — they shouldn't
-              // disappear the moment you start, since that's exactly when
-              // you need them most.
-              if (_stage == _VoiceStage.idle || _stage == _VoiceStage.recording)
-                _buildInstructions(theme, isDark),
+              if (_stage == VoiceStage.idle || _stage == VoiceStage.recording)
+                const VoiceInstructions(),
               const SizedBox(height: 40),
-              if (_stage != _VoiceStage.error) ...[
-                _buildMicButton(theme, isDark),
+              if (_stage != VoiceStage.error) ...[
+                RecordButton(stage: _stage, onTap: _handleMicTap),
                 const SizedBox(height: 20),
               ],
-              _buildStatusText(theme, isDark),
+              VoiceStatus(
+                stage: _stage,
+                secondsElapsed: _secondsElapsed,
+                maxSeconds: maxSeconds,
+                errorMessage: _errorMessage,
+              ),
               const SizedBox(height: 40),
-              if (_stage == _VoiceStage.error) _buildErrorActions(),
+              if (_stage == VoiceStage.error)
+                VoiceErrorActions(
+                  onRetry: () => setState(() {
+                    _stage = VoiceStage.idle;
+                    _errorMessage = null;
+                  }),
+                  onTypeInstead: () => Navigator.of(context).pop(),
+                ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildInstructions(ThemeData theme, bool isDark) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.cardSurface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Record your transaction',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Mention these details clearly:',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          _instructionLine('Amount — e.g. "two thousand rupees"'),
-          _instructionLine('Who you paid or received from — e.g. "to Karim"'),
-          _instructionLine('Category — food, transport, bills, shopping, etc.'),
-          _instructionLine('Payment method — cash, Easypaisa, card'),
-        ],
-      ),
-    );
-  }
-
-  Widget _instructionLine(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('•  '),
-          Expanded(child: Text(text)),
-        ],
-      ),
-    );
-  }
-
-  /// The single record/stop toggle. Idle = static neon ring, tap to start.
-  /// Recording = pulsing red ring with outward radar-style ripples, tap the
-  /// same spot to stop and extract.
-  Widget _buildMicButton(ThemeData theme, bool isDark) {
-    if (_stage == _VoiceStage.processing) {
-      return const SizedBox(
-        width: 96,
-        height: 96,
-        child: CircularProgressIndicator(color: AppColors.neon, strokeWidth: 3),
-      );
-    }
-
-    final isRecording = _stage == _VoiceStage.recording;
-    final color = isRecording ? AppColors.danger : AppColors.neon;
-
-    return GestureDetector(
-      onTap: _handleMicTap,
-      child: SizedBox(
-        width: 180,
-        height: 180,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (isRecording)
-              AnimatedBuilder(
-                animation: _rippleController,
-                builder: (context, child) {
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: List.generate(3, (i) {
-                      final t = (_rippleController.value + i / 3) % 1.0;
-                      return Opacity(
-                        opacity: (1.0 - t) * 0.5,
-                        child: Container(
-                          width: 112 + (68 * t),
-                          height: 112 + (68 * t),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: color, width: 2),
-                          ),
-                        ),
-                      );
-                    }),
-                  );
-                },
-              ),
-            AnimatedBuilder(
-              animation: _pulseController,
-              builder: (context, child) {
-                final scale = isRecording
-                    ? 1.0 + (_pulseController.value * 0.1)
-                    : 1.0;
-                return Transform.scale(
-                  scale: scale,
-                  child: Container(
-                    width: 112,
-                    height: 112,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: 0.15),
-                      boxShadow: [
-                        BoxShadow(
-                          color: color.withValues(
-                            alpha: isRecording ? 0.3 : 0.2,
-                          ),
-                          blurRadius: isRecording ? 34 : 24,
-                          spreadRadius: isRecording ? 4 : 2,
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: color,
-                        ),
-                        child: Icon(
-                          isRecording ? Icons.stop_rounded : Icons.mic_rounded,
-                          size: 34,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusText(ThemeData theme, bool isDark) {
-    final mutedColor = isDark
-        ? AppColors.textOnDarkMuted
-        : AppColors.textOnLightMuted;
-
-    switch (_stage) {
-      case _VoiceStage.idle:
-        return Text(
-          'Tap to start recording',
-          style: theme.textTheme.bodyMedium?.copyWith(color: mutedColor),
-        );
-      case _VoiceStage.recording:
-        return Column(
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _blinkController,
-                  builder: (context, child) => Opacity(
-                    opacity: 0.3 + (_blinkController.value * 0.7),
-                    child: child,
-                  ),
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ),
-                Text(
-                  _formatDuration(_secondsElapsed),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tap to stop',
-              style: theme.textTheme.bodyMedium?.copyWith(color: mutedColor),
-            ),
-          ],
-        );
-      case _VoiceStage.processing:
-        return Text(
-          'Extracting transaction details…',
-          style: theme.textTheme.bodyMedium?.copyWith(color: mutedColor),
-        );
-      case _VoiceStage.error:
-        return Column(
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 40,
-              color: AppColors.danger,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              _errorMessage ?? 'Something went wrong.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ],
-        );
-    }
-  }
-
-  Widget _buildErrorActions() {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: ElevatedButton(
-            onPressed: () => setState(() => _stage = _VoiceStage.idle),
-            child: const Text(
-              'Try Again',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Add Manually Instead'),
-        ),
-      ],
     );
   }
 }
