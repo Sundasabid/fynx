@@ -1,5 +1,4 @@
 // lib/main.dart
-import 'package:another_telephony/telephony.dart';
 import 'package:flutter/foundation.dart'; // For kIsWeb
 import 'dart:async';
 
@@ -63,10 +62,12 @@ import 'core/network/token_store.dart';
 import 'core/widgets/layout/bounded_content.dart';
 import 'core/utils/app_logger.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/oem_autostart_settings.dart';
 import 'core/services/settings_service.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'data/services/sms_approval_service.dart';
 import 'data/services/sms_auto_capture_service.dart';
+import 'data/services/sms_capture_switch.dart';
 
 // Forwarded SMS (manual)
 import 'domain/repositories/forwarded_sms_repository.dart';
@@ -222,11 +223,9 @@ void _initShareIntentListener() {
 void _initSmsAutoCaptureIfEnabled(SettingsService settingsService) {
   if (!settingsService.isSmsAutoCaptureEnabled()) return;
 
-  Telephony.instance.listenIncomingSms(
-    onNewMessage: (message) =>
-        SmsAutoCaptureService.handleIncomingSms(message.address, message.body),
-    onBackgroundMessage: smsBackgroundMessageHandler,
-  );
+  // Through the same object the Settings toggle uses, so there is one copy
+  // of the registration and one answer to "is it already listening".
+  di<SmsCaptureSwitch>().restoreOnLaunch();
   SmsAutoCaptureService.drainPendingQueue();
 }
 
@@ -271,6 +270,15 @@ class FynxApp extends StatelessWidget {
       // come from `di`.
       providers: [
         RepositoryProvider<SettingsService>.value(value: di<SettingsService>()),
+        // Both are read by the Settings screen. Provided here rather than
+        // reached for with `di` inside the widget, so a widget test can hand
+        // it fakes (audit H8).
+        RepositoryProvider<SmsCaptureSwitch>.value(
+          value: di<SmsCaptureSwitch>(),
+        ),
+        RepositoryProvider<OemAutostartSettings>.value(
+          value: di<OemAutostartSettings>(),
+        ),
         RepositoryProvider<AuthRepository>.value(value: di<AuthRepository>()),
         RepositoryProvider<ReceiptRepository>.value(
           value: di<ReceiptRepository>(),

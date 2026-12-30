@@ -12,7 +12,10 @@ class SettingsService {
   static const String _lastEmailKey = 'last_email';
   static const String _currencyKey = 'currency';
   static const String _hasSeenOnboardingKey = 'has_seen_onboarding';
-  static const String _smsAutoCaptureEnabledKey = 'sms_auto_capture_enabled';
+
+  /// Public for the same reason as [settingsBoxName]: the SMS handler runs
+  /// in a background isolate with no DI container and reads the box itself.
+  static const String smsAutoCaptureEnabledKey = 'sms_auto_capture_enabled';
 
   /// Public for the same reason as [settingsBoxName].
   static const String smsCaptureModeKey = 'sms_capture_mode';
@@ -83,11 +86,11 @@ class SettingsService {
   // via a Settings toggle (not requested at launch) since it needs the
   // RECEIVE_SMS runtime permission.
   bool isSmsAutoCaptureEnabled() {
-    return _box.get(_smsAutoCaptureEnabledKey, defaultValue: false);
+    return _box.get(smsAutoCaptureEnabledKey, defaultValue: false);
   }
 
   Future<void> setSmsAutoCaptureEnabled(bool enabled) async {
-    await _box.put(_smsAutoCaptureEnabledKey, enabled);
+    await _box.put(smsAutoCaptureEnabledKey, enabled);
   }
 
   /// What a captured message should do: wait to be approved, or go straight

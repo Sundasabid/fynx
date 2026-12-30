@@ -345,8 +345,41 @@ class SmsAutoCaptureService {
     _ => true,
   };
 
+  /// Whether the person still has automatic capture switched on.
+  ///
+  /// Read from Hive rather than from [SettingsService], for the same reason
+  /// as [_captureMode]: the background isolate has neither DI nor an
+  /// initialised service. Anything unreadable counts as off — the safe
+  /// answer is the one that does not read somebody's bank messages.
+  static Future<bool> _captureEnabled() async {
+    try {
+      final box = await Hive.openBox(SettingsService.settingsBoxName);
+      return box.get(
+            SettingsService.smsAutoCaptureEnabledKey,
+            defaultValue: false,
+          )
+          as bool;
+    } catch (error) {
+      AppLogger.error(
+        'sms_capture',
+        'could not read the capture switch',
+        error,
+      );
+      return false;
+    }
+  }
+
   /// Entry point shared by the foreground and background handlers.
   static Future<void> handleIncomingSms(String? sender, String? body) async {
+    // The switch is checked here, at the one door both handlers come
+    // through, and not only where the listener is registered. The platform
+    // receiver outlives the toggle: turning capture off left the telephony
+    // listener live for the rest of the process, and the OS keeps the
+    // background receiver registered across launches, so messages went on
+    // being read and written as transactions after the person had switched
+    // the feature off.
+    if (!await _captureEnabled()) return;
+
     if (!isFinancialSender(sender, body) || body == null || body.isEmpty) {
       return;
     }

@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import '../core/network/api_client.dart';
 import '../core/network/token_store.dart';
 import '../core/services/notification_service.dart';
+import '../core/services/oem_autostart_settings.dart';
 import '../core/services/settings_service.dart';
 import '../data/datasources/auth_remote_data_source.dart';
 import '../data/datasources/budget_remote_data_source.dart';
@@ -23,6 +24,7 @@ import '../data/repositories/api_credit_score_repository.dart';
 import '../data/repositories/api_debt_repository.dart';
 import '../data/repositories/api_forwarded_sms_repository.dart';
 import '../data/services/sms_approval_service.dart';
+import '../data/services/sms_capture_switch.dart';
 import '../data/repositories/api_receipt_repository.dart';
 import '../data/repositories/api_subscription_repository.dart';
 import '../data/repositories/api_transaction_repository.dart';
@@ -75,6 +77,15 @@ void registerDependencies({
   // ---- Services ---------------------------------------------------------
   di.registerSingleton<SettingsService>(settingsService);
   di.registerLazySingleton<NotificationService>(() => NotificationService());
+  di.registerLazySingleton<OemAutostartSettings>(
+    () => const OemAutostartSettings(),
+  );
+  // A singleton because it remembers whether the platform listener has
+  // already been registered in this process; `another_telephony` offers no
+  // way to remove one, and a second would handle every message twice.
+  di.registerLazySingleton<SmsCaptureSwitch>(
+    () => SmsCaptureSwitch(settings: di<SettingsService>()),
+  );
 
   // ---- The HTTP client --------------------------------------------------
   // One client for the whole app, not one per repository: each would carry
