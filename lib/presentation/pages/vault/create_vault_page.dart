@@ -1,16 +1,26 @@
+// Audit reference: AUDIT_REPORT.md — H31 (a form that created a second vault
+// on a second tap and closed before it knew the first had been saved), M9
+// (320-line file) and H8 (no widget test).
+
 import 'dart:ui';
-import '../../../core/utils/hex_color.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../../domain/entities/vault.dart';
-import '../../../../core/widgets/feedback/app_toast.dart';
+import '../../../core/money/money.dart';
+import '../../../core/utils/hex_color.dart';
+import '../../../core/widgets/feedback/app_toast.dart';
 import '../../../core/widgets/penny_icon_button.dart';
+import '../../../domain/entities/vault.dart';
 import '../../bloc/vault/vault_bloc.dart';
 import '../../bloc/vault/vault_event.dart';
-import 'package:penny/core/money/money.dart';
+import '../../bloc/vault/vault_state.dart';
+import 'widgets/construct_vault_button.dart';
+import 'widgets/vault_colour_picker.dart';
+import 'widgets/vault_form_fields.dart';
 
+/// Creates a savings vault: a goal amount, a name and a colour.
 class CreateVaultPage extends StatefulWidget {
   const CreateVaultPage({super.key});
 
@@ -19,10 +29,18 @@ class CreateVaultPage extends StatefulWidget {
 }
 
 class _CreateVaultPageState extends State<CreateVaultPage> {
+  final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
 
-  String _selectedColor = '#00E5FF'; // Default neon Cyan
+  String _colorHex = VaultColourPicker.defaultHex;
+
+  /// True from the dispatch until the write lands or fails.
+  ///
+  /// Each attempt used to mint a fresh UUID and pop on the next line, so two
+  /// taps made two vaults and a refused save made none while looking exactly
+  /// like a successful one (audit H31).
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -31,49 +49,58 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
     super.dispose();
   }
 
-  final List<String> _colors = [
-    '#00E5FF', // Cyan
-    '#FF00FF', // Magenta
-    '#00FF88', // Green
-    '#FFD700', // Gold
-    '#FF3366', // Red/Pink
-    '#8A2BE2', // Purple
-  ];
-
   void _submit() {
-    final name = _nameCtrl.text.trim();
-    final amountMinor = Money.tryParse(_amountCtrl.text) ?? 0;
+    if (_saving) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (name.isEmpty || amountMinor <= 0) {
-      AppToast.warning(context, 'Please enter valid vault details!');
+    final amountMinor = Money.tryParse(_amountCtrl.text);
+    if (amountMinor == null) return;
+
+    setState(() => _saving = true);
+    context.read<VaultBloc>().add(
+      AddVaultRequested(
+        VaultEntity(
+          id: const Uuid().v4(),
+          name: _nameCtrl.text.trim(),
+          targetAmountMinor: amountMinor,
+          savedAmountMinor: 0,
+          colorHex: _colorHex,
+          iconName: 'savings',
+          createdAt: DateTime.now(),
+        ),
+      ),
+    );
+  }
+
+  void _onVaultState(BuildContext context, VaultState state) {
+    if (!_saving) return;
+
+    if (state.actionSuccess) {
+      Navigator.of(context).pop();
       return;
     }
 
-    final newVault = VaultEntity(
-      id: const Uuid().v4(),
-      name: name,
-      targetAmountMinor: amountMinor,
-      savedAmountMinor: 0,
-      colorHex: _selectedColor,
-      iconName: 'savings',
-      createdAt: DateTime.now(),
-    );
-
-    context.read<VaultBloc>().add(AddVaultRequested(newVault));
-    Navigator.of(context).pop();
+    final message = state.errorMessage;
+    if (message != null) {
+      setState(() => _saving = false);
+      AppToast.error(context, message);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final color = colorFromHex(_colorHex);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: const PennyBackButton(),
+        centerTitle: true,
         title: Text(
           'NEW VAULT',
           style: TextStyle(
@@ -85,235 +112,131 @@ class _CreateVaultPageState extends State<CreateVaultPage> {
             ),
           ),
         ),
-        centerTitle: true,
       ),
-      body: Stack(
+      body: BlocListener<VaultBloc, VaultState>(
+        listenWhen: (previous, current) =>
+            previous.actionSuccess != current.actionSuccess ||
+            previous.failure != current.failure,
+        listener: _onVaultState,
+        child: Stack(
+          children: [
+            _AmbientGlow(color: color),
+            SafeArea(
+              child: Form(
+                key: _formKey,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 16,
+                  ),
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(child: VaultFieldLabel('GOAL AMOUNT')),
+                      const SizedBox(height: 8),
+                      VaultGoalAmountField(
+                        controller: _amountCtrl,
+                        color: color,
+                      ),
+                      const SizedBox(height: 48),
+                      _DetailsCard(
+                        nameController: _nameCtrl,
+                        colorHex: _colorHex,
+                        onColourSelected: (hex) =>
+                            setState(() => _colorHex = hex),
+                      ),
+                      const SizedBox(height: 48),
+                      ConstructVaultButton(
+                        color: color,
+                        saving: _saving,
+                        onPressed: _submit,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The name and colour of the vault, in one frosted card.
+class _DetailsCard extends StatelessWidget {
+  const _DetailsCard({
+    required this.nameController,
+    required this.colorHex,
+    required this.onColourSelected,
+  });
+
+  final TextEditingController nameController;
+  final String colorHex;
+  final ValueChanged<String> onColourSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: theme.cardColor.withValues(alpha: isDark ? 0.4 : 1.0),
+        borderRadius: BorderRadius.circular(32),
+        border: Border.all(
+          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Background ambient glows
-          Positioned(
-            top: -50,
-            left: -50,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colorFromHex(_selectedColor).withValues(alpha: 0.15),
-              ),
-            ),
-          ),
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
-            child: Container(color: Colors.transparent),
-          ),
-
-          SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Column(
-                      children: [
-                        Text(
-                          'GOAL AMOUNT',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2,
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.4),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        IntrinsicWidth(
-                          child: TextField(
-                            controller: _amountCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 56,
-                              fontWeight: FontWeight.w900,
-                              color: colorFromHex(_selectedColor),
-                              letterSpacing: -2,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: '0.00',
-                              hintStyle: TextStyle(
-                                color: colorFromHex(
-                                  _selectedColor,
-                                ).withValues(alpha: 0.3),
-                              ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              filled: false,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).cardColor.withValues(alpha: isDark ? 0.4 : 1.0),
-                      borderRadius: BorderRadius.circular(32),
-                      border: Border.all(
-                        color: (isDark ? Colors.white : Colors.black)
-                            .withValues(alpha: 0.05),
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'VAULT NAME',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.4),
-                          ),
-                        ),
-                        TextField(
-                          controller: _nameCtrl,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'e.g., Japan Trip, New Car',
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            filled: false,
-                          ),
-                        ),
-
-                        Divider(
-                          color: Theme.of(
-                            context,
-                          ).dividerColor.withValues(alpha: 0.1),
-                        ),
-                        const SizedBox(height: 16),
-
-                        Text(
-                          'VAULT COLOR',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                            color: (isDark ? Colors.white : Colors.black)
-                                .withValues(alpha: 0.4),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          child: Row(
-                            children: _colors.map((c) {
-                              final isSelected = c == _selectedColor;
-                              final color = colorFromHex(c);
-                              return GestureDetector(
-                                onTap: () => setState(() => _selectedColor = c),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  margin: const EdgeInsets.only(right: 16),
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    color: color.withValues(
-                                      alpha: isSelected ? 0.2 : 0.1,
-                                    ),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? color
-                                          : Colors.transparent,
-                                      width: 2,
-                                    ),
-                                    boxShadow: isSelected
-                                        ? [
-                                            BoxShadow(
-                                              color: color.withValues(
-                                                alpha: 0.4,
-                                              ),
-                                              blurRadius: 10,
-                                            ),
-                                          ]
-                                        : [],
-                                  ),
-                                  child: Center(
-                                    child: Container(
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: color,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  GestureDetector(
-                    onTap: _submit,
-                    child: Container(
-                      width: double.infinity,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: colorFromHex(_selectedColor)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colorFromHex(
-                              _selectedColor,
-                            ).withValues(alpha: 0.2),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          'CONSTRUCT VAULT',
-                          style: TextStyle(
-                            color: colorFromHex(_selectedColor),
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          const VaultFieldLabel('VAULT NAME'),
+          VaultNameField(controller: nameController),
+          Divider(color: theme.dividerColor.withValues(alpha: 0.1)),
+          const SizedBox(height: 16),
+          const VaultFieldLabel('VAULT COLOR'),
+          const SizedBox(height: 16),
+          VaultColourPicker(
+            selectedHex: colorHex,
+            onSelected: onColourSelected,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The wash of the chosen colour behind the top-left corner.
+///
+/// The screen used to lay a full-screen `BackdropFilter` at sigma 40 over
+/// everything to soften this one circle, which re-blurred the whole page on
+/// every keystroke. Blurring the circle alone, inside a RepaintBoundary, is
+/// the same picture for a fraction of the work (CLAUDE.md §1).
+class _AmbientGlow extends StatelessWidget {
+  const _AmbientGlow({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: -50,
+      left: -50,
+      child: RepaintBoundary(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+          child: Container(
+            width: 200,
+            height: 200,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color.withValues(alpha: 0.15),
+            ),
+          ),
+        ),
       ),
     );
   }

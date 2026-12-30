@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -88,9 +90,13 @@ void main() {
     tester,
   ) async {
     final bloc = _VaultBloc();
+    // Driven, not empty: the page waits for the write to land before it
+    // closes, so this test has to be able to land it (audit H31).
+    final states = StreamController<VaultState>.broadcast();
+    addTearDown(states.close);
     whenListen(
       bloc,
-      const Stream<VaultState>.empty(),
+      states.stream,
       initialState: VaultState.initial().copyWith(
         vaults: [_vault('first'), _vault('second')],
       ),
@@ -124,6 +130,13 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, '0.00'), '2500');
     await tester.ensureVisible(find.text('CONSTRUCT VAULT'));
     await tester.tap(find.text('CONSTRUCT VAULT'));
+    // Pumped rather than settled: the page waits for the write before it
+    // closes, and the button turns into a spinner meanwhile, so there is no
+    // settled state to wait for until the write lands (audit H31).
+    await tester.pump();
+    await tester.pump();
+
+    states.add(VaultState.initial().copyWith(actionSuccess: true));
     await tester.pumpAndSettle();
 
     final event =
