@@ -1,6 +1,7 @@
 import '../../core/error/failures.dart';
 import '../../core/network/api_client.dart';
 import '../../core/pagination/paginated.dart';
+import '../../domain/entities/parsed_sms.dart';
 import '../models/forwarded_sms_dto.dart';
 import '../models/page_envelope.dart';
 
@@ -17,10 +18,12 @@ sealed class SmsParseOutcome {
 final class SmsExtracted extends SmsParseOutcome {
   const SmsExtracted(this.record);
 
-  /// `merchant`, `category`, `amountMinor`, `dateTime`, `isIncome` —
-  /// already validated server-side against this user's own categories and a
+  /// Already validated server-side against this user's own categories and a
   /// plausible amount and date (audit H4).
-  final Map<String, dynamic> record;
+  ///
+  /// A typed value: this used to be the decoded map, and both callers read
+  /// keys the API does not send (CLAUDE.md §5, never-ignore rule 10).
+  final ParsedSms record;
 }
 
 /// Not a transaction at all. An advert, an OTP, a balance alert.
@@ -76,9 +79,7 @@ class ForwardedSmsRemoteDataSource {
     }
 
     return switch (data['status']) {
-      'extracted' => SmsExtracted(
-        (data['record'] as Map).cast<String, dynamic>(),
-      ),
+      'extracted' => SmsExtracted(_record(data['record'])),
       'notATransaction' => const SmsNotATransaction(),
       'rejected' => SmsRejected([
         for (final problem in (data['problems'] as List? ?? const []))
@@ -88,5 +89,47 @@ class ForwardedSmsRemoteDataSource {
         debugDetail: 'unknown parse status: $unknown',
       ),
     };
+  }
+
+  /// One extracted record, read field by field.
+  ///
+  /// The server has already checked all of this, so a field that is missing
+  /// or of the wrong type means the two sides disagree about the shape — a
+  /// server problem, not something to paper over with a default. A zero
+  /// amount or a merchant called "Unknown" is the kind of default that turns
+  /// a contract break into a wrong transaction in someone's ledger.
+  static ParsedSms _record(Object? raw) {
+    if (raw is! Map) {
+      throw ServerFailure(
+        debugDetail: 'parse record was ${raw.runtimeType}, not an object',
+      );
+    }
+
+    final merchant = raw['merchant'];
+    final category = raw['category'];
+    final amountMinor = raw['amountMinor'];
+    final dateTime = DateTime.tryParse('${raw['dateTime']}');
+
+    if (merchant is! String ||
+        category is! String ||
+        amountMinor is! num ||
+        dateTime == null) {
+      throw ServerFailure(
+        debugDetail:
+            'parse record missing or mistyped fields; keys: '
+            '${raw.keys.join(', ')}',
+      );
+    }
+
+    return ParsedSms(
+      merchant: merchant,
+      category: category,
+      // Minor units on the wire and minor units in the app. Both callers used
+      // to run this through Money.fromMajor, which multiplies it by a hundred.
+      amountMinor: amountMinor.round(),
+      // UTC from the API; converted for display, not here (CLAUDE.md §5).
+      dateTime: dateTime,
+      isIncome: raw['isIncome'] == true,
+    );
   }
 }

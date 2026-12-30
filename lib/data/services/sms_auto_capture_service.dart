@@ -223,11 +223,15 @@ class SmsAutoCaptureService {
 
       final recordId = const Uuid().v4();
       final transactionId = 'tx_$recordId';
-      // The parser answers in major units, as the AI wrote them.
-      final amountMinor = Money.fromMajor(parsed['amount'] as num);
-      final merchantName = parsed['merchantName'] as String? ?? 'Unknown';
-      final category = parsed['category'] as String? ?? 'Uncategorized';
-      final isIncome = parsed['isIncome'] == true;
+      // Typed, and in minor units, straight from the repository. This used to
+      // read `parsed['amount'] as num` out of a raw map -- a key the API does
+      // not send, so every message threw a TypeError here, was logged as
+      // "capture failed, will retry later", and was retried forever. SMS
+      // capture never once worked (CLAUDE.md §5, never-ignore rule 10).
+      final amountMinor = parsed.amountMinor;
+      final merchantName = parsed.merchant;
+      final category = parsed.category;
+      final isIncome = parsed.isIncome;
 
       final saved = await backend.sms.saveForwardedSms(
         ForwardedSmsEntity(

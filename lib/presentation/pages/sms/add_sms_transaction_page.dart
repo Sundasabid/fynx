@@ -1,47 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../../core/error/result.dart';
-import '../../../domain/repositories/forwarded_sms_repository.dart';
-import '../../../domain/entities/forwarded_sms.dart';
-import '../../bloc/category/category_bloc.dart';
-import '../../bloc/category/category_state.dart';
-import '../../bloc/forwarded_sms/forwarded_sms_bloc.dart';
-import '../../bloc/forwarded_sms/forwarded_sms_event.dart';
-import '../../../config/themes/app_colors.dart';
+import '../../../core/money/money.dart';
 import '../../../core/utils/sms_forward_process_helper.dart';
 import '../../../core/widgets/feedback/app_toast.dart';
-import 'package:penny/core/money/money.dart';
+import '../../../core/widgets/forms/category_picker.dart';
+import '../../../domain/entities/parsed_sms.dart';
+import '../../../domain/repositories/forwarded_sms_repository.dart';
+import '../../bloc/category/category_bloc.dart';
+import '../../bloc/category/category_event.dart';
+import '../../bloc/category/category_state.dart';
+import '../../bloc/forwarded_sms/parse_sms_cubit.dart';
+import '../../bloc/forwarded_sms/parse_sms_state.dart';
+import 'widgets/sms_paste_view.dart';
+import 'widgets/sms_review_view.dart';
 
-enum _SmsStage { paste, processing, review, error }
+/// Paste a forwarded bank SMS, let the server read it, correct what it read.
+class AddSmsTransactionPage extends StatelessWidget {
+  const AddSmsTransactionPage({super.key, this.prefillText});
 
-class AddSmsTransactionPage extends StatefulWidget {
   /// Pre-filled text, e.g. from the OS share sheet.
   final String? prefillText;
 
-  const AddSmsTransactionPage({super.key, this.prefillText});
-
   @override
-  State<AddSmsTransactionPage> createState() => _AddSmsTransactionPageState();
+  Widget build(BuildContext context) {
+    // Scoped to this screen: one message belongs to one visit to it.
+    return BlocProvider<ParseSmsCubit>(
+      create: (_) =>
+          ParseSmsCubit(smsRepository: context.read<ForwardedSmsRepository>()),
+      child: AddSmsTransactionView(prefillText: prefillText),
+    );
+  }
 }
 
-class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
-  _SmsStage _stage = _SmsStage.paste;
-  String? _error;
+/// The screen's body, under the page that owns its cubit.
+///
+/// Public so a widget test can put each stage on screen without a model call.
+class AddSmsTransactionView extends StatefulWidget {
+  const AddSmsTransactionView({super.key, this.prefillText});
+
+  final String? prefillText;
+
+  @override
+  State<AddSmsTransactionView> createState() => _AddSmsTransactionViewState();
+}
+
+class _AddSmsTransactionViewState extends State<AddSmsTransactionView> {
   late final TextEditingController _rawTextController;
 
-  final TextEditingController _merchantController = TextEditingController();
-  final TextEditingController _amountController = TextEditingController();
-  String _selectedCategory = 'Others';
+  /// The reading, as the user may have edited it. The parse itself lives in
+  /// the cubit; these are form state, which is the screen's own.
+  final _merchantController = TextEditingController();
+  final _amountController = TextEditingController();
+  String? _selectedCategory;
   bool _isIncome = false;
-  DateTime _selectedDate = DateTime.now();
+  DateTime _date = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _rawTextController = TextEditingController(text: widget.prefillText ?? '');
+    final parsed = context.read<ParseSmsCubit>().state.parsed;
+    if (parsed != null) _seedFrom(parsed, notify: false);
   }
 
   @override
@@ -52,96 +72,45 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
     super.dispose();
   }
 
-  Future<void> _parse() async {
-    final rawText = _rawTextController.text.trim();
-    if (rawText.isEmpty) return;
-
-    setState(() {
-      _stage = _SmsStage.processing;
-      _error = null;
-    });
-
-    final repo = context.read<ForwardedSmsRepository>();
-    final parsed = await repo.parseWithAI(rawText);
-
-    if (!mounted) return;
-
-    // The repository already turned any provider error into a Failure, so
-    // the screen shows its short message and never the raw text (audit H2).
-    if (parsed case Err(:final failure)) {
-      _saveHistoryRecord(rawText, ForwardedSmsStatus.failed);
-      setState(() {
-        _stage = _SmsStage.error;
-        _error = failure.userMessage;
-      });
-      return;
-    }
-
-    final data = parsed.valueOrNull;
-    if (data == null) {
-      _saveHistoryRecord(rawText, ForwardedSmsStatus.notTransaction);
-      setState(() {
-        _stage = _SmsStage.error;
-        _error =
-            "This message doesn't look like a transaction (it may be an OTP or marketing message).";
-      });
-      return;
-    }
-
-    _merchantController.text =
-        (data['merchantName'] as String?) ?? 'Unknown Merchant';
-    // The parser answers in major units, which is what the field shows.
-    _amountController.text = Money.toInput(
-      data['amount'] is num ? Money.fromMajor(data['amount'] as num) : 0,
-    );
-    _selectedCategory = (data['category'] as String?) ?? 'Others';
-    _isIncome = data['isIncome'] == true;
-    final dateStr = data['date'] as String?;
-    _selectedDate = dateStr != null
-        ? (DateTime.tryParse(dateStr) ?? DateTime.now())
-        : DateTime.now();
-
-    setState(() => _stage = _SmsStage.review);
-  }
-
-  void _saveHistoryRecord(String rawText, ForwardedSmsStatus status) {
-    context.read<ForwardedSmsBloc>().add(
-      SaveForwardedSmsRequested(
-        ForwardedSmsEntity(
-          id: const Uuid().v4(),
-          rawText: rawText,
-          status: status,
-          dateTime: DateTime.now(),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-    );
-    if (picked != null) setState(() => _selectedDate = picked);
+  /// Fills the form from a reading.
+  ///
+  /// Every field comes off a typed [ParsedSms]. This used to read
+  /// `data['merchantName']`, `data['amount']` and `data['date']` out of a raw
+  /// map — none of which the API sends — so the form showed "Unknown
+  /// Merchant", nothing, and today, for every message.
+  void _seedFrom(ParsedSms parsed, {bool notify = true}) {
+    _merchantController.text = parsed.merchant;
+    // Minor units all the way from the API; toInput is the inverse of what
+    // the field's own parse does.
+    _amountController.text = Money.toInput(parsed.amountMinor);
+    _selectedCategory = parsed.category.isEmpty ? null : parsed.category;
+    _isIncome = parsed.isIncome;
+    _date = parsed.dateTime;
+    if (notify) setState(() {});
   }
 
   void _confirm() {
     final amountMinor = Money.tryParse(_amountController.text) ?? 0;
-    if (amountMinor <= 0 || _merchantController.text.trim().isEmpty) {
+    final merchant = _merchantController.text.trim();
+    final category = _selectedCategory;
+
+    if (amountMinor <= 0 || merchant.isEmpty) {
       AppToast.warning(context, 'Amount and merchant name are required.');
+      return;
+    }
+    if (category == null || category.isEmpty) {
+      AppToast.warning(context, 'Please pick a category.');
       return;
     }
 
     SmsForwardProcessHelper.confirmAndSave(
       context,
       rawText: _rawTextController.text.trim(),
-      merchantName: _merchantController.text.trim(),
+      merchantName: merchant,
       amountMinor: amountMinor,
-      category: _selectedCategory,
+      category: category,
       isIncome: _isIncome,
-      dateTime: _selectedDate,
+      dateTime: _date,
     );
 
     AppToast.success(context, 'Transaction saved!');
@@ -153,144 +122,109 @@ class _AddSmsTransactionPageState extends State<AddSmsTransactionPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Add via SMS')),
       body: SafeArea(
-        child: Padding(padding: const EdgeInsets.all(16), child: _buildBody()),
+        child: BlocConsumer<ParseSmsCubit, ParseSmsState>(
+          listenWhen: (previous, current) =>
+              current.parsed != null && current.parsed != previous.parsed,
+          listener: (context, state) => _seedFrom(state.parsed!),
+          builder: (context, state) => switch (state.stage) {
+            ParseSmsStage.review => _ReviewStage(
+              merchantController: _merchantController,
+              amountController: _amountController,
+              selectedCategory: _selectedCategory,
+              onCategoryChanged: (name) =>
+                  setState(() => _selectedCategory = name),
+              isIncome: _isIncome,
+              onIsIncomeChanged: (value) => setState(() => _isIncome = value),
+              date: _date,
+              onDateChanged: (picked) => setState(() => _date = picked),
+              onBack: context.read<ParseSmsCubit>().reset,
+              onConfirm: _confirm,
+            ),
+            _ => SmsPasteView(
+              controller: _rawTextController,
+              isWorking: state.isWorking,
+              errorMessage: state.errorMessage,
+              onParse: state.isWorking
+                  ? null
+                  : () => context.read<ParseSmsCubit>().parse(
+                      _rawTextController.text,
+                    ),
+            ),
+          },
+        ),
       ),
     );
   }
+}
 
-  Widget _buildBody() {
-    switch (_stage) {
-      case _SmsStage.paste:
-      case _SmsStage.processing:
-      case _SmsStage.error:
-        return _buildPasteView();
-      case _SmsStage.review:
-        return _buildReviewView();
-    }
-  }
+/// The review stage, with the user's categories read in around it.
+class _ReviewStage extends StatelessWidget {
+  const _ReviewStage({
+    required this.merchantController,
+    required this.amountController,
+    required this.selectedCategory,
+    required this.onCategoryChanged,
+    required this.isIncome,
+    required this.onIsIncomeChanged,
+    required this.date,
+    required this.onDateChanged,
+    required this.onBack,
+    required this.onConfirm,
+  });
 
-  Widget _buildPasteView() {
-    return ListView(
-      children: [
-        const Text(
-          'Paste your bank/wallet SMS here — Fynx will read it automatically.',
-          style: TextStyle(fontSize: 14),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _rawTextController,
-          maxLines: 6,
-          decoration: const InputDecoration(
-            hintText: 'e.g. "HBL: Rs. 2,500 debited from account..."',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _error!,
-              style: const TextStyle(color: AppColors.danger),
-            ),
-          ),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: _stage == _SmsStage.processing ? null : _parse,
-            child: _stage == _SmsStage.processing
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Parse Message'),
-          ),
-        ),
-      ],
-    );
-  }
+  final TextEditingController merchantController;
+  final TextEditingController amountController;
+  final String? selectedCategory;
+  final ValueChanged<String> onCategoryChanged;
+  final bool isIncome;
+  final ValueChanged<bool> onIsIncomeChanged;
+  final DateTime date;
+  final ValueChanged<DateTime> onDateChanged;
+  final VoidCallback onBack;
+  final VoidCallback onConfirm;
 
-  Widget _buildReviewView() {
-    return ListView(
-      children: [
-        const Text(
-          'Confirm details:',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _merchantController,
-          decoration: const InputDecoration(
-            labelText: 'Merchant / Payee',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _amountController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Amount',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 12),
-        BlocBuilder<CategoryBloc, CategoryState>(
-          builder: (context, state) {
-            final names = state.categories.map((c) => c.name).toSet().toList();
-            if (!names.contains(_selectedCategory)) {
-              names.add(_selectedCategory);
-            }
-            return DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
-              decoration: const InputDecoration(
-                labelText: 'Category',
-                border: OutlineInputBorder(),
-              ),
-              items: names
-                  .map(
-                    (name) => DropdownMenuItem(value: name, child: Text(name)),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) setState(() => _selectedCategory = value);
-              },
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        SwitchListTile(
-          title: const Text('Is this income (credit)?'),
-          value: _isIncome,
-          onChanged: (value) => setState(() => _isIncome = value),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Date'),
-          subtitle: Text(DateFormat('dd MMM yyyy').format(_selectedDate)),
-          trailing: const Icon(Icons.calendar_today),
-          onTap: _pickDate,
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => setState(() => _stage = _SmsStage.paste),
-                child: const Text('Back'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _confirm,
-                child: const Text('Confirm & Save'),
-              ),
-            ),
-          ],
-        ),
-      ],
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<CategoryBloc, CategoryState>(
+      builder: (context, categories) {
+        final status = switch (categories.status) {
+          CategoryStatus.error => CategoryPickerStatus.failed,
+          CategoryStatus.loaded => CategoryPickerStatus.ready,
+          _ => CategoryPickerStatus.loading,
+        };
+
+        final names = [for (final c in categories.categories) c.name];
+        // The parser answers with one of this user's own categories, but one
+        // deleted since would otherwise vanish from the form and take the
+        // user's choice with it. Only once the list is in, though: adding it
+        // to a list that is still loading, or that failed, would make the
+        // picker look answered when it is not.
+        final selected = selectedCategory;
+        if (status == CategoryPickerStatus.ready &&
+            selected != null &&
+            selected.isNotEmpty &&
+            !names.contains(selected)) {
+          names.add(selected);
+        }
+
+        return SmsReviewView(
+          merchantController: merchantController,
+          amountController: amountController,
+          categoryNames: names,
+          categoryStatus: status,
+          categoryError: categories.errorMessage,
+          onCategoryRetry: () =>
+              context.read<CategoryBloc>().add(LoadCategoriesRequested()),
+          selectedCategory: selected,
+          onCategoryChanged: onCategoryChanged,
+          isIncome: isIncome,
+          onIsIncomeChanged: onIsIncomeChanged,
+          date: date,
+          onDateChanged: onDateChanged,
+          onBack: onBack,
+          onConfirm: onConfirm,
+        );
+      },
     );
   }
 }

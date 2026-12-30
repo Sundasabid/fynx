@@ -2,6 +2,7 @@ import '../../core/error/failures.dart';
 import '../../core/error/result.dart';
 import '../../core/pagination/paginated.dart';
 import '../../domain/entities/forwarded_sms.dart';
+import '../../domain/entities/parsed_sms.dart';
 import '../../domain/repositories/forwarded_sms_repository.dart';
 import '../datasources/forwarded_sms_remote_data_source.dart';
 import '../error/dio_error_mapper.dart';
@@ -38,7 +39,7 @@ class ApiForwardedSmsRepository implements ForwardedSmsRepository {
       DioErrorMapper.guard(() => _remote.remove(id));
 
   @override
-  Future<Result<Map<String, dynamic>?>> parseWithAI(String rawText) {
+  Future<Result<ParsedSms?>> parseWithAI(String rawText) {
     return DioErrorMapper.guard(() async {
       final outcome = await _remote.parse(rawText);
 

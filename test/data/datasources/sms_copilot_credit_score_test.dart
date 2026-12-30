@@ -112,10 +112,34 @@ void main() {
 
         final record = _value(await r.parseWithAI('Debit of PKR 1,250.50'));
 
-        expect(record!['amountMinor'], 125050);
-        expect(record['category'], 'Grocery');
+        // Typed, and in the keys the API actually sends. Both callers used to
+        // read `merchantName`, `amount` and `date` off a raw map, none of
+        // which exist, so every field came back null.
+        expect(record!.merchant, 'Imtiaz');
+        expect(record.category, 'Grocery');
+        expect(record.amountMinor, 125050);
+        expect(record.isIncome, isFalse);
+        expect(record.dateTime, DateTime.utc(2026, 12, 24, 9, 30));
       },
     );
+
+    test('a record missing its fields is a server problem, not a zero', () async {
+      final r = repo([
+        FakeApiServer.ok({
+          'status': 'extracted',
+          // The shape both callers used to assume: merchantName/amount/date.
+          'record': {
+            'merchantName': 'Imtiaz',
+            'amount': 1250.5,
+            'date': '2026-12-24',
+          },
+        }),
+      ]);
+
+      // A default merchant of "Unknown" and an amount of zero would have put a
+      // wrong transaction in someone's ledger rather than reporting the break.
+      expect(_failure(await r.parseWithAI('text')), isA<ServerFailure>());
+    });
 
     test('the categories are not sent — the server owns that list', () async {
       final r = repo([
