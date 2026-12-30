@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/error/result.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../domain/entities/detected_subscription.dart';
+import '../../../domain/entities/financial_health.dart';
 import '../../../domain/entities/planned_purchase.dart';
+import '../../../domain/entities/spend_forecast.dart';
 import '../../../domain/entities/penny_challenge.dart';
-import '../../../domain/entities/transaction.dart';
 import '../../../domain/repositories/chat_repository.dart';
 import '../../../domain/repositories/copilot_repository.dart';
 import '../../../domain/repositories/auth_repository.dart';
@@ -92,14 +94,14 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
     final challenges = allChallenges.valueOr(const []);
     final activeChallenge = _detectActiveChallenge(challenges);
 
-    final score = _calculateHealthScore(transactions);
-    final subs = _detectSubscriptions(transactions);
+    final score = FinancialHealth.from(transactions).score;
+    final subs = DetectedSubscription.detect(transactions);
     final totalFixedMinor = subs.fold(
       0,
       (total, s) => total + s.avgAmountMinor,
     );
-    final dailySpendMinor = _getDailySpendThisMonthMinor(transactions);
-    final projectedMinor = _getProjectedMonthEndMinor(transactions);
+    final dailySpendMinor = SpendForecast.dailySpendThisMonth(transactions);
+    final projectedMinor = SpendForecast.projectedMonthEnd(transactions);
 
     emit(
       CopilotLoaded(
@@ -433,124 +435,5 @@ class CopilotBloc extends Bloc<CopilotEvent, CopilotState> {
       description: pick.description,
       weekStart: now,
     );
-  }
-
-  // ---------------------------------------------------------------------------
-  // CALCULATIONS
-  // ---------------------------------------------------------------------------
-
-  int _calculateHealthScore(List<TransactionEntity> transactions) {
-    if (transactions.isEmpty) return 50;
-
-    final expenses = transactions.where((t) => !t.isIncome).toList();
-    final income = transactions.where((t) => t.isIncome).toList();
-    final totalInMinor = income.fold(0, (total, t) => total + t.amountMinor);
-    final totalOutMinor = expenses.fold(0, (total, t) => total + t.amountMinor);
-
-    // 1. Savings Rate (40% weight)
-    double savingsScore = 0;
-    if (totalInMinor > 0) {
-      final rate = ((totalInMinor - totalOutMinor) / totalInMinor).clamp(
-        0.0,
-        1.0,
-      );
-      savingsScore = rate * 100;
-    }
-
-    // 2. Spending Consistency (30% weight) — low variance = good
-    double consistencyScore = 50;
-    if (expenses.length > 5) {
-      final amounts = expenses.map((e) => e.amountMinor).toList();
-      final avg = amounts.reduce((a, b) => a + b) / amounts.length;
-      final variance =
-          amounts.map((a) => (a - avg) * (a - avg)).reduce((a, b) => a + b) /
-          amounts.length;
-      final stdDev = variance > 0 ? (variance * 0.5) : 0.0; // approximate
-      consistencyScore = (100 - (stdDev / avg * 100)).clamp(0.0, 100.0);
-    }
-
-    // 3. Activity Score (30% weight) — are they logging regularly?
-    double activityScore = 0;
-    final now = DateTime.now();
-    final last30 = transactions
-        .where(
-          (t) => t.dateTime.isAfter(now.subtract(const Duration(days: 30))),
-        )
-        .length;
-    activityScore = (last30 / 30 * 100).clamp(0.0, 100.0);
-
-    final score =
-        (savingsScore * 0.4 + consistencyScore * 0.3 + activityScore * 0.3)
-            .round();
-    return score.clamp(0, 100);
-  }
-
-  List<DetectedSubscription> _detectSubscriptions(
-    List<TransactionEntity> transactions,
-  ) {
-    final expenses = transactions.where((t) => !t.isIncome).toList();
-    final merchantCount = <String, List<int>>{};
-
-    for (final tx in expenses) {
-      final key = tx.merchant.toLowerCase().trim();
-      if (key.isEmpty || key == 'unknown') continue;
-      merchantCount.putIfAbsent(key, () => []).add(tx.amountMinor);
-    }
-
-    final subs = <DetectedSubscription>[];
-    for (final entry in merchantCount.entries) {
-      if (entry.value.length >= 3) {
-        // At least 3 transactions = recurring
-        final avgMinor =
-            entry.value.reduce((a, b) => a + b) ~/ entry.value.length;
-        subs.add(
-          DetectedSubscription(
-            merchant: entry.key[0].toUpperCase() + entry.key.substring(1),
-            avgAmountMinor: avgMinor,
-            occurrences: entry.value.length,
-          ),
-        );
-      }
-    }
-    subs.sort((a, b) => b.avgAmountMinor.compareTo(a.avgAmountMinor));
-    return subs.take(10).toList();
-  }
-
-  List<int> _getDailySpendThisMonthMinor(List<TransactionEntity> transactions) {
-    final now = DateTime.now();
-    final daysElapsed = now.day;
-    final dailySpend = List<int>.filled(daysElapsed, 0);
-
-    for (final tx in transactions) {
-      if (tx.isIncome) continue;
-      if (tx.dateTime.month == now.month && tx.dateTime.year == now.year) {
-        final dayIndex = tx.dateTime.day - 1;
-        if (dayIndex >= 0 && dayIndex < daysElapsed) {
-          dailySpend[dayIndex] += tx.amountMinor;
-        }
-      }
-    }
-    return dailySpend;
-  }
-
-  int _getProjectedMonthEndMinor(List<TransactionEntity> transactions) {
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    final expenses = transactions
-        .where(
-          (t) =>
-              !t.isIncome &&
-              t.dateTime.month == now.month &&
-              t.dateTime.year == now.year,
-        )
-        .toList();
-
-    if (expenses.isEmpty || now.day < 3) return 0;
-
-    final totalSoFarMinor = expenses.fold(
-      0,
-      (total, t) => total + t.amountMinor,
-    );
-    return (totalSoFarMinor ~/ now.day) * daysInMonth;
   }
 }

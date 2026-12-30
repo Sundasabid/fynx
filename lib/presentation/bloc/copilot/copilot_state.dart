@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../core/error/failures.dart';
+import '../../../domain/entities/detected_subscription.dart';
 import '../../../domain/entities/planned_purchase.dart';
 import '../../../domain/entities/penny_challenge.dart';
 
@@ -107,22 +108,4 @@ class CopilotError extends CopilotState {
 
   @override
   List<Object?> get props => [failure];
-}
-
-/// A detected recurring expense
-class DetectedSubscription extends Equatable {
-  final String merchant;
-
-  /// In minor units (paise). See [Money].
-  final int avgAmountMinor;
-  final int occurrences;
-
-  const DetectedSubscription({
-    required this.merchant,
-    required this.avgAmountMinor,
-    required this.occurrences,
-  });
-
-  @override
-  List<Object?> get props => [merchant, avgAmountMinor, occurrences];
 }

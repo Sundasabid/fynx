@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'transaction.dart';
+
 /// The month's spending so far, and the line that carries it to month end.
 ///
 /// Pure Dart and its own type so the arithmetic is tested without a widget:
@@ -21,6 +23,58 @@ class SpendForecast extends Equatable {
 
   /// Fewer days than this and a projection is guesswork, not a forecast.
   static const int minimumDays = 3;
+
+  /// The month's spend so far, day by day, from a window of transactions.
+  ///
+  /// On the person's own calendar. The co-pilot read `.month` and `.day`
+  /// straight off timestamps that are held in UTC, so east of UTC an entry
+  /// made in the small hours fell on the day before — and one made in the
+  /// first hours of the 1st fell in the month before and was left out of the
+  /// month altogether (audit H13, H35).
+  static List<int> dailySpendThisMonth(
+    List<TransactionEntity> transactions, {
+    DateTime? now,
+  }) {
+    final today = now ?? DateTime.now();
+    final daysElapsed = today.day;
+    final dailyMinor = List<int>.filled(daysElapsed, 0);
+
+    for (final tx in transactions) {
+      if (tx.isIncome) continue;
+      final local = tx.dateTime.toLocal();
+      if (local.month != today.month || local.year != today.year) continue;
+
+      final dayIndex = local.day - 1;
+      if (dayIndex >= 0 && dayIndex < daysElapsed) {
+        dailyMinor[dayIndex] += tx.amountMinor;
+      }
+    }
+    return dailyMinor;
+  }
+
+  /// Where the month ends at the pace so far, in minor units.
+  ///
+  /// Zero before the third of the month: two days of spending says more
+  /// about one shopping trip than about the month.
+  static int projectedMonthEnd(
+    List<TransactionEntity> transactions, {
+    DateTime? now,
+  }) {
+    final today = now ?? DateTime.now();
+    if (today.day < 3) return 0;
+
+    var spentMinor = 0;
+    for (final tx in transactions) {
+      if (tx.isIncome) continue;
+      final local = tx.dateTime.toLocal();
+      if (local.month != today.month || local.year != today.year) continue;
+      spentMinor += tx.amountMinor;
+    }
+    if (spentMinor <= 0) return 0;
+
+    final daysInMonth = DateTime(today.year, today.month + 1, 0).day;
+    return (spentMinor ~/ today.day) * daysInMonth;
+  }
 
   /// Reads the day-by-day spend of the month so far.
   ///

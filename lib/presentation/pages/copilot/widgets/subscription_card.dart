@@ -3,7 +3,7 @@ import 'package:penny/core/money/money.dart';
 import '../../../../config/themes/app_colors.dart';
 import '../../../../config/themes/app_dimens.dart';
 import '../../../../config/themes/theme_surfaces.dart';
-import '../../../bloc/copilot/copilot_state.dart';
+import '../../../../domain/entities/detected_subscription.dart';
 import '../../../widgets/account_currency.dart';
 
 class SubscriptionCard extends StatelessWidget {
