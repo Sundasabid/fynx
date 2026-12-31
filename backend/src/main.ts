@@ -56,7 +56,9 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const port = config.get<number>('PORT') ?? 3000;
-  await app.listen(port);
+  // 0.0.0.0 explicitly: inside a container, a server bound to localhost is
+  // unreachable from the platform's own health check and from the internet.
+  await app.listen(port, '0.0.0.0');
 
   new Logger('Bootstrap').log(
     `Fynx API listening on :${port} (${isProduction ? 'production' : 'development'})`,

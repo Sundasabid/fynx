@@ -24,6 +24,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
 
     PrismaModule,
     MailModule,
+    HealthModule,
 
     AuthModule,
     TransactionsModule,
