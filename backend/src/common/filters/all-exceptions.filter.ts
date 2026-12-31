@@ -54,7 +54,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       return {
         status: exception.getStatus(),
-        body: fail(messageOf(exception), fieldErrorsOf(exception)),
+        body: fail(
+          messageOf(exception),
+          fieldErrorsOf(exception),
+          codeOf(exception),
+          dataOf(exception),
+        ),
       };
     }
 
@@ -112,6 +117,34 @@ function messageOf(exception: HttpException): string {
     if (Array.isArray(message)) return 'Validation failed';
   }
   return exception.message;
+}
+
+/**
+ * The machine-readable reason, when the thrower declared one.
+ *
+ * Without this the code was dropped on the floor: an unverified sign-in threw
+ * `{ message, code: 'email_not_verified' }`, the filter kept only the message,
+ * and the app — which reads `body['code']` in
+ * `lib/data/error/dio_error_mapper.dart` — saw a plain 403 and showed "You do
+ * not have permission" instead of offering to send the link again.
+ */
+function codeOf(exception: HttpException): string | undefined {
+  const response = exception.getResponse();
+  if (typeof response !== 'object' || response === null) return undefined;
+
+  const code = (response as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * Payload a failure needs to carry, which is rare: the unverified sign-in
+ * sends back the address, so the resend screen has something to resend to.
+ */
+function dataOf(exception: HttpException): unknown {
+  const response = exception.getResponse();
+  if (typeof response !== 'object' || response === null) return null;
+
+  return (response as { data?: unknown }).data ?? null;
 }
 
 /**

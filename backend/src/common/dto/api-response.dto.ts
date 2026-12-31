@@ -13,6 +13,16 @@ export interface ApiResponse<T> {
    * The keys must match the request body's field names.
    */
   errors: Record<string, string[]> | null;
+  /**
+   * A machine-readable reason, on the few failures where the app does more
+   * than show the message — today only `email_not_verified`, which the login
+   * screen turns into its "resend the link" state
+   * (BACKEND_CONTRACT.md section 1.7).
+   *
+   * Optional, and left out of every other body, so the shape every other
+   * response sends is unchanged.
+   */
+  code?: string;
 }
 
 export function ok<T>(data: T, message = 'OK'): ApiResponse<T> {
@@ -22,6 +32,20 @@ export function ok<T>(data: T, message = 'OK'): ApiResponse<T> {
 export function fail(
   message: string,
   errors: Record<string, string[]> | null = null,
+  code?: string,
+  data: unknown = null,
 ): ApiResponse<never> {
-  return { success: false, message, data: null, errors };
+  const body: ApiResponse<never> = {
+    success: false,
+    message,
+    data: data as never,
+    errors,
+  };
+
+  // Added only when there is one: an explicit `code: undefined` would be
+  // serialised away anyway, but leaving the key off keeps the body the app's
+  // tests compare against byte for byte.
+  if (code) body.code = code;
+
+  return body;
 }

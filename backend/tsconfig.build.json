@@ -1,0 +1,12 @@
+{
+  // `nest build` picks this up in preference to tsconfig.json.
+  //
+  // Without it the build also compiled `test/`, which made the project root —
+  // not `src/` — the inferred rootDir, so the entry point landed at
+  // `dist/src/main.js` while `start:prod` and the Dockerfile both looked for
+  // `dist/main.js`. The production start has never worked. Excluding the tests
+  // from the build puts the output back where every tool expects it; the test
+  // run still uses tsconfig.json through ts-jest and is unaffected.
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "dist", "test", "**/*.spec.ts", "**/*.e2e-spec.ts"]
+}

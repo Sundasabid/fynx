@@ -164,6 +164,10 @@ export class AuthService {
       throw new ForbiddenException({
         message: 'Email address is not verified',
         code: 'email_not_verified',
+        // The address goes back so the resend screen has one to offer; it is
+        // the address the caller just sent, so this reveals nothing it does
+        // not already know.
+        data: { email: user.email },
       });
     }
 
