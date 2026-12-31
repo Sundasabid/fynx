@@ -105,16 +105,11 @@ while everything asked for `dist/main.js`), and the 403 for an unverified
 sign-in lost the `code` the app needs, so a new user saw "you do not have
 permission" with no way to ask for another link.
 
-### Not verified, because it needs the deploy
-
-The migration still pending on the live database —
-`20261230120000_forwarded_sms_pending_approval`, one additive enum value for
-the "ask me before saving" SMS mode. The container applies it on first boot.
-To apply it now instead:
-
-```bash
-cd backend && npx prisma migrate deploy
-```
+The live database is fully migrated: all four migrations applied, including
+`20261230120000_forwarded_sms_pending_approval`, the additive enum value the
+"ask me before saving" SMS mode needs. A message created with that status
+round-trips — created, listed with its status, deleted — so nothing reaches
+the ledger before the person approves it (audit M14).
 
 ---
 
