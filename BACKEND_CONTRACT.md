@@ -117,7 +117,7 @@ Send the Dart enum's own name, lowerCamelCase, nothing else:
 | `CategoryType` | `expense`, `income` |
 | `BillingCycle` | `weekly`, `monthly`, `yearly` |
 | `DebtType` | `lended`, `borrowed` |
-| `ForwardedSmsStatus` | `parsed`, `notTransaction`, `failed` |
+| `ForwardedSmsStatus` | `parsed`, `pendingApproval`, `notTransaction`, `failed` |
 | `MessageRole` | `user`, `model` |
 | `CreditFactorType` | `incomeRegularity`, `spendingDiscipline`, `savingsRate`, `billReliability`, `debtExposure` |
 
