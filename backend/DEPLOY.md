@@ -83,7 +83,7 @@ worth having before that.
 
 Against the live Neon database, on 31 December 2026:
 
-- **The API itself** — 78 routes mapped, database connected, 49 end-to-end
+- **The API itself** — 78 routes mapped, database connected, 52 end-to-end
   checks green: sign-up; sign-in refused before verification, carrying the
   code the app turns into its resend screen; the verification link; sign-in;
   profile; the seeded category list; a transaction round-tripping as paise;

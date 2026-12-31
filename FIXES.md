@@ -142,7 +142,7 @@ assertion, the disposed controller, the half-pixel grid overflow and the silentl
 ## The API
 
 Run against the live Neon database on 31 December 2026, not read: 78 routes
-mapped, 49 end-to-end checks green, the live Gemini key reading "Rs 450.00
+mapped, 52 end-to-end checks green, the live Gemini key reading "Rs 450.00
 debited ... at NANDOS KARACHI" as 45000 paise. Two bugs only running it could
 find:
 
