@@ -1,0 +1,70 @@
+# One-click deploy for the Fynx API (Render Blueprint).
+#
+# Render reads this file from the repository root, which is why it sits beside
+# the Flutter app rather than inside `backend/`. Only the API is described
+# here: the database is Neon, not a Render Postgres, so there is nothing for
+# Render to provision.
+#
+# To deploy: Render dashboard -> New -> Blueprint -> pick this repository and
+# this branch. Render builds `backend/Dockerfile`, then asks for the four
+# secrets below; paste them from `backend/.env`. Nothing secret is in this
+# file, and nothing secret may be added to it — it is in Git.
+#
+# The free plan sleeps after fifteen minutes of no traffic and takes roughly
+# fifty seconds to wake, which a phone app reads as a timeout on first open.
+# `starter` is the smallest plan that stays awake; change `plan` below before
+# anyone but you uses the app.
+services:
+  - type: web
+    name: fynx-api
+    runtime: docker
+    repo: https://github.com/Sundasabid/fynx
+    branch: fix/phase-1
+    region: singapore # nearest to the Neon branch, ap-southeast-1
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    # Render stops sending traffic to an instance whose check fails, and waits
+    # for this before it cuts over to a new deploy.
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Render provides the port it expects the server to bind; the Dockerfile
+      # defaults to 3000 and `main.ts` reads whichever is set.
+      - key: PORT
+        value: 3000
+
+      # sync: false means "ask me, do not store it here". Every one of these
+      # comes from backend/.env and none of them belongs in Git.
+      #
+      # DATABASE_URL  — the pooled Neon endpoint, the one with `-pooler`.
+      # DIRECT_URL    — the same database without the pooler. Migrations take
+      #                 advisory locks that a transaction-mode pooler will not
+      #                 hold, so `prisma migrate deploy` needs this one.
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      # The base the verification and reset links are built from. It must be
+      # the deployed API's own URL — the links are pages this API serves — and
+      # it must be https, or the link in the mail is a downgrade.
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: JWT_ACCESS_TTL
+        value: 15m
+      - key: JWT_REFRESH_TTL
+        value: 30d

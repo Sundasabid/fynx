@@ -139,10 +139,28 @@ Every screen test asserts the four states and, where it applies: a 2× font on a
 mode, a tablet, and what two quick taps do. The tests are what found the SMS list crash, the profile
 assertion, the disposed controller, the half-pixel grid overflow and the silently-wiped income.
 
+## The API
+
+Run against the live Neon database on 31 December 2026, not read: 78 routes
+mapped, 49 end-to-end checks green, the live Gemini key reading "Rs 450.00
+debited ... at NANDOS KARACHI" as 45000 paise. Two bugs only running it could
+find:
+
+| | |
+| --- | --- |
+| `npm run start:prod` had never worked | `nest build` compiled `test/` too, so the entry point landed at `dist/src/main.js` while the start script and the container both asked for `dist/main.js`. Development hid it, because `nest start` resolves the entry itself. |
+| A new user could not get a second verification link | The 403 for an unverified sign-in threw `code: 'email_not_verified'`, the exception filter kept only the message, and the app — which keys its resend screen off that code — showed "you do not have permission" instead. The app's own tests already asserted the shape the API was not sending. |
+
+Deployable now: `backend/Dockerfile`, a Render blueprint with the health
+check and the full environment list, `GET /api/health`, and a server that
+binds every interface instead of loopback. Steps in
+[backend/DEPLOY.md](backend/DEPLOY.md). 206 backend tests.
+
 ## Still open
 
 | | Why |
 | --- | --- |
+| The deploy itself | Needs a hosting account in your name, and the choice between the platform's URL and `api.fynx.app` |
 | iOS build flavors | Left out on request |
 | The Safepay paywall | The user's own uncommitted work |
 | Widget tests for 9 remaining screens | Mostly thin shells whose bodies are already tested (onboarding, terms, splash, 4 co-pilot wrappers) |
@@ -155,4 +173,5 @@ assertion, the disposed controller, the half-pixel grid overflow and the silentl
 ```bash
 flutter analyze lib test     # 0 issues
 flutter test                 # 1,184 tests
+cd backend && npx jest       # 206 tests
 ```
